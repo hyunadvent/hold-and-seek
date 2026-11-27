@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeroData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/hero_data.gd" id="1_hero"]
+[ext_resource type="Script" path="res://scripts/skill_data.gd" id="2_skill_script"]
+[ext_resource type="Resource" path="res://data/skills/test_skill_1.tres" id="3_skill_1"]
+
+[resource]
+script = ExtResource("1_hero")
+display_name = "테스트 영웅 A"
+short_name = "테스트
+영웅 A"
+level = 1
+skills = Array[ExtResource("2_skill_script")]([ExtResource("3_skill_1"), null, null])

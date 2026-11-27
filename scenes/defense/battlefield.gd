@@ -12,9 +12,10 @@ const FIELD_TOP: int = 88
 const WALL_TOP: int = 248
 const WALL_BOTTOM: int = 304
 
-# 성벽 위 영웅 자리의 가로 중심. 3번째 영웅이 화면 정가운데(320)이고
-# 좌우 대칭이다. 스킬바 묶음(너비 104)의 가운데 바로 위에 오도록 맞춘 값이다.
-const HERO_SLOT_X: Array[int] = [112, 216, 320, 424, 528]
+# 성벽 위 영웅 자리: 영웅 수(1~5)에 상관없이 화면 정가운데(320)를 기준으로 좌우 대칭으로 선다.
+# 간격은 스킬바 묶음 너비(104)와 같아서, 각 영웅이 자기 스킬바 묶음 바로 위에 온다.
+const HERO_CENTER_X: int = 320
+const HERO_SPACING: int = 104
 const COLOR_HERO_SLOT: Color = Color("3d4a7a")
 const COLOR_HERO_SLOT_HEAD: Color = Color("e0c9a6")
 
@@ -25,6 +26,7 @@ const HERO_WAIT_MIN: float = 0.6          # 다음 움직임까지 쉬는 시간
 const HERO_WAIT_MAX: float = 3.0
 const HERO_BREATH_PERIOD: float = 1.4     # 숨쉬기 한 번 주기(초)
 
+var _hero_count: int = 0
 var _hero_offset: Array[float] = []
 var _hero_target: Array[float] = []
 var _hero_wait: Array[float] = []
@@ -42,16 +44,28 @@ const COLOR_WALL_EDGE: Color = Color("5c5c6a")
 const COLOR_WALL_LINE: Color = Color("74747f")
 
 
-func _ready() -> void:
-	for i: int in HERO_SLOT_X.size():
+## 성벽 위에 세울 영웅 수를 정한다 (1~5명).
+func set_hero_count(count: int) -> void:
+	_hero_count = count
+	_hero_offset.clear()
+	_hero_target.clear()
+	_hero_wait.clear()
+	_hero_breath.clear()
+	for i: int in count:
 		_hero_offset.append(0.0)
 		_hero_target.append(0.0)
 		_hero_wait.append(randf_range(0.0, HERO_WAIT_MAX))
 		_hero_breath.append(randf_range(0.0, HERO_BREATH_PERIOD))
+	queue_redraw()
+
+
+## i번째 영웅이 서는 자리의 가로 중심.
+func get_hero_x(i: int) -> float:
+	return HERO_CENTER_X + (i - (_hero_count - 1) * 0.5) * HERO_SPACING
 
 
 func _process(delta: float) -> void:
-	for i: int in HERO_SLOT_X.size():
+	for i: int in _hero_count:
 		_hero_breath[i] = fmod(_hero_breath[i] + delta, HERO_BREATH_PERIOD)
 		if is_equal_approx(_hero_offset[i], _hero_target[i]):
 			# 잠깐 서 있다가 새 위치를 고른다.
@@ -117,8 +131,8 @@ func _draw_wall() -> void:
 	draw_rect(Rect2(0, walk_bottom, SCREEN_WIDTH, WALL_BOTTOM - walk_bottom), COLOR_WALL_EDGE)
 
 	# 영웅 자리 표시 (임시. 실제 영웅은 5번에서 만든다).
-	for i: int in HERO_SLOT_X.size():
-		var x: int = HERO_SLOT_X[i] + roundi(_hero_offset[i]) if i < _hero_offset.size() else HERO_SLOT_X[i]
+	for i: int in _hero_count:
+		var x: int = roundi(get_hero_x(i) + _hero_offset[i])
 		# 숨쉬기: 주기의 절반 동안 머리와 어깨가 1px 내려간다.
 		var breath: int = 0
 		if i < _hero_breath.size() and _hero_breath[i] > HERO_BREATH_PERIOD * 0.5:

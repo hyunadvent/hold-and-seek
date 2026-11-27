@@ -6,8 +6,12 @@
 [ext_resource type="Resource" path="res://data/monsters/speed_table.tres" id="3_speed"]
 [ext_resource type="Resource" path="res://data/defense/troops.tres" id="4_troops"]
 
+[ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_hero_script"]
+[ext_resource type="Resource" path="res://data/heroes/test_hero_a.tres" id="6_hero_a"]
+
 [resource]
 script = ExtResource("1_config")
+heroes = Array[ExtResource("5_hero_script")]([ExtResource("6_hero_a")])
 obstacle_count = 5
 obstacle_length = 48.0
 obstacle_thickness = 6.0

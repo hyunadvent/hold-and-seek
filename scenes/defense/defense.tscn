@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scenes/defense/defense.gd" id="4_defense"]
 [ext_resource type="Resource" path="res://data/defense/test_defense.tres" id="5_config"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/skill_bar.tscn" id="3_bar"]
 [ext_resource type="Script" path="res://scenes/defense/obstacle_layer.gd" id="6_obstacles"]
+[ext_resource type="Script" path="res://scenes/defense/skill_caster.gd" id="7_caster"]
 
 [node name="Defense" type="Control"]
 layout_mode = 3
@@ -36,6 +37,10 @@ script = ExtResource("1_field")
 
 [node name="ObstacleLayer" type="Node2D" parent="GameView/GameViewport/Battlefield"]
 script = ExtResource("6_obstacles")
+
+[node name="SkillCaster" type="Node2D" parent="GameView/GameViewport/Battlefield"]
+z_index = 1
+script = ExtResource("7_caster")
 
 [node name="Hud" parent="." instance=ExtResource("2_hud")]
 layout_mode = 1

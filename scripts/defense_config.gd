@@ -2,6 +2,8 @@ class_name DefenseConfig
 extends Resource
 ## 디펜스 한 판의 수치. `data/defense/` 아래 .tres 파일로 만든다.
 
+## 이번 디펜스에 배치하는 영웅들 (1~5명). 성벽 가운데를 기준으로 좌우 대칭으로 선다.
+@export var heroes: Array[HeroData] = []
 ## 성벽 최대 내구도.
 @export var wall_max_hp: int = 100
 ## 나오는 몬스터 (웨이브 구성이 정해지기 전까지 한 종류만).

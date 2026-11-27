@@ -54,6 +54,9 @@ func reserve_damage(damage: float) -> void:
 func take_damage(damage: float, was_reserved: bool) -> void:
 	if was_reserved:
 		_incoming_damage -= damage
+	if _hp <= 0.0:
+		# 이미 죽었다 (스킬과 화살이 같은 프레임에 맞힌 경우). 처치를 두 번 세지 않는다.
+		return
 	_hp -= damage
 	if _hp <= 0.0:
 		died.emit(self)

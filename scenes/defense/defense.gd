@@ -26,6 +26,8 @@ var _archer_timer: Array[float] = []
 
 @onready var _battlefield: Battlefield = $GameView/GameViewport/Battlefield
 @onready var _obstacles: ObstacleLayer = $GameView/GameViewport/Battlefield/ObstacleLayer
+@onready var _caster: SkillCaster = $GameView/GameViewport/Battlefield/SkillCaster
+@onready var _skill_bar: SkillBar = $SkillBar
 @onready var _hud: Hud = $Hud
 @onready var _placement_panel: Control = $PlacementPanel
 @onready var _placement_info: Label = $PlacementPanel/Rows/Info
@@ -38,6 +40,10 @@ func _ready() -> void:
 	_hud.set_kills(_kills)
 	_hud.set_troops(config.troop_count)
 	_place_archers()
+
+	_battlefield.set_hero_count(config.heroes.size())
+	_caster.setup(config.heroes, _monsters)
+	_skill_bar.setup(config.heroes, _caster)
 
 	_obstacles.setup(
 		config.obstacle_count,
@@ -61,9 +67,12 @@ func _process(delta: float) -> void:
 	_update_archers(delta)
 
 
-## 배치 단계: 들판을 눌러 판을 놓거나 치우고, 휠로 각도를 돌린다. 좌표는 640x360 기준이다.
+## 배치 단계: 들판을 눌러 판을 놓거나 치우고, 휠로 각도를 돌린다.
+## 웨이브: 수동 스킬을 조준 중이면 전장을 눌러 위치를 정하고, 오른쪽 클릭으로 취소한다.
+## 좌표는 640x360 기준이다.
 func _gui_input(event: InputEvent) -> void:
-	if _phase != Phase.PLACEMENT:
+	if _phase == Phase.WAVE:
+		_handle_aim_input(event)
 		return
 	if event is InputEventMouseMotion:
 		_obstacles.show_ghost((event as InputEventMouseMotion).position)
@@ -83,12 +92,29 @@ func _gui_input(event: InputEvent) -> void:
 				accept_event()
 
 
-## 배치 단계: Q/E로도 판의 각도를 돌린다.
-func _unhandled_key_input(event: InputEvent) -> void:
-	if _phase != Phase.PLACEMENT:
+func _handle_aim_input(event: InputEvent) -> void:
+	if not _caster.is_aiming():
 		return
+	if event is InputEventMouseMotion:
+		_caster.update_aim((event as InputEventMouseMotion).position)
+	elif event is InputEventMouseButton:
+		var button: InputEventMouseButton = event as InputEventMouseButton
+		if not button.pressed:
+			return
+		if button.button_index == MOUSE_BUTTON_LEFT:
+			_caster.confirm_aim(button.position)
+		elif button.button_index == MOUSE_BUTTON_RIGHT:
+			_caster.cancel_aim()
+
+
+## 배치 단계: Q/E로도 판의 각도를 돌린다. 웨이브: Esc로 조준을 취소한다.
+func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
 	if key == null or not key.pressed:
+		return
+	if _phase == Phase.WAVE:
+		if key.keycode == KEY_ESCAPE:
+			_caster.cancel_aim()
 		return
 	if key.keycode == KEY_Q:
 		_obstacles.rotate_ghost(-1)
@@ -112,6 +138,7 @@ func _start_wave() -> void:
 	_placement_panel.hide()
 	_obstacles.drop_held()
 	_obstacles.hide_ghost()
+	_caster.active = true
 
 
 func _spawn_monster() -> void:
