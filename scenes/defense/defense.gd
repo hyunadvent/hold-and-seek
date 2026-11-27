@@ -1,5 +1,8 @@
 extends Control
-## 디펜스 한 판의 진행: 몬스터를 내보내고, 병력이 화살을 쏘고, 성벽 내구도와 처치 수를 관리한다.
+## 디펜스 한 판의 진행: 장애물 배치 단계 → 웨이브.
+## 웨이브에서는 몬스터를 내보내고, 병력이 화살을 쏘고, 성벽 내구도와 처치 수를 관리한다.
+
+enum Phase { PLACEMENT, WAVE }
 
 ## 병력(궁수)은 화면에 보이지 않는 양옆 성벽 위에 절반씩 서 있다.
 ## 화면 끝에서 FIRST_MARGIN만큼 떨어진 곳부터 SPACING 간격으로 바깥쪽으로 퍼져 있다.
@@ -12,6 +15,7 @@ const ARROW_ORIGIN_Y: int = Battlefield.WALL_TOP - 40
 
 @export var config: DefenseConfig
 
+var _phase: Phase = Phase.PLACEMENT
 var _wall_hp: int = 0
 var _kills: int = 0
 var _spawn_timer: float = 0.0
@@ -21,7 +25,11 @@ var _archer_x: Array[float] = []
 var _archer_timer: Array[float] = []
 
 @onready var _battlefield: Battlefield = $GameView/GameViewport/Battlefield
+@onready var _obstacles: ObstacleLayer = $GameView/GameViewport/Battlefield/ObstacleLayer
 @onready var _hud: Hud = $Hud
+@onready var _placement_panel: Control = $PlacementPanel
+@onready var _placement_info: Label = $PlacementPanel/Rows/Info
+@onready var _start_button: Button = $PlacementPanel/Rows/StartButton
 
 
 func _ready() -> void:
@@ -31,8 +39,21 @@ func _ready() -> void:
 	_hud.set_troops(config.troop_count)
 	_place_archers()
 
+	_obstacles.setup(
+		config.obstacle_count,
+		config.obstacle_length,
+		config.obstacle_thickness,
+		config.obstacle_slow_multiplier
+	)
+	_obstacles.changed.connect(_update_placement_info)
+	_start_button.pressed.connect(_start_wave)
+	mouse_exited.connect(_obstacles.hide_ghost)
+	_update_placement_info()
+
 
 func _process(delta: float) -> void:
+	if _phase != Phase.WAVE:
+		return
 	_spawn_timer += delta
 	if _spawn_timer >= config.spawn_interval:
 		_spawn_timer -= config.spawn_interval
@@ -40,10 +61,62 @@ func _process(delta: float) -> void:
 	_update_archers(delta)
 
 
+## 배치 단계: 들판을 눌러 판을 놓거나 치우고, 휠로 각도를 돌린다. 좌표는 640x360 기준이다.
+func _gui_input(event: InputEvent) -> void:
+	if _phase != Phase.PLACEMENT:
+		return
+	if event is InputEventMouseMotion:
+		_obstacles.show_ghost((event as InputEventMouseMotion).position)
+	elif event is InputEventMouseButton:
+		var button: InputEventMouseButton = event as InputEventMouseButton
+		if not button.pressed:
+			return
+		match button.button_index:
+			MOUSE_BUTTON_LEFT:
+				_obstacles.toggle_at(button.position)
+				_obstacles.show_ghost(button.position)
+			MOUSE_BUTTON_WHEEL_UP:
+				_obstacles.rotate_ghost(-1)
+				accept_event()
+			MOUSE_BUTTON_WHEEL_DOWN:
+				_obstacles.rotate_ghost(1)
+				accept_event()
+
+
+## 배치 단계: Q/E로도 판의 각도를 돌린다.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _phase != Phase.PLACEMENT:
+		return
+	var key: InputEventKey = event as InputEventKey
+	if key == null or not key.pressed:
+		return
+	if key.keycode == KEY_Q:
+		_obstacles.rotate_ghost(-1)
+	elif key.keycode == KEY_E:
+		_obstacles.rotate_ghost(1)
+
+
+func _update_placement_info() -> void:
+	_placement_info.text = "들판을 눌러 판을 놓고, 휠이나 Q/E로 돌리세요\n남은 판 %d / %d" % [
+		_obstacles.get_remaining(), config.obstacle_count
+	]
+
+
+func _start_wave() -> void:
+	_phase = Phase.WAVE
+	_placement_panel.hide()
+	_obstacles.hide_ghost()
+
+
 func _spawn_monster() -> void:
 	var data: MonsterData = config.monster
 	var monster: Monster = Monster.new()
-	monster.setup(data, config.speed_table.get_speed(data.speed_tier), Battlefield.WALL_TOP)
+	monster.setup(
+		data,
+		config.speed_table.get_speed(data.speed_tier),
+		Battlefield.WALL_TOP,
+		_obstacles
+	)
 	# 전장 가로 전체에 퍼져서, 숲 맨 위에서 나온다.
 	@warning_ignore("integer_division")
 	var half: int = data.size / 2

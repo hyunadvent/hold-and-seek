@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scenes/defense/defense.gd" id="4_defense"]
 [ext_resource type="Resource" path="res://data/defense/test_defense.tres" id="5_config"]
 [ext_resource type="Script" path="res://scenes/defense/battlefield.gd" id="1_field"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/skill_bar.tscn" id="3_bar"]
+[ext_resource type="Script" path="res://scenes/defense/obstacle_layer.gd" id="6_obstacles"]
 
 [node name="Defense" type="Control"]
 layout_mode = 3
@@ -21,6 +22,7 @@ texture_filter = 1
 layout_mode = 0
 offset_right = 640.0
 offset_bottom = 360.0
+mouse_filter = 2
 
 [node name="GameViewport" type="SubViewport" parent="GameView"]
 handle_input_locally = false
@@ -32,8 +34,36 @@ render_target_update_mode = 4
 [node name="Battlefield" type="Node2D" parent="GameView/GameViewport"]
 script = ExtResource("1_field")
 
+[node name="ObstacleLayer" type="Node2D" parent="GameView/GameViewport/Battlefield"]
+script = ExtResource("6_obstacles")
+
 [node name="Hud" parent="." instance=ExtResource("2_hud")]
 layout_mode = 1
 
 [node name="SkillBar" parent="." instance=ExtResource("3_bar")]
 layout_mode = 1
+
+[node name="PlacementPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -150.0
+offset_top = 28.0
+offset_right = 150.0
+offset_bottom = 76.0
+grow_horizontal = 2
+
+[node name="Rows" type="VBoxContainer" parent="PlacementPanel"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Info" type="Label" parent="PlacementPanel/Rows"]
+layout_mode = 2
+text = "장애물 배치"
+horizontal_alignment = 1
+
+[node name="StartButton" type="Button" parent="PlacementPanel/Rows"]
+layout_mode = 2
+size_flags_horizontal = 4
+text = "웨이브 시작"

@@ -6,6 +6,14 @@ extends Resource
 @export var wall_max_hp: int = 100
 ## 나오는 몬스터 (웨이브 구성이 정해지기 전까지 한 종류만).
 @export var monster: MonsterData
+## 배치 단계에 놓을 수 있는 장애물(판) 개수.
+@export var obstacle_count: int = 5
+## 판 하나의 길이(px, 640x360 기준).
+@export var obstacle_length: float = 48.0
+## 판의 두께(px).
+@export var obstacle_thickness: float = 6.0
+## 판에 막혀 미끄러지는 동안의 이동 속도 배율. 0.7이면 30% 느려진다.
+@export var obstacle_slow_multiplier: float = 0.7
 ## 병력 수. 화살 발사 속도가 여기에 비례한다.
 @export var troop_count: int = 20
 ## 병력이 쏘는 화살의 수치.

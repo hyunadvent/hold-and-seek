@@ -1,0 +1,163 @@
+class_name ObstacleLayer
+extends Node2D
+## 배치 단계에 들판에 놓는 장애물. 일정한 길이의 판이며, 각도를 돌려서 놓는다.
+## 몬스터는 판에 막히면 판을 따라 미끄러져 돌아 내려온다.
+
+## 판을 놓거나 치울 때마다 보낸다.
+signal changed
+
+## 휠이나 Q/E를 한 번 돌릴 때 바뀌는 각도(도).
+const ROTATE_STEP_DEGREES: float = 15.0
+## 놓인 판을 눌러 치울 때 허용하는 여유 거리(px).
+const PICK_MARGIN: float = 3.0
+const COLOR_BODY: Color = Color("a0703a")
+const COLOR_EDGE: Color = Color("5c3a17")
+const COLOR_GHOST_OK: Color = Color(1.0, 1.0, 1.0, 0.5)
+const COLOR_GHOST_BLOCKED: Color = Color(0.9, 0.2, 0.2, 0.5)
+
+
+## 판 하나. a와 b는 양 끝점(640x360 좌표).
+class Plank:
+	var a: Vector2
+	var b: Vector2
+
+	func _init(start: Vector2, end: Vector2) -> void:
+		a = start
+		b = end
+
+
+## 놓인 판들. 몬스터가 이 레이어를 통해 막힘을 확인한다.
+var planks: Array[Plank] = []
+## 판의 두께(px).
+var thickness: float = 6.0
+## 판에 막혀 미끄러지는 동안의 이동 속도 배율.
+var slow_multiplier: float = 0.7
+
+var _max_count: int = 0
+var _length: float = 48.0
+var _angle_degrees: float = 0.0
+var _ghost_center: Vector2 = Vector2.ZERO
+var _ghost_visible: bool = false
+
+
+func setup(max_count: int, length: float, plank_thickness: float, slow: float) -> void:
+	_max_count = max_count
+	_length = length
+	thickness = plank_thickness
+	slow_multiplier = slow
+
+
+func get_remaining() -> int:
+	return _max_count - planks.size()
+
+
+## 다음에 놓을 판의 각도를 돌린다. steps가 양수면 시계 방향.
+func rotate_ghost(steps: int) -> void:
+	_angle_degrees = fposmod(_angle_degrees + steps * ROTATE_STEP_DEGREES, 180.0)
+	queue_redraw()
+
+
+## 누른 곳에 판이 있으면 치우고, 없으면 지금 각도로 놓는다.
+func toggle_at(point: Vector2) -> void:
+	var hit: Plank = _find_plank_near(point, thickness * 0.5 + PICK_MARGIN)
+	if hit != null:
+		planks.erase(hit)
+		_refresh()
+		return
+	var plank: Plank = _make_plank(point)
+	if _can_place(plank):
+		planks.append(plank)
+		_refresh()
+
+
+## 마우스 위치에 놓일 판을 미리 보여 준다.
+func show_ghost(point: Vector2) -> void:
+	_ghost_center = point.round()
+	_ghost_visible = true
+	queue_redraw()
+
+
+func hide_ghost() -> void:
+	_ghost_visible = false
+	queue_redraw()
+
+
+## 반지름 radius인 몸의 가운데가 center일 때 부딪히는 판. 없으면 null.
+func find_blocking(center: Vector2, radius: float) -> Plank:
+	return _find_plank_near(center, radius + thickness * 0.5)
+
+
+## 판에 파고든 몸을 판 바깥으로 밀어낸 위치.
+func push_out(center: Vector2, radius: float) -> Vector2:
+	var result: Vector2 = center
+	var min_distance: float = radius + thickness * 0.5
+	for plank: Plank in planks:
+		var closest: Vector2 = Geometry2D.get_closest_point_to_segment(result, plank.a, plank.b)
+		var offset: Vector2 = result - closest
+		if offset.length() >= min_distance:
+			continue
+		if offset.length_squared() < 0.0001:
+			offset = (plank.b - plank.a).orthogonal()
+		result = closest + offset.normalized() * min_distance
+	return result
+
+
+func _refresh() -> void:
+	changed.emit()
+	queue_redraw()
+
+
+func _find_plank_near(point: Vector2, distance: float) -> Plank:
+	for plank: Plank in planks:
+		var closest: Vector2 = Geometry2D.get_closest_point_to_segment(point, plank.a, plank.b)
+		if point.distance_to(closest) < distance:
+			return plank
+	return null
+
+
+func _make_plank(center: Vector2) -> Plank:
+	var half: Vector2 = Vector2.RIGHT.rotated(deg_to_rad(_angle_degrees)) * _length * 0.5
+	return Plank.new(center - half, center + half)
+
+
+## 들판 안이어야 하고(성벽 바로 앞 한 줄은 비워 둔다), 화면 좌우 끝과는 몬스터가
+## 지나갈 틈(타일 1칸)을 남겨야 하며, 다른 판과 겹치지 않고, 개수가 남아 있어야 한다.
+func _can_place(plank: Plank) -> bool:
+	if get_remaining() <= 0:
+		return false
+	var pad: float = thickness * 0.5
+	var side_gap: float = Battlefield.TILE + pad
+	for point: Vector2 in [plank.a, plank.b]:
+		if point.x < side_gap or point.x > Battlefield.SCREEN_WIDTH - side_gap:
+			return false
+		if point.y < Battlefield.FIELD_TOP + pad:
+			return false
+		if point.y > Battlefield.WALL_TOP - Battlefield.TILE - pad:
+			return false
+	for other: Plank in planks:
+		if _distance_between(plank, other) < thickness:
+			return false
+	return true
+
+
+func _distance_between(p: Plank, q: Plank) -> float:
+	if Geometry2D.segment_intersects_segment(p.a, p.b, q.a, q.b) != null:
+		return 0.0
+	var points: PackedVector2Array = Geometry2D.get_closest_points_between_segments(p.a, p.b, q.a, q.b)
+	return points[0].distance_to(points[1])
+
+
+func _draw() -> void:
+	for plank: Plank in planks:
+		_draw_plank_shape(plank.a, plank.b, thickness, COLOR_EDGE)
+		var inset: Vector2 = (plank.b - plank.a).normalized()
+		_draw_plank_shape(plank.a + inset, plank.b - inset, thickness - 2.0, COLOR_BODY)
+	if _ghost_visible and _find_plank_near(_ghost_center, thickness * 0.5 + PICK_MARGIN) == null:
+		var ghost: Plank = _make_plank(_ghost_center)
+		var color: Color = COLOR_GHOST_OK if _can_place(ghost) else COLOR_GHOST_BLOCKED
+		_draw_plank_shape(ghost.a, ghost.b, thickness, color)
+
+
+func _draw_plank_shape(a: Vector2, b: Vector2, width: float, color: Color) -> void:
+	var side: Vector2 = (b - a).normalized().orthogonal() * width * 0.5
+	draw_colored_polygon(PackedVector2Array([a + side, b + side, b - side, a - side]), color)

@@ -8,6 +8,10 @@
 
 [resource]
 script = ExtResource("1_config")
+obstacle_count = 5
+obstacle_length = 48.0
+obstacle_thickness = 6.0
+obstacle_slow_multiplier = 0.7
 troop_count = 20
 troops = ExtResource("4_troops")
 speed_table = ExtResource("3_speed")
