@@ -1,0 +1,35 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scenes/defense/battlefield.gd" id="1_field"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/skill_bar.tscn" id="3_bar"]
+
+[node name="Defense" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="GameView" type="SubViewportContainer" parent="."]
+texture_filter = 1
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 360.0
+
+[node name="GameViewport" type="SubViewport" parent="GameView"]
+handle_input_locally = false
+snap_2d_transforms_to_pixel = true
+canvas_item_default_texture_filter = 0
+size = Vector2i(640, 360)
+render_target_update_mode = 4
+
+[node name="Battlefield" type="Node2D" parent="GameView/GameViewport"]
+script = ExtResource("1_field")
+
+[node name="Hud" parent="." instance=ExtResource("2_hud")]
+layout_mode = 1
+
+[node name="SkillBar" parent="." instance=ExtResource("3_bar")]
+layout_mode = 1

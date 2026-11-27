@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[node name="Hud" type="ColorRect"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 24.0
+grow_horizontal = 2
+color = Color(0.09, 0.1, 0.14, 1)
+
+[node name="Items" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_right = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Round" type="Label" parent="Items"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
+text = "판 -"
+vertical_alignment = 1
+
+[node name="Wave" type="Label" parent="Items"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
+text = "웨이브 -"
+vertical_alignment = 1
+
+[node name="WallHp" type="Label" parent="Items"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
+text = "성벽 내구도 -"
+vertical_alignment = 1
+
+[node name="Kills" type="Label" parent="Items"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
+text = "처치 -"
+vertical_alignment = 1
+
+[node name="Troops" type="Label" parent="Items"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
+text = "병력 -"
+vertical_alignment = 1
+
+[node name="Time" type="Label" parent="Items"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
+text = "시간 -"
+vertical_alignment = 1
