@@ -11,6 +11,8 @@ const ROTATE_STEP_DEGREES: float = 15.0
 ## 놓인 판을 눌러 치울 때 허용하는 여유 거리(px).
 const PICK_MARGIN: float = 3.0
 const COLOR_BODY: Color = Color("a0703a")
+## 마우스를 올린 판(누르면 다시 집어 든다).
+const COLOR_BODY_HOVER: Color = Color("e0b070")
 const COLOR_EDGE: Color = Color("5c3a17")
 const COLOR_GHOST_OK: Color = Color(1.0, 1.0, 1.0, 0.5)
 const COLOR_GHOST_BLOCKED: Color = Color(0.9, 0.2, 0.2, 0.5)
@@ -38,6 +40,8 @@ var _length: float = 48.0
 var _angle_degrees: float = 0.0
 var _ghost_center: Vector2 = Vector2.ZERO
 var _ghost_visible: bool = false
+## 놓인 판을 다시 집어 들고 옮기는 중인지.
+var _holding: bool = false
 
 
 func setup(max_count: int, length: float, plank_thickness: float, slow: float) -> void:
@@ -57,17 +61,32 @@ func rotate_ghost(steps: int) -> void:
 	queue_redraw()
 
 
-## 누른 곳에 판이 있으면 치우고, 없으면 지금 각도로 놓는다.
-func toggle_at(point: Vector2) -> void:
-	var hit: Plank = _find_plank_near(point, thickness * 0.5 + PICK_MARGIN)
-	if hit != null:
-		planks.erase(hit)
-		_refresh()
-		return
+## 판을 들고 있으면 누른 곳에 놓는다. 들고 있지 않을 때 놓인 판을 누르면
+## 그 판을 다시 집어 들고(각도도 그대로 가져온다), 빈 곳을 누르면 새 판을 놓는다.
+func click_at(point: Vector2) -> void:
+	if not _holding:
+		var hit: Plank = _find_plank_near(point, thickness * 0.5 + PICK_MARGIN)
+		if hit != null:
+			planks.erase(hit)
+			_angle_degrees = fposmod(rad_to_deg((hit.b - hit.a).angle()), 180.0)
+			_holding = true
+			_refresh()
+			return
 	var plank: Plank = _make_plank(point)
 	if _can_place(plank):
 		planks.append(plank)
+		_holding = false
 		_refresh()
+
+
+## 집어 든 판이 있는지. 웨이브를 시작하면 들고 있던 판은 쓰지 않은 것으로 돌아간다.
+func is_holding() -> bool:
+	return _holding
+
+
+func drop_held() -> void:
+	_holding = false
+	_refresh()
 
 
 ## 마우스 위치에 놓일 판을 미리 보여 준다.
@@ -148,11 +167,16 @@ func _distance_between(p: Plank, q: Plank) -> float:
 
 
 func _draw() -> void:
+	var hovered: Plank = null
+	if _ghost_visible and not _holding:
+		hovered = _find_plank_near(_ghost_center, thickness * 0.5 + PICK_MARGIN)
 	for plank: Plank in planks:
 		_draw_plank_shape(plank.a, plank.b, thickness, COLOR_EDGE)
 		var inset: Vector2 = (plank.b - plank.a).normalized()
-		_draw_plank_shape(plank.a + inset, plank.b - inset, thickness - 2.0, COLOR_BODY)
-	if _ghost_visible and _find_plank_near(_ghost_center, thickness * 0.5 + PICK_MARGIN) == null:
+		var body: Color = COLOR_BODY_HOVER if plank == hovered else COLOR_BODY
+		_draw_plank_shape(plank.a + inset, plank.b - inset, thickness - 2.0, body)
+	# 판을 모두 놓았으면(들고 있는 판도 없으면) 미리보기를 보이지 않는다.
+	if _ghost_visible and hovered == null and get_remaining() > 0:
 		var ghost: Plank = _make_plank(_ghost_center)
 		var color: Color = COLOR_GHOST_OK if _can_place(ghost) else COLOR_GHOST_BLOCKED
 		_draw_plank_shape(ghost.a, ghost.b, thickness, color)

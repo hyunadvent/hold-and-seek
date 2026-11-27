@@ -73,7 +73,7 @@ func _gui_input(event: InputEvent) -> void:
 			return
 		match button.button_index:
 			MOUSE_BUTTON_LEFT:
-				_obstacles.toggle_at(button.position)
+				_obstacles.click_at(button.position)
 				_obstacles.show_ghost(button.position)
 			MOUSE_BUTTON_WHEEL_UP:
 				_obstacles.rotate_ghost(-1)
@@ -97,14 +97,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _update_placement_info() -> void:
-	_placement_info.text = "들판을 눌러 판을 놓고, 휠이나 Q/E로 돌리세요\n남은 판 %d / %d" % [
-		_obstacles.get_remaining(), config.obstacle_count
+	var lines: PackedStringArray = [
+		"들판을 눌러 판을 놓고, 휠이나 Q/E로 돌리세요",
+		"놓은 판을 누르면 다시 집어서 옮길 수 있습니다",
+		"남은 판 %d / %d" % [_obstacles.get_remaining(), config.obstacle_count],
 	]
+	if _obstacles.is_holding():
+		lines[2] += " (판을 들고 있음)"
+	_placement_info.text = "\n".join(lines)
 
 
 func _start_wave() -> void:
 	_phase = Phase.WAVE
 	_placement_panel.hide()
+	_obstacles.drop_held()
 	_obstacles.hide_ghost()
 
 
