@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DefenseConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/defense_config.gd" id="1_config"]
+[ext_resource type="Resource" path="res://data/monsters/test_monster_a.tres" id="2_monster"]
+
+[ext_resource type="Resource" path="res://data/monsters/speed_table.tres" id="3_speed"]
+
+[resource]
+script = ExtResource("1_config")
+speed_table = ExtResource("3_speed")
+wall_max_hp = 100
+monster = ExtResource("2_monster")
+spawn_interval = 0.42

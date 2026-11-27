@@ -1,5 +1,7 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
+[ext_resource type="Script" path="res://scenes/defense/defense.gd" id="4_defense"]
+[ext_resource type="Resource" path="res://data/defense/test_defense.tres" id="5_config"]
 [ext_resource type="Script" path="res://scenes/defense/battlefield.gd" id="1_field"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/skill_bar.tscn" id="3_bar"]
@@ -11,6 +13,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+script = ExtResource("4_defense")
+config = ExtResource("5_config")
 
 [node name="GameView" type="SubViewportContainer" parent="."]
 texture_filter = 1

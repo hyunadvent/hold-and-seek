@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MonsterSpeedTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/monster_speed_table.gd" id="1_table"]
+
+[resource]
+script = ExtResource("1_table")
+slow = 6.0
+normal = 12.0
+fast = 18.0
+very_fast = 24.0

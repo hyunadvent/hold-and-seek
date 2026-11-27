@@ -1,3 +1,4 @@
+class_name Battlefield
 extends Node2D
 ## 디펜스 전장의 임시 그림. 실제 아트가 들어오기 전까지 도형과 색으로 대체한다.
 ## 좌표는 모두 640x360 기준이다.
