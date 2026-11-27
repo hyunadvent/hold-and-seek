@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TroopData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/troop_data.gd" id="1_troop"]
+
+[resource]
+script = ExtResource("1_troop")
+arrows_per_troop_per_second = 3.0
+arrow_damage = 0.5
+arrow_speed = 240.0
+arrow_range = 200.0

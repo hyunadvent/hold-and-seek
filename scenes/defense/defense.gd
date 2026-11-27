@@ -1,10 +1,24 @@
 extends Control
-## 디펜스 한 판의 진행: 몬스터를 내보내고 성벽 내구도를 관리한다.
+## 디펜스 한 판의 진행: 몬스터를 내보내고, 병력이 화살을 쏘고, 성벽 내구도와 처치 수를 관리한다.
+
+## 병력(궁수)은 화면에 보이지 않는 양옆 성벽 위에 절반씩 서 있다.
+## 화면 끝에서 FIRST_MARGIN만큼 떨어진 곳부터 SPACING 간격으로 바깥쪽으로 퍼져 있다.
+const ARCHER_FIRST_MARGIN: int = 16
+const ARCHER_SPACING: int = 16
+## 사거리 반원의 중심 높이 (성벽 위).
+const ARCHER_RANGE_CENTER_Y: int = Battlefield.WALL_TOP + 28
+## 화살이 보이기 시작하는 높이. 멀리서 날아오므로 성벽보다 높은 곳으로 들어온다.
+const ARROW_ORIGIN_Y: int = Battlefield.WALL_TOP - 40
 
 @export var config: DefenseConfig
 
 var _wall_hp: int = 0
+var _kills: int = 0
 var _spawn_timer: float = 0.0
+var _monsters: Array[Monster] = []
+## 궁수 한 명마다의 가로 위치와 다음 발사까지 쌓인 시간.
+var _archer_x: Array[float] = []
+var _archer_timer: Array[float] = []
 
 @onready var _battlefield: Battlefield = $GameView/GameViewport/Battlefield
 @onready var _hud: Hud = $Hud
@@ -13,6 +27,9 @@ var _spawn_timer: float = 0.0
 func _ready() -> void:
 	_wall_hp = config.wall_max_hp
 	_hud.set_wall_hp(_wall_hp, config.wall_max_hp)
+	_hud.set_kills(_kills)
+	_hud.set_troops(config.troop_count)
+	_place_archers()
 
 
 func _process(delta: float) -> void:
@@ -20,6 +37,7 @@ func _process(delta: float) -> void:
 	if _spawn_timer >= config.spawn_interval:
 		_spawn_timer -= config.spawn_interval
 		_spawn_monster()
+	_update_archers(delta)
 
 
 func _spawn_monster() -> void:
@@ -34,9 +52,78 @@ func _spawn_monster() -> void:
 		Battlefield.FOREST_TOP + data.size
 	)
 	monster.attacked.connect(_on_monster_attacked)
+	monster.died.connect(_on_monster_died)
+	_monsters.append(monster)
 	_battlefield.add_child(monster)
+
+
+## 병력을 왼쪽과 오른쪽에 절반씩 나누어 세운다 (홀수면 왼쪽이 한 명 더 많다).
+func _place_archers() -> void:
+	var interval: float = _get_archer_interval()
+	@warning_ignore("integer_division")
+	var right_count: int = config.troop_count / 2
+	var left_count: int = config.troop_count - right_count
+	for i: int in left_count:
+		_archer_x.append(-ARCHER_FIRST_MARGIN - ARCHER_SPACING * i)
+	for i: int in right_count:
+		_archer_x.append(Battlefield.SCREEN_WIDTH + ARCHER_FIRST_MARGIN + ARCHER_SPACING * i)
+	for i: int in _archer_x.size():
+		# 한꺼번에 쏘지 않도록 첫 발 시점을 흩어 놓는다.
+		_archer_timer.append(randf_range(0.0, interval))
+
+
+func _get_archer_interval() -> float:
+	var rate: float = config.troops.arrows_per_troop_per_second
+	if rate <= 0.0:
+		return INF
+	return 1.0 / rate
+
+
+func _update_archers(delta: float) -> void:
+	var interval: float = _get_archer_interval()
+	if interval == INF:
+		return
+	for i: int in _archer_x.size():
+		_archer_timer[i] += delta
+		if _archer_timer[i] < interval:
+			continue
+		var target: Monster = _find_arrow_target(_archer_x[i])
+		if target == null:
+			# 쏠 대상이 없으면 장전한 채로 기다린다.
+			_archer_timer[i] = interval
+			continue
+		_archer_timer[i] -= interval
+		_fire_arrow(_archer_x[i], target)
+
+
+## 이 궁수의 사거리 반원 안에 있고 성벽에 가장 가까운 몬스터 중,
+## 이미 날아가는 화살로 죽지 않을 몬스터를 고른다.
+func _find_arrow_target(archer_x: float) -> Monster:
+	var center: Vector2 = Vector2(archer_x, ARCHER_RANGE_CENTER_Y)
+	var best: Monster = null
+	for monster: Monster in _monsters:
+		if monster.is_doomed():
+			continue
+		if center.distance_to(monster.get_center()) > config.troops.arrow_range:
+			continue
+		if best == null or monster.position.y > best.position.y:
+			best = monster
+	return best
+
+
+func _fire_arrow(archer_x: float, target: Monster) -> void:
+	var arrow: Arrow = Arrow.new()
+	arrow.position = Vector2(archer_x, ARROW_ORIGIN_Y)
+	arrow.setup(target, config.troops.arrow_damage, config.troops.arrow_speed)
+	_battlefield.add_child(arrow)
 
 
 func _on_monster_attacked(damage: int) -> void:
 	_wall_hp = maxi(_wall_hp - damage, 0)
 	_hud.set_wall_hp(_wall_hp, config.wall_max_hp)
+
+
+func _on_monster_died(monster: Monster) -> void:
+	_monsters.erase(monster)
+	_kills += 1
+	_hud.set_kills(_kills)

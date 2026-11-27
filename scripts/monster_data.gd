@@ -7,6 +7,8 @@ extends Resource
 @export var size: int = 16
 ## 내려오는 속도 단계. 단계별 실제 속도는 `data/monsters/speed_table.tres`에 있다.
 @export var speed_tier: MonsterSpeedTable.Tier = MonsterSpeedTable.Tier.NORMAL
+## 최대 체력.
+@export var max_hp: int = 10
 ## 성벽을 한 번 때릴 때 깎는 내구도.
 @export var attack_damage: int = 1
 ## 공격 간격(초).
