@@ -33,7 +33,7 @@ const STEP_TIME: float = 0.12
 const PARTY_SPACING: float = 8.0
 const FOLLOW_SPEED: float = 600.0
 ## 뒤의 영웅이 앞사람보다 늦게 따라오는 시간(초). 일행 순서대로 이만큼씩 더 늦다.
-const FOLLOW_DELAY: float = 0.18
+const FOLLOW_DELAY: float = 0.09
 ## 뒤의 영웅이 앞사람과 겹치지 않도록 옆으로 어긋나는 거리(px).
 const PARTY_SIDE_SHIFT: float = 4.0
 ## 디펜스 장소 그림 (디펜스 화면과 같은 색).
