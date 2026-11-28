@@ -68,6 +68,10 @@ func _ready() -> void:
 	_place_archers()
 
 	_battlefield.set_hero_count(config.heroes.size())
+	var colors: Array[Color] = []
+	for hero: HeroData in config.heroes:
+		colors.append(hero.color)
+	_battlefield.set_hero_colors(colors)
 	_battlefield.set_movement_rules(Units.to_px(config.hero_rules.run_speed), config.hero_rules.climb_time, config.hero_rules.field_scale)
 	_squad.setup(config.heroes, _monsters)
 	_squad.hero_died.connect(func(hero_index: int) -> void:

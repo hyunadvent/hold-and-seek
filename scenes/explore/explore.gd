@@ -120,11 +120,16 @@ func _step(direction: Vector2i, fresh: bool) -> bool:
 			_start_event(entity)
 		return false
 	var next: Vector2i = GameState.run.explore_cell + direction
+	if GameState.map.is_water(next) and GameState.is_revealed(next):
+		# 지나갈 수 없는 곳: 그 칸으로 가지 않고 알린다.
+		if fresh:
+			_show_notice("강이 있어 지나갈 수 없습니다")
+		return false
 	if not fresh and GameState.run.fog_clears > 0 and GameState.would_clear_fog(next):
 		return false
 	var moved: bool = GameState.move_explore(direction)
 	if moved:
-		_map_view.walk_to_current()
+		_map_view.walk_to_current(direction)
 	_refresh()
 	return moved
 
@@ -146,8 +151,7 @@ func _on_dialogue_finished() -> void:
 	_event_entity = null
 	if entity != null and GameState.finish_entity_event(entity):
 		var hero_name: String = entity.get_display_name()
-		_notice = "%s%s 일행에 합류했습니다" % [hero_name, "이" if _has_final_consonant(hero_name) else "가"]
-		_notice_left = NOTICE_TIME
+		_show_notice("%s%s 일행에 합류했습니다" % [hero_name, "이" if _has_final_consonant(hero_name) else "가"])
 	if entity != null and entity.quest != null:
 		var quest: QuestData = entity.quest
 		_choice_prompt.text = quest.prompt
@@ -185,8 +189,9 @@ func _update_auto_walk(delta: float) -> void:
 	if _auto_timer > 0.0:
 		return
 	_auto_timer = AUTO_STEP_TIME
+	var from: Vector2i = GameState.run.explore_cell
 	GameState.walk_step(_auto_path.pop_front())
-	_map_view.walk_to_current(AUTO_STEP_TIME)
+	_map_view.walk_to_current(GameState.run.explore_cell - from, AUTO_STEP_TIME)
 	_refresh()
 	if _auto_path.is_empty():
 		# 성채 도착: 사다리를 타고 성벽에 오른 뒤 디펜스 화면 크기로 확대한다.
@@ -229,3 +234,10 @@ func _has_final_consonant(text: String) -> bool:
 	if code < 0xAC00 or code > 0xD7A3:
 		return false
 	return (code - 0xAC00) % 28 != 0
+
+
+## 오른쪽 아래 안내 글 자리에 잠깐 알림을 보인다.
+func _show_notice(text: String) -> void:
+	_notice = text
+	_notice_left = NOTICE_TIME
+	_refresh()

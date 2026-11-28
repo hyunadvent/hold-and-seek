@@ -97,6 +97,7 @@ level = 9
 basic_attack_level_coef = 1.0
 skill_level_coef = 1.0
 max_hp = 300.0
+color = Color(0.239, 0.353, 0.604, 1)
 basic_attack = SubResource("Resource_3np40")
 skill = SubResource("Resource_umgx1")
 special_skills = Array[ExtResource("2_1uuul")]([SubResource("Resource_u0evo"), SubResource("Resource_0xhiq")])

@@ -66,6 +66,8 @@ const COLOR_WALL_LINE: Color = Color("74747f")
 var _hero_count: int = 0
 ## 영웅이 살아 있는지. 쓰러진 영웅은 회색으로 누워 있다.
 var _hero_alive: Array[bool] = []
+## 영웅마다 옷 색 (영웅 데이터의 color). 없으면 기본 색.
+var _hero_colors: Array[Color] = []
 var _hero_mode: Array[HeroMode] = []
 ## 영웅 발 위치(아래쪽 가운데)와 크기 배율.
 var _hero_pos: Array[Vector2] = []
@@ -123,6 +125,11 @@ func set_movement_rules(run_speed: float, climb_time: float, field_scale: float)
 	_run_speed = run_speed
 	_climb_time = maxf(climb_time, 0.01)
 	_field_scale = field_scale
+
+
+func set_hero_colors(colors: Array[Color]) -> void:
+	_hero_colors = colors
+	queue_redraw()
 
 
 func set_hero_alive(i: int, alive: bool) -> void:
@@ -396,7 +403,8 @@ func _draw_heroes() -> void:
 		if _hero_mode[i] == HeroMode.WALL and _hero_breath[i] > HERO_BREATH_PERIOD * 0.5:
 			breath = 1
 		draw_rect(Rect2(-6, -32 + breath, 12, 12), COLOR_HERO_SLOT_HEAD)
-		draw_rect(Rect2(-10, -20 + breath, 20, 20 - breath), COLOR_HERO_SLOT)
+		var body: Color = _hero_colors[i] if i < _hero_colors.size() else COLOR_HERO_SLOT
+		draw_rect(Rect2(-10, -20 + breath, 20, 20 - breath), body)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _move_selected >= 0 and _move_selected < _hero_count and _hero_alive[_move_selected]:
 		var body: Rect2 = get_hero_body_rect(_move_selected)

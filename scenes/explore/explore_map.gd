@@ -1,11 +1,13 @@
 class_name ExploreMap
 extends Node2D
-## 탐색 맵 그리기: 밝혀진 칸, 안개, 첫 성채(디펜스 장소), 영웅·NPC, 주인공 일행. 카메라가 일행을 따라간다.
-## 맵 좌표 1 = 디펜스 화면 1px이다. 탐색 화면은 view_zoom(0.5)으로 줄여 디펜스보다 넓게 보이고,
-## 성벽에 올라 디펜스로 넘어갈 때 1로 확대되어 디펜스 화면과 같은 모습이 된다.
+## 탐색 맵 그리기: 밝혀진 칸, 강, 안개, 첫 성채(디펜스 장소), 영웅·NPC, 일행. 카메라가 일행을 따라간다.
+## 첫 성채는 디펜스 화면과 같은 그림을 place_scale(2)배로 그린다. 성벽에 올라 디펜스로 넘어갈 때
+## 화면이 1/place_scale로 줄어들어 디펜스 화면과 같은 크기가 된다.
+## 일행은 한 칸에 함께 서고, 주인공이 앞, 나머지는 바라보는 방향의 뒤쪽에 조금씩 겹쳐 선다.
+## 주인공이 움직이면 뒤의 영웅들이 조금 늦게 쫓아온다.
 ## 그림은 아직 도형과 색이다 (나중에 마을 지도 같은 픽셀 아트로 바꾼다).
 
-## 확대가 끝났다 (디펜스로 넘어가도 된다).
+## 확대(축소)가 끝났다 (디펜스로 넘어가도 된다).
 signal zoom_in_finished
 
 const COLOR_GROUND_A: Color = Color("5f9e4a")
@@ -13,19 +15,25 @@ const COLOR_GROUND_B: Color = Color("588f45")
 const COLOR_GRID: Color = Color(0.0, 0.0, 0.0, 0.12)
 const COLOR_FOG: Color = Color("12141c")
 const COLOR_FOG_EDGE: Color = Color("1d212c")
+const COLOR_WATER: Color = Color("3a6fb0")
+const COLOR_WATER_LIGHT: Color = Color("6a9ad0")
 const COLOR_WALL: Color = Color("9a9aa6")
 const COLOR_WALL_DARK: Color = Color("62626e")
-const COLOR_HERO_BODY: Color = Color("3d4a7a")
-const COLOR_HERO_SKIN: Color = Color("e0c9a6")
+const COLOR_SKIN: Color = Color("e8c39e")
+const COLOR_HAIR: Color = Color("4a3222")
+const COLOR_EYE: Color = Color("1a1a22")
 const COLOR_NPC_BODY: Color = Color("7a5a3a")
-## 옆 칸 표시: 안개 걷기 없이 갈 수 있음 / 안개 걷기 1회를 씀 / 횟수가 없어 못 감.
+## 옆 칸 표시: 안개 걷기 없이 갈 수 있음 / 안개 걷기 1회를 씀 / 갈 수 없음.
 const COLOR_STEP_FREE: Color = Color(1.0, 1.0, 1.0, 0.35)
 const COLOR_STEP_CLEAR: Color = Color(1.0, 0.85, 0.35, 0.8)
 const COLOR_STEP_BLOCKED: Color = Color(1.0, 0.35, 0.3, 0.6)
 ## 칸 사이를 걸어가는 시간(초).
 const STEP_TIME: float = 0.12
-## 선 두께(맵 좌표). 줄여 보이므로 2로 그려야 화면에서 1px이 된다.
-const LINE: float = 2.0
+## 한 칸에 함께 선 일행 사이의 간격(px)과 뒤의 영웅이 쫓아오는 속도(px/초).
+const PARTY_SPACING: float = 8.0
+const FOLLOW_SPEED: float = 420.0
+## 뒤의 영웅이 앞사람과 겹치지 않도록 옆으로 어긋나는 거리(px).
+const PARTY_SIDE_SHIFT: float = 4.0
 ## 디펜스 장소 그림 (디펜스 화면과 같은 색).
 const TILE: int = Battlefield.TILE
 const COLOR_FOREST_GROUND: Color = Color("1f4d2b")
@@ -42,8 +50,12 @@ const COLOR_LADDER: Color = Color("8a5a2b")
 const COLOR_LADDER_DARK: Color = Color("5c3a17")
 
 var _map: ExploreMapData
-## 일행의 발 위치 (맵 좌표).
+## 주인공(일행 맨 앞)의 발 위치 (맵 좌표).
 var _hero_feet: Vector2 = Vector2.ZERO
+## 일행이 바라보는 방향 (마지막으로 움직인 방향).
+var _facing: Vector2i = Vector2i.UP
+## 주인공 뒤에 선 영웅들의 발 위치 (일행 순서대로, 주인공 제외).
+var _follower_feet: Array[Vector2] = []
 var _time: float = 0.0
 ## 연출 중에는 카메라가 일행 대신 이 곳을 본다 (NAN이면 일행).
 var _camera_focus: Vector2 = Vector2(NAN, NAN)
@@ -57,8 +69,9 @@ func setup(map: ExploreMapData) -> void:
 	_camera.limit_top = 0
 	_camera.limit_right = map.width * map.cell_size
 	_camera.limit_bottom = map.height * map.cell_size
-	_camera.zoom = Vector2(map.view_zoom, map.view_zoom)
 	_hero_feet = cell_feet(GameState.run.explore_cell)
+	_follower_feet.clear()
+	_sync_followers(true)
 	_camera.position = _hero_feet
 	_camera.reset_smoothing()
 	queue_redraw()
@@ -70,7 +83,7 @@ func cell_center(cell: Vector2i) -> Vector2:
 
 ## 칸에 선 사람의 발 위치 (칸 아래쪽).
 func cell_feet(cell: Vector2i) -> Vector2:
-	return cell_center(cell) + Vector2(0.0, _map.cell_size * 0.5 - 2.0)
+	return cell_center(cell) + Vector2(0.0, _map.cell_size * 0.5 - 6.0)
 
 
 ## 맵 좌표의 점이 어느 칸인지.
@@ -78,25 +91,29 @@ func cell_at(point: Vector2) -> Vector2i:
 	return Vector2i(floori(point.x / _map.cell_size), floori(point.y / _map.cell_size))
 
 
-## 일행이 지금 칸으로 걸어간다.
-func walk_to_current(time: float = STEP_TIME) -> void:
+## 일행이 지금 칸으로 걸어간다. direction: 걸어간 방향 (그쪽을 바라본다).
+func walk_to_current(direction: Vector2i, time: float = STEP_TIME) -> void:
+	if direction != Vector2i.ZERO:
+		_facing = direction
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "_hero_feet", cell_feet(GameState.run.explore_cell), time)
 
 
-## 첫 성채: 왼쪽 사다리를 타고 성벽 위로 올라간 뒤, 디펜스 화면 크기로 확대한다.
+## 첫 성채: 왼쪽 사다리를 타고 성벽 위로 올라간 뒤, 디펜스 화면 크기로 줄어든다.
 func climb_and_zoom_in(climb_time: float, zoom_time: float) -> void:
+	var s: float = _map.place_scale
 	var origin: Vector2 = _map.get_first_wall_origin()
-	var ladder_bottom: Vector2 = origin + Vector2(Battlefield.LADDER_X[0], Battlefield.FIELD_FEET_Y)
-	var wall_top: Vector2 = origin + Vector2(Battlefield.LADDER_X[0], Battlefield.WALL_FEET_Y)
-	var screen_center: Vector2 = origin + Vector2(Battlefield.SCREEN_WIDTH * 0.5, 180.0)
+	var ladder_bottom: Vector2 = origin + Vector2(Battlefield.LADDER_X[0], Battlefield.FIELD_FEET_Y) * s
+	var wall_top: Vector2 = origin + Vector2(Battlefield.LADDER_X[0], Battlefield.WALL_FEET_Y) * s
+	var screen_center: Vector2 = origin + Vector2(Battlefield.SCREEN_WIDTH * 0.5, 180.0) * s
+	_facing = Vector2i.DOWN  # 사다리를 오르는 동안: 성벽 쪽(아래)을 본다
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "_hero_feet", ladder_bottom, STEP_TIME)
 	tween.tween_property(self, "_hero_feet", wall_top, climb_time)
 	tween.tween_callback(func() -> void: _camera_focus = _camera.get_screen_center_position())
 	tween.tween_property(self, "_camera_focus", screen_center, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.parallel().tween_property(_camera, "zoom", Vector2.ONE, zoom_time) \
+	tween.parallel().tween_property(_camera, "zoom", Vector2.ONE / s, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void: zoom_in_finished.emit())
 
@@ -105,8 +122,29 @@ func _process(delta: float) -> void:
 	if _map == null:
 		return
 	_time += delta
+	_sync_followers(false, delta)
 	_camera.position = (_hero_feet if is_nan(_camera_focus.x) else _camera_focus).round()
 	queue_redraw()
+
+
+## 뒤의 영웅들이 설 곳: 주인공에서 바라보는 방향의 반대쪽으로 한 명씩 PARTY_SPACING만큼.
+## snap이면 바로 그 자리에 두고, 아니면 FOLLOW_SPEED로 쫓아간다.
+func _sync_followers(snap: bool, delta: float = 0.0) -> void:
+	var count: int = maxi(GameState.run.party.size() - 1, 0)
+	while _follower_feet.size() < count:
+		# 새로 합류한 영웅은 주인공 바로 뒤에서 나타난다.
+		_follower_feet.append(_hero_feet)
+	_follower_feet.resize(count)
+	var back: Vector2 = -Vector2(_facing)
+	for k: int in count:
+		# 바로 뒤에 일렬로 서면 앞사람이 가려지므로, 한 명씩 좌우(또는 위아래)로 조금 어긋나게 선다.
+		var side: Vector2 = Vector2(back.y, back.x) * PARTY_SIDE_SHIFT * (1.0 if k % 2 == 0 else -1.0)
+		var target: Vector2 = _hero_feet + back * PARTY_SPACING * (k + 1) + side
+		if snap:
+			_follower_feet[k] = target
+		else:
+			# 앞사람보다 조금씩 늦게 따라오도록 뒤로 갈수록 느리게 쫓는다.
+			_follower_feet[k] = _follower_feet[k].move_toward(target, FOLLOW_SPEED * delta / (1.0 + 0.15 * k))
 
 
 func _draw() -> void:
@@ -114,7 +152,7 @@ func _draw() -> void:
 		return
 	var size: int = _map.cell_size
 	var center: Vector2i = cell_at(_camera.get_screen_center_position())
-	# 화면에 보이는 칸만 그린다 (줄여 보이는 만큼 넓게).
+	# 화면에 보이는 칸만 그린다 (줄어드는 연출 중에는 넓게).
 	var view: Vector2 = Vector2(640.0, 360.0) / _camera.zoom
 	var half: Vector2i = Vector2i(ceili(view.x * 0.5 / size) + 1, ceili(view.y * 0.5 / size) + 1)
 	var first: Vector2i = center - half
@@ -122,11 +160,15 @@ func _draw() -> void:
 	for y: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
 			var cell: Vector2i = Vector2i(x, y)
-			if _map.has_cell(cell) and GameState.is_revealed(cell):
-				var rect: Rect2 = Rect2(Vector2(cell * size), Vector2(size, size))
+			if not _map.has_cell(cell) or not GameState.is_revealed(cell):
+				continue
+			var rect: Rect2 = Rect2(Vector2(cell * size), Vector2(size, size))
+			if _map.is_water(cell):
+				_draw_water(rect, x, y)
+			else:
 				draw_rect(rect, COLOR_GROUND_A if (x + y) % 2 == 0 else COLOR_GROUND_B)
-				draw_rect(rect, COLOR_GRID, false, LINE)
-	_draw_defense_place(_map.get_first_wall_origin())
+				draw_rect(rect, COLOR_GRID, false, 1.0)
+	_draw_defense_place(_map.get_first_wall_origin(), _map.place_scale)
 	_draw_wall_marker(_map.last_wall, 0.9)
 	for entity: ExploreEntity in _map.entities:
 		if GameState.entity_at(entity.cell) != entity:
@@ -142,12 +184,21 @@ func _draw() -> void:
 				draw_rect(rect.grow(-size * 0.35), COLOR_FOG_EDGE)
 	if is_nan(_camera_focus.x):
 		_draw_steps()
-	_draw_person(_hero_feet, COLOR_HERO_BODY, 0.0)
+	_draw_party()
 
 
-## 첫 성채의 디펜스 장소: 디펜스 화면과 같은 숲, 들판, 성벽, 사다리 (origin = 디펜스 화면 왼쪽 위).
-func _draw_defense_place(origin: Vector2) -> void:
-	draw_set_transform(origin)
+func _draw_water(rect: Rect2, x: int, y: int) -> void:
+	draw_rect(rect, COLOR_WATER)
+	# 물결: 칸마다 조금씩 어긋나게 짧은 밝은 줄 두 개가 천천히 흐른다.
+	var shift: float = fposmod(_time * 6.0 + (x * 7 + y * 3), rect.size.x)
+	for row: float in [0.3, 0.7]:
+		var line_x: float = rect.position.x + fposmod(shift + row * 13.0, rect.size.x - 10.0)
+		draw_rect(Rect2(line_x, rect.position.y + rect.size.y * row, 10.0, 1.0), COLOR_WATER_LIGHT)
+
+
+## 첫 성채의 디펜스 장소: 디펜스 화면과 같은 숲, 들판, 성벽, 사다리를 scale배로 그린다.
+func _draw_defense_place(origin: Vector2, scale: float) -> void:
+	draw_set_transform(origin, 0.0, Vector2(scale, scale))
 	var width: int = Battlefield.SCREEN_WIDTH
 	draw_rect(Rect2(0, Battlefield.FOREST_TOP, width, Battlefield.FIELD_TOP - Battlefield.FOREST_TOP), COLOR_FOREST_GROUND)
 	var row: int = 0
@@ -206,17 +257,17 @@ func _draw_wall_marker(cell: Vector2i, scale_ratio: float) -> void:
 		draw_rect(Rect2(base + Vector2(tooth * i, -size * 0.12), Vector2(tooth, size * 0.12)), COLOR_WALL)
 
 
-## 칸에 있는 영웅·NPC: 영웅은 등급 색 옷, NPC는 갈색 옷. 머리 위에 말을 걸 수 있다는 표시.
+## 칸에 있는 영웅·NPC: 영웅은 그 영웅의 색 옷, NPC는 갈색 옷. 머리 위에 말을 걸 수 있다는 표시.
 func _draw_entity(entity: ExploreEntity) -> void:
 	var body: Color = COLOR_NPC_BODY
 	if entity.kind == ExploreEntity.Kind.HERO and entity.hero != null:
-		body = (HeroGrade.COLORS[entity.hero.grade] as Color).darkened(0.35)
+		body = entity.hero.color
 	var feet: Vector2 = cell_feet(entity.cell)
-	_draw_person(feet, body, 0.5)
-	var top: Vector2 = (feet + Vector2(0.0, -44.0)).round()
+	_draw_person(feet, body, Vector2i.DOWN, 0.5)
+	var top: Vector2 = (feet + Vector2(0.0, -30.0)).round()
 	var blink: float = 0.6 + 0.4 * sin(_time * TAU * 1.2)
-	draw_rect(Rect2(top + Vector2(-8.0, -4.0), Vector2(16.0, 8.0)), Color(1.0, 1.0, 1.0, blink))
-	draw_rect(Rect2(top + Vector2(-2.0, 4.0), Vector2(4.0, 4.0)), Color(1.0, 1.0, 1.0, blink))
+	draw_rect(Rect2(top + Vector2(-4.0, -2.0), Vector2(8.0, 5.0)), Color(1.0, 1.0, 1.0, blink))
+	draw_rect(Rect2(top + Vector2(-1.0, 3.0), Vector2(2.0, 2.0)), Color(1.0, 1.0, 1.0, blink))
 
 
 ## 상하좌우 옆 칸에 갈 수 있는지와 안개 걷기를 쓰는지 테두리로 보인다.
@@ -229,19 +280,59 @@ func _draw_steps() -> void:
 		if GameState.entity_toward(direction) != null:
 			# 영웅·NPC 칸은 테두리 대신 머리 위 말풍선 표시로 보인다.
 			continue
+		if _map.is_water(cell) and GameState.is_revealed(cell):
+			continue  # 강은 보이는 그대로 막혀 있다
 		var color: Color = COLOR_STEP_FREE
 		if not GameState.can_enter(cell):
 			color = COLOR_STEP_BLOCKED
 		elif GameState.run.fog_clears > 0 and GameState.would_clear_fog(cell):
 			color = COLOR_STEP_CLEAR
-		var rect: Rect2 = Rect2(Vector2(cell * _map.cell_size), Vector2(_map.cell_size, _map.cell_size)).grow(-3.0)
-		draw_rect(rect, color, false, LINE)
+		var rect: Rect2 = Rect2(Vector2(cell * _map.cell_size), Vector2(_map.cell_size, _map.cell_size)).grow(-2.0)
+		draw_rect(rect, color, false, 1.0)
 
 
-## 사람 하나 (feet: 발 위치). 디펜스 영웅과 같은 크기(높이 32: 머리 12 + 몸 20). 숨 쉬듯 살짝 움직인다.
-func _draw_person(feet: Vector2, body: Color, phase: float) -> void:
+## 일행: 위에 있는 사람(화면 안쪽)부터 그려서 아래(앞쪽) 사람이 겹쳐 보이게 한다.
+## 아래를 보고 걸으면 뒤의 영웅이 위쪽(뒤)에 가려지고, 위를 보고 걸으면 뒤의 영웅이 아래쪽(앞)에서 뒷모습으로 보인다.
+func _draw_party() -> void:
+	var party: Array[HeroData] = GameState.run.party
+	var order: Array[int] = []
+	for k: int in party.size():
+		order.append(k)
+	var feet_of: Callable = func(k: int) -> Vector2: return _hero_feet if k == 0 else _follower_feet[k - 1]
+	# 같은 높이(좌우로 걸을 때)이면 뒤의 영웅을 먼저 그려 주인공이 앞에 보이게 한다.
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var ya: float = (feet_of.call(a) as Vector2).y
+		var yb: float = (feet_of.call(b) as Vector2).y
+		if absf(ya - yb) > 0.5:
+			return ya < yb
+		return a > b)
+	for k: int in order:
+		if k > _follower_feet.size():
+			continue
+		_draw_person(feet_of.call(k), party[k].color, _facing, k * 0.37)
+
+
+## 사람 하나 (feet: 발 위치). 머리 8x8 + 몸 10x12. 바라보는 방향에 따라 얼굴/뒷모습/옆모습.
+## 제자리에서 숨 쉬듯 살짝 움직인다. phase로 서로 박자를 다르게 한다.
+func _draw_person(feet: Vector2, body: Color, facing: Vector2i, phase: float) -> void:
 	var bob: float = roundf(sin((_time * 0.8 + phase) * TAU))
 	var base: Vector2 = feet.round()
-	draw_rect(Rect2(base + Vector2(-10.0, -20.0 + bob), Vector2(20.0, 20.0)), body)
-	draw_rect(Rect2(base + Vector2(-6.0, -32.0 + bob), Vector2(12.0, 12.0)), COLOR_HERO_SKIN)
-	draw_rect(Rect2(base + Vector2(-12.0, -2.0), Vector2(24.0, 3.0)), Color(0.0, 0.0, 0.0, 0.25))
+	draw_rect(Rect2(base + Vector2(-6.0, -1.0), Vector2(12.0, 2.0)), Color(0.0, 0.0, 0.0, 0.25))
+	draw_rect(Rect2(base + Vector2(-5.0, -12.0 + bob), Vector2(10.0, 12.0 - bob)), body)
+	var head: Rect2 = Rect2(base + Vector2(-4.0, -20.0 + bob), Vector2(8.0, 8.0))
+	match facing:
+		Vector2i.UP:
+			# 뒷모습: 머리카락만 보인다.
+			draw_rect(head, COLOR_HAIR)
+		Vector2i.DOWN:
+			draw_rect(head, COLOR_SKIN)
+			draw_rect(Rect2(head.position, Vector2(8.0, 2.0)), COLOR_HAIR)
+			draw_rect(Rect2(head.position + Vector2(1.0, 4.0), Vector2(2.0, 2.0)), COLOR_EYE)
+			draw_rect(Rect2(head.position + Vector2(5.0, 4.0), Vector2(2.0, 2.0)), COLOR_EYE)
+		_:
+			# 옆모습: 바라보는 쪽에 얼굴과 눈, 반대쪽은 머리카락.
+			draw_rect(head, COLOR_SKIN)
+			var toward_left: bool = facing == Vector2i.LEFT
+			draw_rect(Rect2(head.position + Vector2(4.0 if toward_left else 0.0, 0.0), Vector2(4.0, 8.0)), COLOR_HAIR)
+			draw_rect(Rect2(head.position, Vector2(8.0, 2.0)), COLOR_HAIR)
+			draw_rect(Rect2(head.position + Vector2(1.0 if toward_left else 5.0, 4.0), Vector2(2.0, 2.0)), COLOR_EYE)

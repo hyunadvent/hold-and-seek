@@ -23,6 +23,8 @@ extends Resource
 @export var basic_attack_level_coef: float = 0.0
 @export var skill_level_coef: float = 0.0
 @export var max_hp: float = 0.0
+## 임시 그림에서 이 영웅의 옷 색 (탐색 맵과 디펜스에서 영웅을 구분한다).
+@export var color: Color = Color("3d4a7a")
 ## 성벽 위에서 걷는 속도(단위/초). 근접 영웅이 성벽에 붙은 몬스터에게 갈 때 쓴다.
 ## 설계에 없어 임시로 정한 값이다.
 @export var move_speed: float = 0.0

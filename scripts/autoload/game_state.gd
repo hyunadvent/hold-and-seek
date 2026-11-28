@@ -91,9 +91,10 @@ func move_explore(direction: Vector2i) -> bool:
 	return true
 
 
-## 이 칸으로 갈 수 있는지: 맵 안이고, 영웅·NPC가 없고, 밝혀졌거나 안개 걷기 횟수가 남아 있어야 한다.
+## 이 칸으로 갈 수 있는지: 맵 안이고, 강이 아니고, 영웅·NPC가 없고, 밝혀졌거나 안개 걷기 횟수가 남아 있어야 한다.
 func can_enter(cell: Vector2i) -> bool:
-	return map.has_cell(cell) and entity_at(cell) == null and (is_revealed(cell) or run.fog_clears > 0)
+	return map.has_cell(cell) and not map.is_water(cell) and entity_at(cell) == null \
+			and (is_revealed(cell) or run.fog_clears > 0)
 
 
 ## 이 칸에 서면 새로 밝혀지는 칸이 있는지.
@@ -179,16 +180,38 @@ func walk_step(cell: Vector2i) -> void:
 					persistent.revealed[map.cell_index(c)] = 1
 
 
-## 지금 칸에서 첫 성채(왼쪽 사다리 아래)까지 걸어가는 길: 먼저 가로, 그다음 세로.
-## (지형이 생기면 길찾기로 바꾼다.)
+## 지금 칸에서 첫 성채(왼쪽 사다리 아래)까지 걸어가는 길. 강과 영웅·NPC 칸은 돌아간다.
+## 가장 짧은 길 중에서 가로로 먼저 가는 길을 고른다 (멀린 칸에서는 왼쪽 10칸, 아래 20칸).
 func path_to_first_wall() -> Array[Vector2i]:
-	var path: Array[Vector2i] = []
-	var cell: Vector2i = run.explore_cell
 	var target: Vector2i = map.first_wall
-	while cell.x != target.x:
-		cell.x += signi(target.x - cell.x)
-		path.append(cell)
-	while cell.y != target.y:
-		cell.y += signi(target.y - cell.y)
-		path.append(cell)
+	# 도착 칸에서부터 거리를 잰다.
+	var distance: Dictionary = {target: 0}
+	var queue: Array[Vector2i] = [target]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		for direction: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = cell + direction
+			if distance.has(next) or not _is_walkable(next):
+				continue
+			distance[next] = int(distance[cell]) + 1
+			queue.append(next)
+	var path: Array[Vector2i] = []
+	var here: Vector2i = run.explore_cell
+	if not distance.has(here):
+		return path
+	while here != target:
+		var best: Vector2i = here
+		for direction: Vector2i in [Vector2i(signi(target.x - here.x), 0), Vector2i(0, signi(target.y - here.y)),
+				Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = here + direction
+			if direction != Vector2i.ZERO and distance.has(next) and int(distance[next]) < int(distance[here]):
+				best = next
+				break
+		here = best
+		path.append(here)
 	return path
+
+
+## 자동으로 걸을 때 지나갈 수 있는 칸 (안개와 상관없이 강과 영웅·NPC만 피한다).
+func _is_walkable(cell: Vector2i) -> bool:
+	return map.has_cell(cell) and not map.is_water(cell) and entity_at(cell) == null

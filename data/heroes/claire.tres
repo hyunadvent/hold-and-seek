@@ -100,6 +100,7 @@ grade = 2
 move_speed = 15.0
 level = 10
 max_hp = 1000.0
+color = Color(0.847, 0.816, 0.690, 1)
 basic_attack = SubResource("Resource_tgsl7")
 skill = SubResource("Resource_cxoaf")
 special_skills = Array[ExtResource("2_ysh5t")]([SubResource("Resource_g3r34"), SubResource("Resource_f4t4i")])
