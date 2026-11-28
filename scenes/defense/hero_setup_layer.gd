@@ -15,6 +15,8 @@ const SLOT_HEIGHT: float = 38.0
 ## 사다리로 올라온 영웅이 기다리는 곳: 왼쪽 사다리 옆부터 이 간격으로 선다.
 const WAIT_START_X: float = 30.0
 const WAIT_SPACING: float = 14.0
+## 배치한 자리로 걸어가는 속도 배율 (영웅 규칙의 뛰는 속도 기준. 임시로 2배).
+const WALK_SPEED_MULTIPLIER: float = 2.0
 
 var _heroes: Array[HeroData] = []
 ## 영웅마다 발 위치와 고른 자리 (-1이면 아직 기다리는 중).
@@ -29,7 +31,7 @@ var _finished: bool = false
 
 func setup(heroes: Array[HeroData], run_speed: float) -> void:
 	_heroes = heroes
-	_run_speed = run_speed
+	_run_speed = run_speed * WALK_SPEED_MULTIPLIER
 	_feet.clear()
 	_slot_of.clear()
 	for k: int in heroes.size():

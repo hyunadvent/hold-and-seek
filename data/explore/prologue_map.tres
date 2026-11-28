@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="Entity_merlin"]
 script = ExtResource("2_entity")
 kind = 0
-cell = Vector2i(49, 4)
+cell = Vector2i(65, 4)
 hero = ExtResource("3_merlin")
 dialogue = "res://data/dialogue/merlin_first_meet.json"
 quest = ExtResource("4_quest")
@@ -17,7 +17,7 @@ joins_party = true
 [sub_resource type="Resource" id="Entity_source1"]
 script = ExtResource("2_entity")
 kind = 2
-cell = Vector2i(75, 95)
+cell = Vector2i(91, 95)
 npc_name = "첫 웨이브 몬스터의 근원지"
 
 [resource]
@@ -26,13 +26,13 @@ width = 220
 height = 124
 cell_size = 32
 place_scale = 2.0
-water = Array[Rect2i]([Rect2i(48, 5, 1, 5), Rect2i(50, 5, 1, 5), Rect2i(49, 9, 1, 1)])
+water = Array[Rect2i]([Rect2i(64, 5, 1, 5), Rect2i(66, 5, 1, 5), Rect2i(65, 9, 1, 1)])
 reveal_radius = 1
-tutorial_start = Vector2i(49, 8)
+tutorial_start = Vector2i(65, 8)
 tutorial_fog_clears = 10
-first_wall = Vector2i(39, 24)
-last_wall = Vector2i(74, 119)
-first_wall_back = Vector2i(39, 30)
-retreat_waypoints = Array[Vector2i]([Vector2i(39, 30), Vector2i(39, 40), Vector2i(48, 40), Vector2i(48, 55), Vector2i(57, 55), Vector2i(57, 70), Vector2i(66, 70), Vector2i(66, 85), Vector2i(74, 85), Vector2i(74, 119)])
-retreat_stop = Vector2i(74, 95)
+first_wall = Vector2i(55, 24)
+last_wall = Vector2i(90, 119)
+first_wall_back = Vector2i(55, 30)
+retreat_waypoints = Array[Vector2i]([Vector2i(55, 30), Vector2i(55, 40), Vector2i(64, 40), Vector2i(64, 55), Vector2i(73, 55), Vector2i(73, 70), Vector2i(82, 70), Vector2i(82, 85), Vector2i(90, 85), Vector2i(90, 119)])
+retreat_stop = Vector2i(90, 95)
 entities = Array[ExtResource("2_entity")]([SubResource("Entity_merlin"), SubResource("Entity_source1")])
