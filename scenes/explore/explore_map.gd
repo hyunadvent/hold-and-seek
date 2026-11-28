@@ -56,6 +56,8 @@ const COLOR_LADDER: Color = Color("8a5a2b")
 const COLOR_LADDER_DARK: Color = Color("5c3a17")
 ## 성채 뒤쪽(성 안쪽) 사다리 길이 (성벽 아래끝부터, 디펜스 화면 px).
 const BACK_LADDER_LENGTH: float = 36.0
+## 성벽 위에 섰을 때 일행의 크기 배율: 디펜스 영웅 높이(32) x 성채 배율(2) / 탐색 사람 높이(20).
+const DEFENSE_PERSON_SCALE: float = 3.2
 const COLOR_SOURCE: Color = Color("3a0f2a")
 const COLOR_SOURCE_OUTER: Color = Color(0.55, 0.1, 0.35, 0.55)
 const COLOR_SOURCE_LIGHT: Color = Color("d05a9a")
@@ -72,6 +74,8 @@ var _trail: Array[Array] = []
 var _time: float = 0.0
 ## 옆 칸 테두리를 보일지 (저절로 걷는 동안에는 숨긴다).
 var show_steps: bool = true
+## 일행의 크기 배율. 성벽에 오르며 디펜스 영웅 크기(DEFENSE_PERSON_SCALE)로 커지고, 성벽에서 내려가며 1로 돌아온다.
+var _person_scale: float = 1.0
 ## 연출 중에는 카메라가 일행 대신 이 곳을 본다 (NAN이면 일행).
 var _camera_focus: Vector2 = Vector2(NAN, NAN)
 
@@ -125,6 +129,7 @@ func climb_and_zoom_in(climb_time: float, zoom_time: float) -> void:
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "_hero_feet", ladder_bottom, STEP_TIME)
 	tween.tween_property(self, "_hero_feet", wall_top, climb_time)
+	tween.parallel().tween_property(self, "_person_scale", DEFENSE_PERSON_SCALE, climb_time)
 	tween.tween_callback(func() -> void: _camera_focus = _camera.get_screen_center_position())
 	tween.tween_property(self, "_camera_focus", screen_center, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -141,6 +146,7 @@ func start_retreat(zoom_time: float, climb_time: float) -> void:
 	var wall_top: Vector2 = origin + Vector2(Battlefield.LADDER_X[0], Battlefield.WALL_FEET_Y) * s
 	_hero_feet = wall_top
 	_facing = Vector2i.DOWN  # 성 안쪽(아래)으로 내려간다
+	_person_scale = DEFENSE_PERSON_SCALE
 	_trail.clear()
 	_sync_followers(true)
 	_camera.zoom = Vector2.ONE / s
@@ -154,6 +160,7 @@ func start_retreat(zoom_time: float, climb_time: float) -> void:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void: _camera_focus = Vector2(NAN, NAN))
 	tween.tween_property(self, "_hero_feet", cell_feet(GameState.run.explore_cell), climb_time)
+	tween.parallel().tween_property(self, "_person_scale", 1.0, climb_time)
 	tween.tween_callback(func() -> void: back_ladder_finished.emit())
 
 
@@ -181,6 +188,7 @@ func climb_last_wall(climb_time: float) -> void:
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "_hero_feet", ladder_bottom, STEP_TIME)
 	tween.tween_property(self, "_hero_feet", wall_top, climb_time)
+	tween.parallel().tween_property(self, "_person_scale", DEFENSE_PERSON_SCALE, climb_time)
 	tween.tween_callback(func() -> void: climb_finished.emit())
 
 
@@ -212,7 +220,7 @@ func _sync_followers(snap: bool, delta: float = 0.0) -> void:
 		# 바로 뒤에 일렬로 서면 앞사람이 가려지므로, 한 명씩 좌우(또는 위아래)로 조금 어긋나게 선다.
 		var side: Vector2 = Vector2(back.y, back.x) * PARTY_SIDE_SHIFT * (1.0 if k % 2 == 0 else -1.0)
 		var leader_then: Vector2 = _hero_feet if snap else _trail_at(_time - FOLLOW_DELAY * (k + 1))
-		var target: Vector2 = leader_then + back * PARTY_SPACING * (k + 1) + side
+		var target: Vector2 = leader_then + (back * PARTY_SPACING * (k + 1) + side) * _person_scale
 		if snap:
 			_follower_feet[k] = target
 		else:
@@ -401,14 +409,16 @@ func _draw_party() -> void:
 	for k: int in order:
 		if k > _follower_feet.size():
 			continue
-		_draw_person(feet_of.call(k), party[k].color, _facing, k * 0.37)
+		_draw_person(feet_of.call(k), party[k].color, _facing, k * 0.37, _person_scale)
 
 
 ## 사람 하나 (feet: 발 위치). 머리 8x8 + 몸 10x12. 바라보는 방향에 따라 얼굴/뒷모습/옆모습.
 ## 제자리에서 숨 쉬듯 살짝 움직인다. phase로 서로 박자를 다르게 한다.
-func _draw_person(feet: Vector2, body: Color, facing: Vector2i, phase: float) -> void:
+func _draw_person(feet: Vector2, body: Color, facing: Vector2i, phase: float, scale: float = 1.0) -> void:
 	var bob: float = roundf(sin((_time * 0.8 + phase) * TAU))
-	var base: Vector2 = feet.round()
+	# 크기 배율: 발 위치를 기준으로 키운다 (성벽에 오르며 디펜스 영웅 크기로 커질 때).
+	draw_set_transform(feet.round(), 0.0, Vector2(scale, scale))
+	var base: Vector2 = Vector2.ZERO
 	draw_rect(Rect2(base + Vector2(-6.0, -1.0), Vector2(12.0, 2.0)), Color(0.0, 0.0, 0.0, 0.25))
 	draw_rect(Rect2(base + Vector2(-5.0, -12.0 + bob), Vector2(10.0, 12.0 - bob)), body)
 	var head: Rect2 = Rect2(base + Vector2(-4.0, -20.0 + bob), Vector2(8.0, 8.0))
@@ -428,3 +438,4 @@ func _draw_person(feet: Vector2, body: Color, facing: Vector2i, phase: float) ->
 			draw_rect(Rect2(head.position + Vector2(4.0 if toward_left else 0.0, 0.0), Vector2(4.0, 8.0)), COLOR_HAIR)
 			draw_rect(Rect2(head.position, Vector2(8.0, 2.0)), COLOR_HAIR)
 			draw_rect(Rect2(head.position + Vector2(1.0 if toward_left else 5.0, 4.0), Vector2(2.0, 2.0)), COLOR_EYE)
+	draw_set_transform(Vector2.ZERO)
