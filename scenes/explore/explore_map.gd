@@ -9,6 +9,10 @@ extends Node2D
 
 ## 확대(축소)가 끝났다 (디펜스로 넘어가도 된다).
 signal zoom_in_finished
+## 후퇴: 첫 성채 뒤쪽 사다리를 다 내려왔다.
+signal back_ladder_finished
+## 최후의 성채 성벽 위로 다 올라왔다.
+signal climb_finished
 
 const COLOR_GROUND_A: Color = Color("5f9e4a")
 const COLOR_GROUND_B: Color = Color("588f45")
@@ -50,6 +54,11 @@ const COLOR_WALL_EDGE: Color = Color("5c5c6a")
 const COLOR_WALL_LINE: Color = Color("74747f")
 const COLOR_LADDER: Color = Color("8a5a2b")
 const COLOR_LADDER_DARK: Color = Color("5c3a17")
+## 성채 뒤쪽(성 안쪽) 사다리 길이 (성벽 아래끝부터, 디펜스 화면 px).
+const BACK_LADDER_LENGTH: float = 36.0
+const COLOR_SOURCE: Color = Color("3a0f2a")
+const COLOR_SOURCE_OUTER: Color = Color(0.55, 0.1, 0.35, 0.55)
+const COLOR_SOURCE_LIGHT: Color = Color("d05a9a")
 
 var _map: ExploreMapData
 ## 주인공(일행 맨 앞)의 발 위치 (맵 좌표).
@@ -61,6 +70,8 @@ var _follower_feet: Array[Vector2] = []
 ## 주인공이 지나간 길: [시간, 발 위치] 목록.
 var _trail: Array[Array] = []
 var _time: float = 0.0
+## 옆 칸 테두리를 보일지 (저절로 걷는 동안에는 숨긴다).
+var show_steps: bool = true
 ## 연출 중에는 카메라가 일행 대신 이 곳을 본다 (NAN이면 일행).
 var _camera_focus: Vector2 = Vector2(NAN, NAN)
 
@@ -120,6 +131,43 @@ func climb_and_zoom_in(climb_time: float, zoom_time: float) -> void:
 	tween.parallel().tween_property(_camera, "zoom", Vector2.ONE / s, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void: zoom_in_finished.emit())
+
+
+## 후퇴 시작: 디펜스 화면과 같은 크기(첫 성채를 화면 가득)로 보이는 데서 시작해 탐색 화면 크기로 돌아오고,
+## 일행이 첫 성채 뒤쪽(성 안쪽) 사다리로 내려간다. 끝나면 back_ladder_finished를 보낸다.
+func start_retreat(zoom_time: float, climb_time: float) -> void:
+	var s: float = _map.place_scale
+	var origin: Vector2 = _map.get_first_wall_origin()
+	var wall_top: Vector2 = origin + Vector2(Battlefield.LADDER_X[0], Battlefield.WALL_FEET_Y) * s
+	_hero_feet = wall_top
+	_facing = Vector2i.DOWN  # 성 안쪽(아래)으로 내려간다
+	_trail.clear()
+	_sync_followers(true)
+	_camera.zoom = Vector2.ONE / s
+	_camera_focus = origin + Vector2(Battlefield.SCREEN_WIDTH * 0.5, 180.0) * s
+	_camera.position = _camera_focus
+	var tween: Tween = create_tween()
+	tween.tween_interval(0.4)
+	tween.tween_property(self, "_camera_focus", wall_top, zoom_time) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.parallel().tween_property(_camera, "zoom", Vector2.ONE, zoom_time) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void: _camera_focus = Vector2(NAN, NAN))
+	tween.tween_property(self, "_hero_feet", cell_feet(GameState.run.explore_cell), climb_time)
+	tween.tween_callback(func() -> void: back_ladder_finished.emit())
+
+
+## 최후의 성채: 왼쪽 사다리를 타고 성벽 위로 올라간다. 끝나면 climb_finished를 보낸다.
+func climb_last_wall(climb_time: float) -> void:
+	var s: float = _map.place_scale
+	var origin: Vector2 = _map.get_wall_origin(_map.last_wall)
+	var ladder_bottom: Vector2 = origin + Vector2(Battlefield.LADDER_X[0], Battlefield.FIELD_FEET_Y) * s
+	var wall_top: Vector2 = origin + Vector2(Battlefield.LADDER_X[0], Battlefield.WALL_FEET_Y) * s
+	_facing = Vector2i.DOWN
+	var tween: Tween = create_tween()
+	tween.tween_property(self, "_hero_feet", ladder_bottom, STEP_TIME)
+	tween.tween_property(self, "_hero_feet", wall_top, climb_time)
+	tween.tween_callback(func() -> void: climb_finished.emit())
 
 
 func _process(delta: float) -> void:
@@ -189,8 +237,8 @@ func _draw() -> void:
 			else:
 				draw_rect(rect, COLOR_GROUND_A if (x + y) % 2 == 0 else COLOR_GROUND_B)
 				draw_rect(rect, COLOR_GRID, false, 1.0)
-	_draw_defense_place(_map.get_first_wall_origin(), _map.place_scale)
-	_draw_wall_marker(_map.last_wall, 0.9)
+	for wall: Vector2i in [_map.first_wall, _map.last_wall]:
+		_draw_defense_place(_map.get_wall_origin(wall), _map.place_scale)
 	for entity: ExploreEntity in _map.entities:
 		if GameState.entity_at(entity.cell) != entity:
 			continue  # 합류해서 사라진 영웅
@@ -203,7 +251,7 @@ func _draw() -> void:
 				var rect: Rect2 = Rect2(Vector2(cell * size), Vector2(size, size))
 				draw_rect(rect, COLOR_FOG)
 				draw_rect(rect.grow(-size * 0.35), COLOR_FOG_EDGE)
-	if is_nan(_camera_focus.x):
+	if is_nan(_camera_focus.x) and show_steps:
 		_draw_steps()
 	_draw_party()
 
@@ -261,25 +309,34 @@ func _draw_defense_place(origin: Vector2, scale: float) -> void:
 		while y < bottom:
 			draw_rect(Rect2(x - half + 2, y, half * 2.0 - 4.0, 1), COLOR_LADDER)
 			y += 5.0
+		# 뒤쪽(성 안쪽) 사다리: 성벽 아래끝에서 성 안 땅으로 내려간다 (디펜스 화면에서는 스킬바에 가려 보이지 않는다).
+		var back_top: float = Battlefield.WALL_BOTTOM - 8.0
+		var back_bottom: float = Battlefield.WALL_BOTTOM + BACK_LADDER_LENGTH
+		draw_rect(Rect2(x - half, back_top, 2, back_bottom - back_top), COLOR_LADDER_DARK)
+		draw_rect(Rect2(x + half - 2, back_top, 2, back_bottom - back_top), COLOR_LADDER_DARK)
+		y = back_top + 3.0
+		while y < back_bottom:
+			draw_rect(Rect2(x - half + 2, y, half * 2.0 - 4.0, 1), COLOR_LADDER)
+			y += 5.0
 	draw_set_transform(Vector2.ZERO)
 
 
-## 최후의 성채 (아직 표시만): 밝혀졌을 때만 보인다.
-func _draw_wall_marker(cell: Vector2i, scale_ratio: float) -> void:
-	if not GameState.is_revealed(cell):
-		return
-	var size: float = _map.cell_size
-	var w: float = size * scale_ratio
-	var base: Vector2 = Vector2(cell * _map.cell_size) + Vector2((size - w) * 0.5, size * 0.3)
-	draw_rect(Rect2(base, Vector2(w, size * 0.55)), COLOR_WALL)
-	draw_rect(Rect2(base + Vector2(0.0, size * 0.45), Vector2(w, size * 0.1)), COLOR_WALL_DARK)
-	var tooth: float = w / 5.0
-	for i: int in [0, 2, 4]:
-		draw_rect(Rect2(base + Vector2(tooth * i, -size * 0.12), Vector2(tooth, size * 0.12)), COLOR_WALL)
+## 몬스터 근원: 검붉은 소용돌이가 천천히 맥박치듯 커졌다 작아진다.
+func _draw_source(cell: Vector2i) -> void:
+	var center: Vector2 = cell_center(cell)
+	var pulse: float = 0.5 + 0.5 * sin(_time * TAU * 0.7)
+	draw_circle(center, 12.0 + 2.0 * pulse, COLOR_SOURCE_OUTER)
+	draw_circle(center, 8.0, COLOR_SOURCE)
+	for k: int in 3:
+		var angle: float = _time * 1.5 + TAU * k / 3.0
+		draw_circle(center + Vector2.from_angle(angle) * 6.0, 2.0, COLOR_SOURCE_LIGHT)
 
 
 ## 칸에 있는 영웅·NPC: 영웅은 그 영웅의 색 옷, NPC는 갈색 옷. 머리 위에 말을 걸 수 있다는 표시.
 func _draw_entity(entity: ExploreEntity) -> void:
+	if entity.kind == ExploreEntity.Kind.SOURCE:
+		_draw_source(entity.cell)
+		return
 	var body: Color = COLOR_NPC_BODY
 	if entity.kind == ExploreEntity.Kind.HERO and entity.hero != null:
 		body = entity.hero.color

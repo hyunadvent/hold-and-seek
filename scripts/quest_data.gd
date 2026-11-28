@@ -18,3 +18,8 @@ enum Kind {
 @export var stay_label: String = ""
 ## 이 요청으로 시작하는 디펜스에서, 장애물 배치가 끝나고 웨이브가 시작되기 전에 나오는 대화 (`data/dialogue/`).
 @export_file("*.json") var defense_start_dialogue: String = ""
+## 이 요청으로 시작한 디펜스가 끝나면(지든 이기든) 결과 화면 대신 최후의 성채로 후퇴한다 (프롤로그의 정해진 패배).
+@export var retreat_after_defense: bool = false
+## 후퇴하기 전 대화, 후퇴 길에서 멈췄을 때(근원지를 봤을 때) 대화.
+@export_file("*.json") var retreat_dialogue: String = ""
+@export_file("*.json") var discovery_dialogue: String = ""

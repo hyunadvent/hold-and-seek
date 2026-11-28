@@ -1,17 +1,17 @@
 class_name ExploreEntity
 extends Resource
-## 탐색 맵의 한 칸에 있는 것 (영웅, NPC). 이 칸으로는 들어가지 않고, 들어가려고 하면 이벤트가 일어난다.
+## 탐색 맵의 한 칸에 있는 것 (영웅, NPC, 근원). 이 칸으로는 들어가지 않고, 들어가려고 하면 이벤트가 일어난다.
 ## 영웅과 NPC는 대화를 시도한다 (화면 아래 대화창).
 ## (나중에 들어갈 것: 몬스터, 산·물 같은 이동 불가 지형, 근원, 포털, 아이템, 팻말)
 
-enum Kind { HERO, NPC }
+enum Kind { HERO, NPC, SOURCE }
 
 @export var kind: Kind = Kind.HERO
 ## 맵 칸 좌표.
 @export var cell: Vector2i = Vector2i.ZERO
 ## kind가 HERO일 때 그 영웅.
 @export var hero: HeroData
-## kind가 NPC일 때 이름.
+## kind가 NPC 또는 SOURCE(몬스터 근원)일 때 이름.
 @export var npc_name: String = ""
 ## 말을 걸면 나오는 대화 (`data/dialogue/` 아래 JSON 파일).
 @export_file("*.json") var dialogue: String = ""

@@ -22,8 +22,14 @@ extends Resource
 ## 첫 디펜스를 하는 성채: 왼쪽 사다리 아래(성벽 앞 들판) 칸. 맵 위쪽, 멀린 칸에서 왼쪽 10칸·아래 20칸.
 ## 이 칸을 기준으로 디펜스 화면이 place_scale배로 맵 위에 그려진다. 디펜스가 끝난 뒤 탐색은 여기서 시작한다.
 @export var first_wall: Vector2i = Vector2i.ZERO
-## 최후의 성채. 맵 가장 아래 가운데.
+## 최후의 성채: 첫 성채처럼 왼쪽 사다리 아래(성벽 앞 들판) 칸. 디펜스 장소가 맵 가장 아래 가운데에 오도록 놓는다.
 @export var last_wall: Vector2i = Vector2i.ZERO
+## 첫 성채 뒤쪽(성 안쪽) 사다리를 내려온 칸. 후퇴는 여기서 걷기 시작한다.
+@export var first_wall_back: Vector2i = Vector2i.ZERO
+## 후퇴 길: 첫 성채 뒤쪽 사다리 아래에서 최후의 성채까지 지그재그로 꺾이는 점들 (점 사이는 곧게 걷는다).
+@export var retreat_waypoints: Array[Vector2i] = []
+## 후퇴 중 잠깐 멈추는 칸 (첫 웨이브 몬스터의 근원지 옆). 여기서 대화가 나온다.
+@export var retreat_stop: Vector2i = Vector2i.ZERO
 ## 칸에 있는 영웅과 NPC. 그 칸으로 들어가려고 하면 대화가 나온다. 지금 남아 있는지는 GameState.entity_at으로 본다.
 @export var entities: Array[ExploreEntity] = []
 
@@ -41,15 +47,23 @@ func cell_center(cell: Vector2i) -> Vector2:
 	return (Vector2(cell) + Vector2(0.5, 0.5)) * cell_size
 
 
-## 첫 성채의 디펜스 화면(640x360 x place_scale)이 맵 위에서 놓이는 왼쪽 위 좌표.
-## 왼쪽 사다리 아래가 first_wall 칸 가운데에 오도록 놓는다.
+## 성채(디펜스 장소)의 디펜스 화면(640x360 x place_scale)이 맵 위에서 놓이는 왼쪽 위 좌표.
+## 왼쪽 사다리 아래가 wall 칸(first_wall, last_wall) 가운데에 오도록 놓는다.
+func get_wall_origin(wall: Vector2i) -> Vector2:
+	return cell_center(wall) - Vector2(Battlefield.LADDER_X[0], Battlefield.FIELD_FEET_Y) * place_scale
+
+
 func get_first_wall_origin() -> Vector2:
-	return cell_center(first_wall) - Vector2(Battlefield.LADDER_X[0], Battlefield.FIELD_FEET_Y) * place_scale
+	return get_wall_origin(first_wall)
 
 
-## 첫 성채의 디펜스 장소(숲 위끝부터 성벽 아래끝까지)가 걸친 칸들의 범위.
 func get_first_wall_cells() -> Rect2i:
-	var origin: Vector2 = get_first_wall_origin()
+	return get_wall_cells(first_wall)
+
+
+## 성채의 디펜스 장소(숲 위끝부터 성벽 아래끝까지)가 걸친 칸들의 범위.
+func get_wall_cells(wall: Vector2i) -> Rect2i:
+	var origin: Vector2 = get_wall_origin(wall)
 	var s: float = place_scale
 	var top_left: Vector2i = Vector2i(floori(origin.x / cell_size), floori((origin.y + Battlefield.FOREST_TOP * s) / cell_size))
 	var bottom_right: Vector2i = Vector2i(floori((origin.x + Battlefield.SCREEN_WIDTH * s - 1) / cell_size),
@@ -62,3 +76,20 @@ func is_water(cell: Vector2i) -> bool:
 		if rect.has_point(cell):
 			return true
 	return false
+
+
+## 후퇴 길의 칸들 (첫 점 다음 칸부터 마지막 점까지 한 칸씩).
+func get_retreat_path() -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	if retreat_waypoints.is_empty():
+		return path
+	var cell: Vector2i = retreat_waypoints[0]
+	for i: int in range(1, retreat_waypoints.size()):
+		var goal: Vector2i = retreat_waypoints[i]
+		while cell != goal:
+			if cell.x != goal.x:
+				cell.x += signi(goal.x - cell.x)
+			else:
+				cell.y += signi(goal.y - cell.y)
+			path.append(cell)
+	return path

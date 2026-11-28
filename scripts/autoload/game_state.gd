@@ -5,6 +5,8 @@ extends Node
 const TITLE_SCENE: String = "res://scenes/title/title.tscn"
 const EXPLORE_SCENE: String = "res://scenes/explore/explore.tscn"
 const DEFENSE_SCENE: String = "res://scenes/defense/defense.tscn"
+## 최후의 성채에 도착한 뒤 탐색의 안개 걷기 횟수 (설계에 없어 임시로 정한 값).
+const RETREAT_FOG_CLEARS: int = 10
 
 ## 탐색 맵 (프롤로그).
 var map: ExploreMapData = preload("res://data/explore/prologue_map.tres")
@@ -45,9 +47,9 @@ func go_to_explore() -> void:
 ## 탐색을 마치고 디펜스를 시작한다. 새 판이 시작된다.
 func start_defense() -> void:
 	run.round += 1
-	# 요청으로 시작한 디펜스면 그 요청의 웨이브 전 대화를 남겨 둔다 (첫 판에서 져서 다시 해도 나온다).
+	# 요청으로 시작한 디펜스면 그 요청을 남겨 둔다 (웨이브 전 대화, 끝난 뒤 후퇴. 첫 판에서 져서 다시 해도 같다).
 	if run.quest != null:
-		run.defense_dialogue = run.quest.defense_start_dialogue
+		run.defense_quest = run.quest
 	run.quest = null
 	run.fog_clears = 0
 	get_tree().change_scene_to_file(DEFENSE_SCENE)
@@ -58,9 +60,9 @@ func start_defense() -> void:
 ## 패배: 직전 탐색부터 다시 한다. 첫 판은 디펜스부터 다시 한다.
 func finish_defense(won: bool, cells: int) -> void:
 	if won:
-		run.defense_dialogue = ""
+		run.defense_quest = null
 		run.fog_clears = cells
-		run.explore_cell = map.first_wall
+		run.explore_cell = home_wall()
 		# 성채 둘레는 안개 걷기를 쓰지 않고 밝혀진다 (일행이 서 있는 곳).
 		_reveal_around(run.explore_cell)
 		go_to_explore()
@@ -170,18 +172,51 @@ func finish_entity_event(entity: ExploreEntity) -> bool:
 	return true
 
 
-## 퀘스트로 자동으로 걷는 한 칸: 안개 걷기 횟수를 쓰지 않고 둘레를 밝힌다.
-## 첫 성채의 디펜스 장소에 들어서면 그 장소 전체가 밝혀진다.
+## 자동으로 걷는 한 칸 (퀘스트, 후퇴): 안개 걷기 횟수를 쓰지 않고 둘레를 밝힌다.
+## 성채(디펜스 장소)에 들어서면 그 장소 전체가 밝혀진다.
 func walk_step(cell: Vector2i) -> void:
 	run.explore_cell = cell
 	_reveal_around(cell)
-	var place: Rect2i = map.get_first_wall_cells()
-	if place.has_point(cell):
+	for wall: Vector2i in [map.first_wall, map.last_wall]:
+		var place: Rect2i = map.get_wall_cells(wall)
+		if not place.has_point(cell):
+			continue
 		for y: int in range(place.position.y, place.end.y):
 			for x: int in range(place.position.x, place.end.x):
 				var c: Vector2i = Vector2i(x, y)
 				if map.has_cell(c):
 					persistent.revealed[map.cell_index(c)] = 1
+
+
+## 일행이 지키는 성채(왼쪽 사다리 아래 칸): 처음에는 첫 성채, 후퇴한 뒤에는 최후의 성채.
+## 디펜스에서 이긴 뒤 탐색은 여기서 시작한다.
+func home_wall() -> Vector2i:
+	return map.last_wall if run.at_last_wall else map.first_wall
+
+
+## 이 디펜스가 끝나면 결과 화면 대신 최후의 성채로 후퇴하는지 (프롤로그의 정해진 패배).
+func defense_ends_in_retreat() -> bool:
+	return in_game and run.defense_quest != null and run.defense_quest.retreat_after_defense
+
+
+## 정해진 패배 뒤 후퇴: 일반 패배 규칙(직전 탐색부터 다시)을 쓰지 않는다.
+## 탐색 화면으로 가서 첫 성채 뒤쪽 사다리로 내려가 최후의 성채까지 걸어간다.
+func start_retreat() -> void:
+	run.pending_retreat = true
+	run.explore_cell = map.first_wall_back
+	_reveal_around(run.explore_cell)
+	get_tree().change_scene_to_file(EXPLORE_SCENE)
+
+
+## 후퇴가 끝났다 (최후의 성채 성벽에 올라왔다). 그 뒤의 탐색과 디펜스는 최후의 성채에서 한다.
+func finish_retreat() -> void:
+	run.pending_retreat = false
+	run.at_last_wall = true
+	run.defense_quest = null
+	run.explore_cell = map.last_wall
+	run.fog_clears = RETREAT_FOG_CLEARS
+	_checkpoint = run.copy()
+	_checkpoint_revealed = persistent.revealed.duplicate()
 
 
 ## 지금 칸에서 첫 성채(왼쪽 사다리 아래)까지 걸어가는 길. 강과 영웅·NPC 칸은 돌아간다.

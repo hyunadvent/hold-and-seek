@@ -15,8 +15,12 @@ extends Resource
 @export var party: Array[HeroData] = []
 ## 지금 받은 요청(퀘스트). 없으면 null.
 @export var quest: QuestData
-## 이번 디펜스에서 웨이브 전에 나올 대화 (요청으로 시작한 디펜스). 없으면 "".
-@export var defense_dialogue: String = ""
+## 이번 디펜스를 시작한 요청 (웨이브 전 대화, 끝난 뒤 후퇴 등). 요청 없이 시작한 디펜스면 null.
+@export var defense_quest: QuestData
+## 디펜스가 끝나 최후의 성채로 후퇴하는 중인지 (탐색 화면이 후퇴 연출을 한다).
+@export var pending_retreat: bool = false
+## 최후의 성채로 옮겨 왔는지. 그 뒤 디펜스와 탐색은 최후의 성채에서 한다.
+@export var at_last_wall: bool = false
 ## 맵에서 사라진 칸 이벤트 (맵 데이터 `entities`의 번호). 합류한 영웅 등.
 @export var gone_entities: PackedInt32Array = PackedInt32Array()
 
@@ -30,5 +34,7 @@ func copy() -> RunData:
 	other.party = party.duplicate()
 	other.gone_entities = gone_entities.duplicate()
 	other.quest = quest
-	other.defense_dialogue = defense_dialogue
+	other.defense_quest = defense_quest
+	other.pending_retreat = pending_retreat
+	other.at_last_wall = at_last_wall
 	return other

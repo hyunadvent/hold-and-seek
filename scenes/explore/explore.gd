@@ -19,6 +19,8 @@ const HOLD_INTERVAL: float = 0.14
 const AUTO_STEP_TIME: float = 0.09
 const CLIMB_TIME: float = 1.0
 const ZOOM_TIME: float = 1.2
+## 후퇴 중 근원지 옆에서 멈춰 대화가 끝난 뒤 다시 걷기까지의 시간(초).
+const RETREAT_STOP_TIME: float = 0.4
 ## 잠깐 보이는 알림이 남는 시간(초).
 const NOTICE_TIME: float = 3.0
 
@@ -34,6 +36,8 @@ var _notice_left: float = 0.0
 var _auto_path: Array[Vector2i] = []
 var _auto_timer: float = 0.0
 var _going_to_wall: bool = false
+## 정해진 패배 뒤 최후의 성채로 후퇴하는 중인지.
+var _retreating: bool = false
 
 @onready var _map_view: ExploreMap = $MapView/MapViewport/ExploreMap
 @onready var _viewport: SubViewport = $MapView/MapViewport
@@ -63,7 +67,38 @@ func _ready() -> void:
 		_choice.hide()
 		_refresh())
 	_choice.hide()
+	_map_view.back_ladder_finished.connect(_on_back_ladder_finished)
+	_map_view.climb_finished.connect(_on_last_wall_climbed)
 	_refresh()
+	if GameState.run.pending_retreat:
+		_start_retreat()
+
+
+## 정해진 패배 뒤 후퇴: 첫 성채 뒤쪽 사다리로 내려가 지그재그로 최후의 성채까지 걸어간다.
+## 도중에 첫 웨이브 몬스터의 근원지 옆에서 멈춰 대화하고, 최후의 성채 성벽 위로 올라가면 끝난다.
+func _start_retreat() -> void:
+	_going_to_wall = true
+	_retreating = true
+	_map_view.show_steps = false
+	_top.hide()
+	_bottom.hide()
+	_map_view.start_retreat(ZOOM_TIME, CLIMB_TIME)
+
+
+func _on_back_ladder_finished() -> void:
+	_top.show()
+	_bottom.show()
+	_auto_path = GameState.map.get_retreat_path()
+	_auto_timer = AUTO_STEP_TIME
+	_refresh()
+
+
+func _on_last_wall_climbed() -> void:
+	GameState.finish_retreat()
+	_going_to_wall = false
+	_retreating = false
+	_map_view.show_steps = true
+	_show_notice("최후의 성벽에 도착했습니다")
 
 
 ## 대화창, 고르기 창이 떠 있거나 성벽으로 가는 중이면 직접 조작하지 않는다.
@@ -149,6 +184,10 @@ func _start_event(entity: ExploreEntity) -> void:
 func _on_dialogue_finished() -> void:
 	var entity: ExploreEntity = _event_entity
 	_event_entity = null
+	if entity != null and entity.kind == ExploreEntity.Kind.SOURCE:
+		# 근원지: 지금은 이름만 알린다 (근원지 처리는 2단계 7번에서 만든다).
+		_show_notice(entity.get_display_name())
+		return
 	if entity != null and GameState.finish_entity_event(entity):
 		var hero_name: String = entity.get_display_name()
 		_show_notice("%s%s 일행에 합류했습니다" % [hero_name, "이" if _has_final_consonant(hero_name) else "가"])
@@ -178,12 +217,13 @@ func _start_quest() -> void:
 	_held_key = KEY_NONE
 	_going_to_wall = true
 	_auto_path = GameState.path_to_first_wall()
+	_map_view.show_steps = false
 	_auto_timer = 0.0
 	_refresh()
 
 
 func _update_auto_walk(delta: float) -> void:
-	if _auto_path.is_empty():
+	if _auto_path.is_empty() or _dialogue.is_open():
 		return
 	_auto_timer -= delta
 	if _auto_timer > 0.0:
@@ -193,6 +233,17 @@ func _update_auto_walk(delta: float) -> void:
 	GameState.walk_step(_auto_path.pop_front())
 	_map_view.walk_to_current(GameState.run.explore_cell - from, AUTO_STEP_TIME)
 	_refresh()
+	if _retreating:
+		var quest: QuestData = GameState.run.defense_quest
+		if GameState.run.explore_cell == GameState.map.retreat_stop and quest != null and quest.discovery_dialogue != "":
+			# 근원지 옆에서 멈춰 대화한다. 대화가 끝나면 다시 걷는다 (대화 중에는 걷지 않는다).
+			_auto_timer = RETREAT_STOP_TIME
+			get_tree().create_timer(AUTO_STEP_TIME * 2.0).timeout.connect(
+					func() -> void: _dialogue.open(quest.discovery_dialogue))
+		elif _auto_path.is_empty():
+			get_tree().create_timer(AUTO_STEP_TIME).timeout.connect(
+					func() -> void: _map_view.climb_last_wall(CLIMB_TIME))
+		return
 	if _auto_path.is_empty():
 		# 성채 도착: 사다리를 타고 성벽에 오른 뒤 디펜스 화면 크기로 확대한다.
 		# 확대하는 동안 탐색 화면의 위아래 띠를 치워 디펜스 화면과 같은 모습이 되게 한다.
@@ -216,7 +267,9 @@ func _refresh() -> void:
 		_action.show()
 	else:
 		_action.hide()
-	if _going_to_wall:
+	if _retreating:
+		_hint.text = "최후의 성벽으로 후퇴하는 중..."
+	elif _going_to_wall:
 		_hint.text = "성벽으로 가는 중..."
 	elif _notice_left > 0.0:
 		_hint.text = _notice

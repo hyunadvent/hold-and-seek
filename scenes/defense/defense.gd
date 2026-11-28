@@ -53,6 +53,8 @@ var _archer_timer: Array[float] = []
 ## 영웅 배치 단계에서 자리를 고르면 뜨는 영웅 목록, 몬스터 정보와 장애물 고르기 창.
 var _hero_pick: PanelContainer = null
 var _briefing: PanelContainer = null
+## 정해진 패배로 끝나 후퇴 대화를 하는 중인지.
+var _retreating: bool = false
 
 
 func _ready() -> void:
@@ -274,7 +276,8 @@ func _finish_briefing(use_planks: bool) -> void:
 
 ## "웨이브 시작": 이번 디펜스에 웨이브 전 대화가 있으면 먼저 대화하고 웨이브를 시작한다.
 func _on_start_pressed() -> void:
-	var talk: String = GameState.run.defense_dialogue if GameState.in_game else ""
+	var quest: QuestData = GameState.run.defense_quest if GameState.in_game else null
+	var talk: String = quest.defense_start_dialogue if quest != null else ""
 	if talk == "":
 		_start_wave()
 		return
@@ -286,7 +289,9 @@ func _on_start_pressed() -> void:
 
 
 func _on_talk_finished() -> void:
-	if _phase == Phase.TALK:
+	if _retreating:
+		GameState.start_retreat()
+	elif _phase == Phase.TALK:
 		_start_wave()
 
 
@@ -318,12 +323,12 @@ func _process(delta: float) -> void:
 ## 웨이브: 수동 스킬을 조준 중이면 전장을 눌러 위치를 정하고, 오른쪽 클릭으로 취소한다.
 ## 좌표는 640x360 기준이다.
 func _gui_input(event: InputEvent) -> void:
-	if _phase == Phase.RESULT or _phase == Phase.BRIEFING:
+	if _phase == Phase.BRIEFING or (_phase == Phase.RESULT and not _retreating):
 		return
 	if _phase == Phase.HERO_SETUP:
 		_handle_hero_setup_input(event)
 		return
-	if _phase == Phase.TALK:
+	if _phase == Phase.TALK or _retreating:
 		# 대화창: 클릭하면 다음 대사 (이 화면이 마우스를 먼저 받으므로 여기서 넘긴다).
 		var click: InputEventMouseButton = event as InputEventMouseButton
 		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
@@ -609,4 +614,13 @@ func _end_wave(won: bool, reason: String) -> void:
 		]
 	last_result = {"won": won, "reason": reason, "kills": _kills, "wall_hp": _wall_hp,
 			"elapsed": _elapsed, "score": score, "cells": cells}
+	if GameState.defense_ends_in_retreat():
+		# 프롤로그의 정해진 패배: 결과 화면 대신 후퇴 대화를 하고 최후의 성채로 후퇴한다 (이겨도 같다).
+		_retreating = true
+		var talk: String = GameState.run.defense_quest.retreat_dialogue
+		if talk != "":
+			_dialogue.open(talk)
+		else:
+			GameState.start_retreat()
+		return
 	_result_panel.show_result(won, reason, details, cells, GameState.is_first_round())
