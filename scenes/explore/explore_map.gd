@@ -29,9 +29,11 @@ const COLOR_STEP_CLEAR: Color = Color(1.0, 0.85, 0.35, 0.8)
 const COLOR_STEP_BLOCKED: Color = Color(1.0, 0.35, 0.3, 0.6)
 ## 칸 사이를 걸어가는 시간(초).
 const STEP_TIME: float = 0.12
-## 한 칸에 함께 선 일행 사이의 간격(px)과 뒤의 영웅이 쫓아오는 속도(px/초).
+## 한 칸에 함께 선 일행 사이의 간격(px)과 줄 선 자리로 다가가는 속도(px/초).
 const PARTY_SPACING: float = 8.0
-const FOLLOW_SPEED: float = 420.0
+const FOLLOW_SPEED: float = 600.0
+## 뒤의 영웅이 앞사람보다 늦게 따라오는 시간(초). 일행 순서대로 이만큼씩 더 늦다.
+const FOLLOW_DELAY: float = 0.18
 ## 뒤의 영웅이 앞사람과 겹치지 않도록 옆으로 어긋나는 거리(px).
 const PARTY_SIDE_SHIFT: float = 4.0
 ## 디펜스 장소 그림 (디펜스 화면과 같은 색).
@@ -56,6 +58,8 @@ var _hero_feet: Vector2 = Vector2.ZERO
 var _facing: Vector2i = Vector2i.UP
 ## 주인공 뒤에 선 영웅들의 발 위치 (일행 순서대로, 주인공 제외).
 var _follower_feet: Array[Vector2] = []
+## 주인공이 지나간 길: [시간, 발 위치] 목록.
+var _trail: Array[Array] = []
 var _time: float = 0.0
 ## 연출 중에는 카메라가 일행 대신 이 곳을 본다 (NAN이면 일행).
 var _camera_focus: Vector2 = Vector2(NAN, NAN)
@@ -127,24 +131,41 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## 뒤의 영웅들이 설 곳: 주인공에서 바라보는 방향의 반대쪽으로 한 명씩 PARTY_SPACING만큼.
-## snap이면 바로 그 자리에 두고, 아니면 FOLLOW_SPEED로 쫓아간다.
+## 뒤의 영웅들이 설 곳: 주인공이 FOLLOW_DELAY x (순서)초 전에 있던 곳에서, 바라보는 방향의 반대쪽으로
+## 한 명씩 PARTY_SPACING만큼 뒤. 그래서 일행 순서대로 시간차를 두고 주인공이 지나간 길을 따라온다.
+## snap이면 바로 그 자리에 둔다.
 func _sync_followers(snap: bool, delta: float = 0.0) -> void:
 	var count: int = maxi(GameState.run.party.size() - 1, 0)
 	while _follower_feet.size() < count:
 		# 새로 합류한 영웅은 주인공 바로 뒤에서 나타난다.
 		_follower_feet.append(_hero_feet)
 	_follower_feet.resize(count)
+	# 주인공이 지나간 길을 기억한다 (가장 늦게 따라오는 영웅이 쓰는 만큼만).
+	_trail.append([_time, _hero_feet])
+	var keep: float = FOLLOW_DELAY * (count + 1) + 0.1
+	while _trail.size() > 2 and _time - float(_trail[1][0]) > keep:
+		_trail.pop_front()
 	var back: Vector2 = -Vector2(_facing)
 	for k: int in count:
 		# 바로 뒤에 일렬로 서면 앞사람이 가려지므로, 한 명씩 좌우(또는 위아래)로 조금 어긋나게 선다.
 		var side: Vector2 = Vector2(back.y, back.x) * PARTY_SIDE_SHIFT * (1.0 if k % 2 == 0 else -1.0)
-		var target: Vector2 = _hero_feet + back * PARTY_SPACING * (k + 1) + side
+		var leader_then: Vector2 = _hero_feet if snap else _trail_at(_time - FOLLOW_DELAY * (k + 1))
+		var target: Vector2 = leader_then + back * PARTY_SPACING * (k + 1) + side
 		if snap:
 			_follower_feet[k] = target
 		else:
-			# 앞사람보다 조금씩 늦게 따라오도록 뒤로 갈수록 느리게 쫓는다.
-			_follower_feet[k] = _follower_feet[k].move_toward(target, FOLLOW_SPEED * delta / (1.0 + 0.15 * k))
+			# 바라보는 방향이 바뀌어 줄 선 자리가 바뀔 때 튀지 않게 빠르게 따라간다.
+			_follower_feet[k] = _follower_feet[k].move_toward(target, FOLLOW_SPEED * delta)
+
+
+## time초에 주인공이 있던 곳 (기억한 길에서 찾는다).
+func _trail_at(time: float) -> Vector2:
+	if _trail.is_empty():
+		return _hero_feet
+	for i: int in range(_trail.size() - 1, -1, -1):
+		if float(_trail[i][0]) <= time:
+			return _trail[i][1]
+	return _trail[0][1]
 
 
 func _draw() -> void:

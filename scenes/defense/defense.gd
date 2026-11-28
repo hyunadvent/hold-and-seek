@@ -1,8 +1,10 @@
 extends Control
-## 디펜스 한 판의 진행: 장애물 배치 단계 → 웨이브.
+## 디펜스 한 판의 진행.
+## 게임 흐름으로 들어왔으면: 영웅 배치 → 몬스터 정보와 장애물 고르기 → 장애물 배치 → (대화) → 웨이브.
+## 디펜스 씬을 바로 실행하면(시험용): 장애물 배치 → 웨이브 (영웅은 시험용 설정대로 선다).
 ## 웨이브에서는 몬스터를 내보내고, 병력이 화살을 쏘고, 성벽 내구도와 처치 수를 관리한다.
 
-enum Phase { PLACEMENT, WAVE, RESULT }
+enum Phase { HERO_SETUP, BRIEFING, PLACEMENT, TALK, WAVE, RESULT }
 
 ## 병력(궁수)은 화면에 보이지 않는 양옆 성벽 위에 절반씩 서 있다.
 ## 화면 끝에서 FIRST_MARGIN만큼 떨어진 곳부터 SPACING 간격으로 바깥쪽으로 퍼져 있다.
@@ -46,11 +48,17 @@ var _archer_timer: Array[float] = []
 @onready var _placement_info: Label = $PlacementPanel/Rows/Info
 @onready var _start_button: Button = $PlacementPanel/Rows/StartButton
 @onready var _result_panel: ResultPanel = $ResultPanel
+@onready var _hero_setup: HeroSetupLayer = $GameView/GameViewport/Battlefield/HeroSetupLayer
+@onready var _dialogue: DialogueBox = $DialogueBox
+## 영웅 배치 단계에서 자리를 고르면 뜨는 영웅 목록, 몬스터 정보와 장애물 고르기 창.
+var _hero_pick: PanelContainer = null
+var _briefing: PanelContainer = null
 
 
 func _ready() -> void:
-	# 게임 흐름으로 들어왔으면 일행(보유 영웅)이 성벽에 선다. 첫 자리는 주인공이다.
-	if GameState.in_game and not GameState.run.party.is_empty():
+	# 게임 흐름으로 들어왔으면 일행(보유 영웅)이 성벽에 선다.
+	var use_party: bool = GameState.in_game and not GameState.run.party.is_empty()
+	if use_party:
 		config = config.duplicate()
 		config.heroes = GameState.run.party.duplicate()
 	_wall_hp = config.wall_max_hp
@@ -66,23 +74,15 @@ func _ready() -> void:
 	if config.wave_type != DefenseConfig.WaveType.KILL_ALL:
 		push_warning("타임어택 웨이브는 아직 만들지 않았다. 모든 몬스터 없애기로 진행한다.")
 	_place_archers()
-
-	_battlefield.set_hero_count(config.heroes.size())
-	var colors: Array[Color] = []
-	for hero: HeroData in config.heroes:
-		colors.append(hero.color)
-	_battlefield.set_hero_colors(colors)
 	_battlefield.set_movement_rules(Units.to_px(config.hero_rules.run_speed), config.hero_rules.climb_time, config.hero_rules.field_scale)
-	_squad.setup(config.heroes, _monsters)
 	_squad.hero_died.connect(func(hero_index: int) -> void:
 		if _squad.get_state(hero_index).data.is_protagonist:
 			_end_wave(false, "주인공이 쓰러졌습니다")
 		if hero_index == _move_selected:
 			_set_move_selected(-1))
-	_caster.setup(config.heroes, _monsters, config.hero_rules, _squad)
 	_caster.damage_dealt.connect(_damage_numbers.add_monster_damage)
 	_squad.hero_number.connect(_damage_numbers.add_hero_number)
-	_skill_bar.setup(config.heroes, _caster, config.hero_rules)
+	_dialogue.finished.connect(_on_talk_finished)
 
 	_obstacles.setup(
 		config.obstacle_count,
@@ -92,9 +92,202 @@ func _ready() -> void:
 		config.obstacle_max_hp
 	)
 	_obstacles.changed.connect(_update_placement_info)
-	_start_button.pressed.connect(_start_wave)
+	_start_button.pressed.connect(_on_start_pressed)
 	mouse_exited.connect(_obstacles.hide_ghost)
+
+	if use_party:
+		# 사다리로 올라온 일행을 성벽 위 자리에 세운다.
+		_phase = Phase.HERO_SETUP
+		_battlefield.set_hero_count(0)
+		_hero_setup.setup(config.heroes, Units.to_px(config.hero_rules.run_speed))
+		_hero_setup.all_placed.connect(_on_heroes_placed)
+		# 배치가 끝나기 전에는 스킬바를 비워 둔다.
+		_skill_bar.setup([] as Array[HeroData], _caster, config.hero_rules)
+		_placement_info.text = "성벽 위 빛나는 자리를 눌러 영웅을 배치하세요"
+		_start_button.hide()
+	else:
+		_hero_setup.hide()
+		_setup_heroes(config.heroes, [] as Array[float], [] as Array[int])
+		_update_placement_info()
+
+
+## 성벽 위에 영웅을 세우고 영웅 관련 부분(기본 공격, 스킬, 스킬바)을 준비한다.
+## xs: 영웅마다 자리의 가로 중심, slots: 자리 번호(0~4). 비어 있으면 영웅 수에 맞춰 가운데 기준으로 선다.
+func _setup_heroes(heroes: Array[HeroData], xs: Array[float], slots: Array[int]) -> void:
+	config.heroes = heroes
+	_battlefield.set_hero_count(heroes.size())
+	var colors: Array[Color] = []
+	for hero: HeroData in heroes:
+		colors.append(hero.color)
+	_battlefield.set_hero_colors(colors)
+	if not xs.is_empty():
+		_battlefield.set_hero_homes(xs)
+	_squad.setup(heroes, _monsters)
+	_caster.setup(heroes, _monsters, config.hero_rules, _squad)
+	_skill_bar.setup(heroes, _caster, config.hero_rules, slots)
+
+
+## 영웅 배치가 끝났다: 자리 왼쪽부터의 순서로 영웅을 세우고, 몬스터 정보와 장애물 고르기를 보인다.
+func _on_heroes_placed() -> void:
+	_close_hero_pick()
+	var result: Dictionary = _hero_setup.get_result()
+	var xs: Array[float] = result["xs"]
+	var slots: Array[int] = []
+	for x: float in xs:
+		slots.append(roundi((x - Battlefield.slot_x(0)) / Battlefield.HERO_SPACING))
+	_setup_heroes(result["heroes"], xs, slots)
+	_hero_setup.hide()
+	_phase = Phase.BRIEFING
+	_placement_panel.hide()
+	_show_briefing()
+
+
+## 영웅 배치: 빈 자리를 누르면 그 자리 위에 아직 자리가 없는 영웅 목록이 뜬다.
+func _handle_hero_setup_input(event: InputEvent) -> void:
+	var button: InputEventMouseButton = event as InputEventMouseButton
+	if button == null or not button.pressed:
+		return
+	if button.button_index == MOUSE_BUTTON_RIGHT:
+		_close_hero_pick()
+		return
+	if button.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var slot: int = _hero_setup.slot_at_point(button.position)
+	if slot < 0 or _hero_setup.is_slot_taken(slot):
+		_close_hero_pick()
+		return
+	_open_hero_pick(slot)
+
+
+func _open_hero_pick(slot: int) -> void:
+	_close_hero_pick()
+	_hero_setup.selected_slot = slot
+	_hero_pick = PanelContainer.new()
+	var rows: VBoxContainer = VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 3)
+	_hero_pick.add_child(rows)
+	var title: Label = Label.new()
+	title.text = "이 자리에 설 영웅"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(title)
+	for k: int in _hero_setup.get_unplaced():
+		var hero: HeroData = config.heroes[k]
+		var line: HBoxContainer = HBoxContainer.new()
+		var swatch: ColorRect = ColorRect.new()
+		swatch.color = hero.color
+		swatch.custom_minimum_size = Vector2(8, 8)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(swatch)
+		var pick: Button = Button.new()
+		pick.text = "%s (%s Lv%d)" % [hero.display_name, hero.role, hero.level]
+		pick.focus_mode = Control.FOCUS_NONE
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pick.pressed.connect(func() -> void:
+			_hero_setup.assign(k, slot)
+			_close_hero_pick())
+		line.add_child(pick)
+		rows.add_child(line)
+	add_child(_hero_pick)
+	# 고른 자리 바로 위 (화면 밖으로 나가지 않게).
+	_hero_pick.reset_size()
+	var x: float = clampf(Battlefield.slot_x(slot) - _hero_pick.size.x * 0.5, 4.0, 636.0 - _hero_pick.size.x)
+	_hero_pick.position = Vector2(x, Battlefield.WALL_TOP - _hero_pick.size.y - 6.0)
+
+
+func _close_hero_pick() -> void:
+	if _hero_pick != null:
+		_hero_pick.queue_free()
+		_hero_pick = null
+	_hero_setup.selected_slot = -1
+
+
+## 몬스터 정보와 장애물 고르기를 한 화면에 보인다. 장애물을 고르면 장애물 배치로 넘어간다.
+## (장애물 종류는 아직 판 하나뿐이다. 고르는 방식과 종류는 설계를 받으면 바꾼다.)
+func _show_briefing() -> void:
+	_briefing = PanelContainer.new()
+	var columns: HBoxContainer = HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 16)
+	_briefing.add_child(columns)
+
+	var info: VBoxContainer = VBoxContainer.new()
+	info.add_theme_constant_override("separation", 2)
+	columns.add_child(info)
+	var info_title: Label = Label.new()
+	info_title.text = "이번 웨이브 몬스터"
+	info_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
+	info.add_child(info_title)
+	for i: int in mini(config.monsters.size(), config.monster_counts.size()):
+		if config.monster_counts[i] > 0:
+			info.add_child(_monster_line(config.monsters[i], "%d마리" % config.monster_counts[i]))
+	if config.boss != null:
+		info.add_child(_monster_line(config.boss, "보스"))
+
+	var pick: VBoxContainer = VBoxContainer.new()
+	pick.add_theme_constant_override("separation", 4)
+	columns.add_child(pick)
+	var pick_title: Label = Label.new()
+	pick_title.text = "장애물 고르기"
+	pick_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
+	pick.add_child(pick_title)
+	var plank: CheckBox = CheckBox.new()
+	plank.text = "나무 판 x%d (내구도 %d)" % [config.obstacle_count, int(config.obstacle_max_hp)]
+	plank.button_pressed = true
+	plank.focus_mode = Control.FOCUS_NONE
+	pick.add_child(plank)
+	var done: Button = Button.new()
+	done.text = "선택 완료"
+	done.focus_mode = Control.FOCUS_NONE
+	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	done.pressed.connect(func() -> void: _finish_briefing(plank.button_pressed))
+	pick.add_child(done)
+
+	add_child(_briefing)
+	_briefing.reset_size()
+	_briefing.position = ((Vector2(640.0, 360.0) - _briefing.size) * 0.5).round()
+
+
+func _monster_line(data: MonsterData, count_text: String) -> Label:
+	var kind: String = ("근접" if data.attack_kind == MonsterData.AttackKind.MELEE else "원거리") \
+			+ "-" + ("지상" if data.movement == MonsterData.Movement.GROUND else "비행")
+	var line: Label = Label.new()
+	line.text = "%s  %s · %s · 체력 %d · %s" % [data.display_name, count_text, kind, int(data.max_hp),
+			Element.NAMES.get(data.element, "")]
+	return line
+
+
+## 장애물을 골랐다: 고른 장애물로 장애물 배치 단계를 시작한다.
+func _finish_briefing(use_planks: bool) -> void:
+	_briefing.queue_free()
+	_briefing = null
+	_obstacles.setup(
+		config.obstacle_count if use_planks else 0,
+		config.obstacle_length,
+		config.obstacle_thickness,
+		config.obstacle_slow_multiplier,
+		config.obstacle_max_hp
+	)
+	_phase = Phase.PLACEMENT
+	_start_button.show()
+	_placement_panel.show()
 	_update_placement_info()
+
+
+## "웨이브 시작": 이번 디펜스에 웨이브 전 대화가 있으면 먼저 대화하고 웨이브를 시작한다.
+func _on_start_pressed() -> void:
+	var talk: String = GameState.run.defense_dialogue if GameState.in_game else ""
+	if talk == "":
+		_start_wave()
+		return
+	_phase = Phase.TALK
+	_placement_panel.hide()
+	_obstacles.drop_held()
+	_obstacles.hide_ghost()
+	_dialogue.open(talk)
+
+
+func _on_talk_finished() -> void:
+	if _phase == Phase.TALK:
+		_start_wave()
 
 
 func _process(delta: float) -> void:
@@ -125,7 +318,16 @@ func _process(delta: float) -> void:
 ## 웨이브: 수동 스킬을 조준 중이면 전장을 눌러 위치를 정하고, 오른쪽 클릭으로 취소한다.
 ## 좌표는 640x360 기준이다.
 func _gui_input(event: InputEvent) -> void:
-	if _phase == Phase.RESULT:
+	if _phase == Phase.RESULT or _phase == Phase.BRIEFING:
+		return
+	if _phase == Phase.HERO_SETUP:
+		_handle_hero_setup_input(event)
+		return
+	if _phase == Phase.TALK:
+		# 대화창: 클릭하면 다음 대사 (이 화면이 마우스를 먼저 받으므로 여기서 넘긴다).
+		var click: InputEventMouseButton = event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			_dialogue.advance()
 		return
 	if _phase == Phase.WAVE:
 		if _caster.is_aiming():
@@ -214,7 +416,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
-	if _phase == Phase.RESULT:
+	if _phase in [Phase.RESULT, Phase.HERO_SETUP, Phase.BRIEFING, Phase.TALK]:
+		if _phase == Phase.HERO_SETUP and key.keycode == KEY_ESCAPE:
+			_close_hero_pick()
 		return
 	if _phase == Phase.WAVE:
 		if key.keycode == KEY_ESCAPE:

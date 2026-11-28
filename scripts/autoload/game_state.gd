@@ -45,6 +45,9 @@ func go_to_explore() -> void:
 ## 탐색을 마치고 디펜스를 시작한다. 새 판이 시작된다.
 func start_defense() -> void:
 	run.round += 1
+	# 요청으로 시작한 디펜스면 그 요청의 웨이브 전 대화를 남겨 둔다 (첫 판에서 져서 다시 해도 나온다).
+	if run.quest != null:
+		run.defense_dialogue = run.quest.defense_start_dialogue
 	run.quest = null
 	run.fog_clears = 0
 	get_tree().change_scene_to_file(DEFENSE_SCENE)
@@ -55,6 +58,7 @@ func start_defense() -> void:
 ## 패배: 직전 탐색부터 다시 한다. 첫 판은 디펜스부터 다시 한다.
 func finish_defense(won: bool, cells: int) -> void:
 	if won:
+		run.defense_dialogue = ""
 		run.fog_clears = cells
 		run.explore_cell = map.first_wall
 		# 성채 둘레는 안개 걷기를 쓰지 않고 밝혀진다 (일행이 서 있는 곳).

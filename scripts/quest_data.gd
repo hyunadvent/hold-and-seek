@@ -16,3 +16,5 @@ enum Kind {
 ## 바로 하기 / 좀 더 돌아보기 버튼 글자.
 @export var go_now_label: String = ""
 @export var stay_label: String = ""
+## 이 요청으로 시작하는 디펜스에서, 장애물 배치가 끝나고 웨이브가 시작되기 전에 나오는 대화 (`data/dialogue/`).
+@export_file("*.json") var defense_start_dialogue: String = ""

@@ -19,6 +19,8 @@ const WALL_BOTTOM: int = 304
 # 간격은 스킬바 묶음 너비(104)와 같아서, 각 영웅이 자기 스킬바 묶음 바로 위에 온다.
 const HERO_CENTER_X: int = 320
 const HERO_SPACING: int = 104
+## 성벽 위 영웅 자리 칸 수.
+const SLOT_COUNT: int = 5
 ## 영웅이 걸어갈 수 있는 성벽 좌우 끝 여유(px).
 const HERO_EDGE_MARGIN: float = 10.0
 ## 영웅 발 위치의 높이: 성벽 위 통로 / 성벽 바로 앞 전장.
@@ -68,6 +70,8 @@ var _hero_count: int = 0
 var _hero_alive: Array[bool] = []
 ## 영웅마다 옷 색 (영웅 데이터의 color). 없으면 기본 색.
 var _hero_colors: Array[Color] = []
+## 영웅마다 성벽 위 자기 자리(가로 중심). 비어 있으면 영웅 수에 맞춰 가운데 기준 좌우 대칭으로 선다.
+var _hero_home_x: Array[float] = []
 var _hero_mode: Array[HeroMode] = []
 ## 영웅 발 위치(아래쪽 가운데)와 크기 배율.
 var _hero_pos: Array[Vector2] = []
@@ -142,8 +146,23 @@ func set_move_selected(i: int) -> void:
 	queue_redraw()
 
 
+## 성벽 위 자리 칸(0~4)의 가로 중심. 5칸이 가운데 기준 좌우 대칭으로 있다.
+static func slot_x(slot: int) -> float:
+	return HERO_CENTER_X + (slot - (SLOT_COUNT - 1) * 0.5) * HERO_SPACING
+
+
+## 영웅마다 자리를 정한다 (배치 단계에서 고른 자리의 가로 중심).
+func set_hero_homes(xs: Array[float]) -> void:
+	_hero_home_x = xs
+	for i: int in mini(_hero_count, xs.size()):
+		_hero_pos[i] = Vector2(xs[i], WALL_FEET_Y)
+	queue_redraw()
+
+
 ## i번째 영웅의 성벽 위 자기 자리(가로 중심).
 func get_hero_x(i: int) -> float:
+	if i < _hero_home_x.size():
+		return _hero_home_x[i]
 	return HERO_CENTER_X + (i - (_hero_count - 1) * 0.5) * HERO_SPACING
 
 

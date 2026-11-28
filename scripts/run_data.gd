@@ -15,6 +15,8 @@ extends Resource
 @export var party: Array[HeroData] = []
 ## 지금 받은 요청(퀘스트). 없으면 null.
 @export var quest: QuestData
+## 이번 디펜스에서 웨이브 전에 나올 대화 (요청으로 시작한 디펜스). 없으면 "".
+@export var defense_dialogue: String = ""
 ## 맵에서 사라진 칸 이벤트 (맵 데이터 `entities`의 번호). 합류한 영웅 등.
 @export var gone_entities: PackedInt32Array = PackedInt32Array()
 
@@ -28,4 +30,5 @@ func copy() -> RunData:
 	other.party = party.duplicate()
 	other.gone_entities = gone_entities.duplicate()
 	other.quest = quest
+	other.defense_dialogue = defense_dialogue
 	return other

@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scenes/defense/defense.gd" id="4_defense"]
 [ext_resource type="Resource" path="res://data/defense/test_defense.tres" id="5_config"]
@@ -10,6 +10,8 @@
 [ext_resource type="Script" path="res://scenes/defense/hero_squad.gd" id="8_squad"]
 [ext_resource type="PackedScene" path="res://scenes/ui/result_panel.tscn" id="9_result"]
 [ext_resource type="Script" path="res://scenes/defense/damage_numbers.gd" id="10_numbers"]
+[ext_resource type="Script" path="res://scenes/defense/hero_setup_layer.gd" id="11_setup"]
+[ext_resource type="PackedScene" path="res://scenes/ui/dialogue_box.tscn" id="12_dialogue"]
 
 [node name="Defense" type="Control"]
 layout_mode = 3
@@ -47,6 +49,10 @@ script = ExtResource("8_squad")
 [node name="SkillCaster" type="Node2D" parent="GameView/GameViewport/Battlefield"]
 z_index = 1
 script = ExtResource("7_caster")
+
+[node name="HeroSetupLayer" type="Node2D" parent="GameView/GameViewport/Battlefield"]
+z_index = 2
+script = ExtResource("11_setup")
 
 [node name="DamageNumbers" type="Control" parent="."]
 layout_mode = 0
@@ -87,4 +93,7 @@ size_flags_horizontal = 4
 text = "웨이브 시작"
 
 [node name="ResultPanel" parent="." instance=ExtResource("9_result")]
+layout_mode = 1
+
+[node name="DialogueBox" parent="." instance=ExtResource("12_dialogue")]
 layout_mode = 1

@@ -51,6 +51,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	get_viewport().set_input_as_handled()
+	advance()
+
+
+## 다음 대사로 넘긴다. 마지막 대사 다음이면 창을 닫는다.
+## (마우스 입력을 먼저 받는 화면(디펜스 등)에서는 그 화면이 클릭을 받아 이 함수를 부른다.)
+func advance() -> void:
+	if not visible:
+		return
 	_index += 1
 	if _index >= _lines.size():
 		hide()
