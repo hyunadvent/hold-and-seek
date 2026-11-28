@@ -313,7 +313,7 @@ func _update_attacks(delta: float) -> void:
 func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 	var origin: Vector2 = get_front_point(hero_index)
 	var reach: float = Units.to_px(attack.attack_range)
-	var damage: float = attack.damage * get_attack_multiplier(hero_index)
+	var damage: float = _heroes[hero_index].data.get_basic_damage() * get_attack_multiplier(hero_index)
 	if attack.kind == BasicAttackData.Kind.MELEE:
 		# 앞쪽 반원(지름 = 범위) 안의 몬스터를 모두 친다.
 		# 전장에 내려가 있으면 몬스터가 옆에서도 붙으므로 몸 가운데를 기준으로 한다.

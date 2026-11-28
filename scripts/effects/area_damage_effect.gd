@@ -13,7 +13,7 @@ func apply(context: SkillContext) -> void:
 	for monster: Monster in context.monsters.duplicate():
 		if context.point.distance_to(monster.get_center()) <= radius + monster.get_radius():
 			var top: Vector2 = monster.get_center() - Vector2(0.0, monster.get_radius())
-			context.fx.add_damage_number(top, monster.take_damage(damage * context.damage_multiplier, element, false))
+			context.fx.add_damage_number(top, monster.take_damage((damage + context.damage_bonus) * context.damage_multiplier, element, false))
 	context.fx.add_circle_flash(context.point, radius, Element.COLORS[element])
 
 

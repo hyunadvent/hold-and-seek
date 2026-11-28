@@ -22,3 +22,5 @@ var layer: Node2D
 var fx: SkillCaster
 ## 영웅 액티브 스킬 공격력 배율 (주인공 버프 등).
 var damage_multiplier: float = 1.0
+## 영웅 레벨 때문에 데미지 효과에 더해지는 데미지. 배율보다 먼저 더한다: (데미지 + 이 값) x 배율.
+var damage_bonus: float = 0.0

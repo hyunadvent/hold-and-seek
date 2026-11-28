@@ -18,6 +18,10 @@ extends Resource
 ## 주인공인지. 주인공은 디펜스와 탐색대에서 뺄 수 없다.
 @export var is_protagonist: bool = false
 @export var level: int = 1
+## 레벨 계수: 레벨이 1 오를 때마다 오르는 데미지. 추가 데미지 = 계수 x (레벨 - 1).
+## 기본 공격과 액티브 스킬의 계수가 영웅마다 다르다.
+@export var basic_attack_level_coef: float = 0.0
+@export var skill_level_coef: float = 0.0
 @export var max_hp: float = 0.0
 ## 성벽 위에서 걷는 속도(단위/초). 근접 영웅이 성벽에 붙은 몬스터에게 갈 때 쓴다.
 ## 설계에 없어 임시로 정한 값이다.
@@ -52,3 +56,13 @@ func _pick(list: Array[SkillData]) -> SkillData:
 	if list.is_empty():
 		return null
 	return list[clampi(special_choice, 0, list.size() - 1)]
+
+
+## 레벨이 더해진 기본 공격 데미지 (버프 배율 적용 전).
+func get_basic_damage() -> float:
+	return basic_attack.damage + basic_attack_level_coef * (level - 1)
+
+
+## 레벨 때문에 액티브 스킬의 데미지 효과(범위·직선 피해)에 더해지는 데미지.
+func get_skill_damage_bonus() -> float:
+	return skill_level_coef * (level - 1)

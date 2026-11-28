@@ -20,7 +20,7 @@ func apply(context: SkillContext) -> void:
 		var closest: Vector2 = Geometry2D.get_closest_point_to_segment(center, from, to)
 		if closest.distance_to(center) <= half + monster.get_radius():
 			var top: Vector2 = monster.get_center() - Vector2(0.0, monster.get_radius())
-			context.fx.add_damage_number(top, monster.take_damage(damage * context.damage_multiplier, element, false))
+			context.fx.add_damage_number(top, monster.take_damage((damage + context.damage_bonus) * context.damage_multiplier, element, false))
 	context.fx.add_line_flash(from, to, maxf(get_line_width_px(), 1.0), Element.COLORS[element])
 
 
