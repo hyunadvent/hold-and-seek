@@ -1,6 +1,9 @@
 extends Control
 ## 탐색 화면: 바둑판 맵을 상하좌우로 한 칸씩 돌아다닌다.
 ## 새 칸이 밝혀지는 이동에만 안개 걷기 횟수를 쓴다. 밝혀진 곳 안에서는 계속 돌아다닐 수 있다.
+## 방향키·WASD를 누르고 있으면 밝혀진 곳 안에서 연속으로 움직인다. 안개를 걷는 칸(횟수를 쓰는 칸)에서는
+## 멈추고, 그 칸으로는 키를 다시 눌러야 간다 (모르는 사이에 횟수를 쓰지 않도록).
+## 영웅·NPC가 있는 칸으로 가려고 하면 들어가지 않고 대화가 나온다.
 ## "디펜스로"를 누르면 언제든 탐색을 끝낸다.
 
 const KEY_DIRECTIONS: Dictionary = {
@@ -9,6 +12,13 @@ const KEY_DIRECTIONS: Dictionary = {
 	KEY_LEFT: Vector2i.LEFT, KEY_A: Vector2i.LEFT,
 	KEY_RIGHT: Vector2i.RIGHT, KEY_D: Vector2i.RIGHT,
 }
+## 키를 누르고 있을 때: 처음 한 칸 뒤 연속 이동을 시작하기까지의 시간, 연속 이동 간격(초).
+const HOLD_DELAY: float = 0.25
+const HOLD_INTERVAL: float = 0.14
+
+## 누르고 있는 방향 키 (연속 이동용). 없으면 KEY_NONE.
+var _held_key: Key = KEY_NONE
+var _hold_timer: float = 0.0
 
 @onready var _map_view: ExploreMap = $MapView/MapViewport/ExploreMap
 @onready var _viewport: SubViewport = $MapView/MapViewport
@@ -16,19 +26,38 @@ const KEY_DIRECTIONS: Dictionary = {
 @onready var _clears: Label = $Top/Items/Clears
 @onready var _hint: Label = $Bottom/Items/Hint
 @onready var _to_defense: Button = $Bottom/Items/ToDefense
+@onready var _dialogue: DialogueBox = $DialogueBox
 
 
 func _ready() -> void:
 	_map_view.setup(GameState.map)
 	_to_defense.pressed.connect(GameState.start_defense)
+	_dialogue.finished.connect(_refresh)
 	_refresh()
 
 
+func _process(delta: float) -> void:
+	if _held_key == KEY_NONE:
+		return
+	if not Input.is_key_pressed(_held_key) or _dialogue.is_open():
+		_held_key = KEY_NONE
+		return
+	_hold_timer -= delta
+	if _hold_timer <= 0.0:
+		_hold_timer = HOLD_INTERVAL
+		if not _step(KEY_DIRECTIONS[_held_key], false):
+			_held_key = KEY_NONE
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _dialogue.is_open():
+		return
 	var key: InputEventKey = event as InputEventKey
 	if key != null and key.pressed and not key.echo and KEY_DIRECTIONS.has(key.keycode):
-		_try_move(KEY_DIRECTIONS[key.keycode])
 		get_viewport().set_input_as_handled()
+		_held_key = key.keycode
+		_hold_timer = HOLD_DELAY
+		_step(KEY_DIRECTIONS[key.keycode], true)
 		return
 	var button: InputEventMouseButton = event as InputEventMouseButton
 	if button != null and button.pressed and button.button_index == MOUSE_BUTTON_LEFT:
@@ -36,14 +65,33 @@ func _unhandled_input(event: InputEvent) -> void:
 		var world: Vector2 = _viewport.get_canvas_transform().affine_inverse() * button.position
 		var offset: Vector2i = _map_view.cell_at(world) - GameState.run.explore_cell
 		if absi(offset.x) + absi(offset.y) == 1:
-			_try_move(offset)
 			get_viewport().set_input_as_handled()
+			_step(offset, true)
 
 
-func _try_move(direction: Vector2i) -> void:
-	if GameState.move_explore(direction):
+## 한 칸 움직이거나 이벤트를 일으킨다. fresh가 false(키를 누르고 있어 연속 이동 중)이면
+## 안개를 걷는 칸과 이벤트 칸 앞에서 멈춘다. 움직였으면 true.
+func _step(direction: Vector2i, fresh: bool) -> bool:
+	var entity: ExploreEntity = GameState.entity_toward(direction)
+	if entity != null:
+		if fresh:
+			_start_event(entity)
+		return false
+	var next: Vector2i = GameState.run.explore_cell + direction
+	if not fresh and GameState.run.fog_clears > 0 and GameState.would_clear_fog(next):
+		return false
+	var moved: bool = GameState.move_explore(direction)
+	if moved:
 		_map_view.walk_to_current()
 	_refresh()
+	return moved
+
+
+## 영웅·NPC: 대화를 시도한다.
+func _start_event(entity: ExploreEntity) -> void:
+	_held_key = KEY_NONE
+	if entity.dialogue != "":
+		_dialogue.open(entity.dialogue)
 
 
 func _refresh() -> void:
@@ -51,6 +99,6 @@ func _refresh() -> void:
 	_round.text = "첫 탐색 (튜토리얼)" if run.round == 0 else "판 %d 탐색" % run.round
 	_clears.text = "남은 안개 걷기 %d회" % run.fog_clears
 	if run.fog_clears > 0:
-		_hint.text = "방향키·WASD 또는 옆 칸 클릭으로 이동. 노란 테두리 칸은 안개 걷기 1회를 씁니다"
+		_hint.text = "방향키·WASD(누르고 있으면 연속) 또는 옆 칸 클릭으로 이동. 노란 테두리 칸은 안개 걷기 1회를 씁니다"
 	else:
 		_hint.text = "안개 걷기를 다 썼습니다. 밝혀진 곳은 계속 돌아다닐 수 있습니다"

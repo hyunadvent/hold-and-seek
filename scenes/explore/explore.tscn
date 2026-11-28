@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scenes/explore/explore.gd" id="1_explore"]
 [ext_resource type="Script" path="res://scenes/explore/explore_map.gd" id="2_map"]
+[ext_resource type="PackedScene" path="res://scenes/ui/dialogue_box.tscn" id="3_dialogue"]
 
 [node name="Explore" type="Control"]
 layout_mode = 3
@@ -96,3 +97,6 @@ vertical_alignment = 1
 layout_mode = 2
 focus_mode = 0
 text = "디펜스로"
+
+[node name="DialogueBox" parent="." instance=ExtResource("3_dialogue")]
+layout_mode = 1

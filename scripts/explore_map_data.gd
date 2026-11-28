@@ -18,6 +18,8 @@ extends Resource
 @export var first_wall: Vector2i = Vector2i.ZERO
 ## 최후의 성채. 맵 가장 아래 가운데.
 @export var last_wall: Vector2i = Vector2i.ZERO
+## 칸에 있는 영웅과 NPC. 그 칸으로 들어가려고 하면 대화가 나온다.
+@export var entities: Array[ExploreEntity] = []
 
 
 func has_cell(cell: Vector2i) -> bool:
@@ -26,3 +28,11 @@ func has_cell(cell: Vector2i) -> bool:
 
 func cell_index(cell: Vector2i) -> int:
 	return cell.y * width + cell.x
+
+
+## 이 칸에 있는 것. 없으면 null.
+func entity_at(cell: Vector2i) -> ExploreEntity:
+	for entity: ExploreEntity in entities:
+		if entity.cell == cell:
+			return entity
+	return null

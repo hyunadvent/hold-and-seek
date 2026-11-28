@@ -83,9 +83,9 @@ func move_explore(direction: Vector2i) -> bool:
 	return true
 
 
-## 이 칸으로 갈 수 있는지: 맵 안이고, 밝혀졌거나 안개 걷기 횟수가 남아 있어야 한다.
+## 이 칸으로 갈 수 있는지: 맵 안이고, 영웅·NPC가 없고, 밝혀졌거나 안개 걷기 횟수가 남아 있어야 한다.
 func can_enter(cell: Vector2i) -> bool:
-	return map.has_cell(cell) and (is_revealed(cell) or run.fog_clears > 0)
+	return map.has_cell(cell) and map.entity_at(cell) == null and (is_revealed(cell) or run.fog_clears > 0)
 
 
 ## 이 칸에 서면 새로 밝혀지는 칸이 있는지.
@@ -123,3 +123,11 @@ func _reveal_around(center: Vector2i) -> void:
 			var cell: Vector2i = center + Vector2i(dx, dy)
 			if map.has_cell(cell):
 				persistent.revealed[map.cell_index(cell)] = 1
+
+
+## 이 방향 옆 칸에 보이는(밝혀진) 영웅·NPC가 있으면 그것. 그 칸으로 가려고 하면 이벤트(대화)가 일어난다.
+func entity_toward(direction: Vector2i) -> ExploreEntity:
+	var cell: Vector2i = run.explore_cell + direction
+	if not is_revealed(cell):
+		return null
+	return map.entity_at(cell)
