@@ -157,6 +157,20 @@ func start_retreat(zoom_time: float, climb_time: float) -> void:
 	tween.tween_callback(func() -> void: back_ladder_finished.emit())
 
 
+## 성벽 위에 있는 일행에서 그 성채의 디펜스 화면 크기로 줄어든다. 끝나면 zoom_in_finished를 보낸다.
+func zoom_to_wall(wall: Vector2i, zoom_time: float) -> void:
+	var s: float = _map.place_scale
+	var origin: Vector2 = _map.get_wall_origin(wall)
+	var screen_center: Vector2 = origin + Vector2(Battlefield.SCREEN_WIDTH * 0.5, 180.0) * s
+	_camera_focus = _camera.get_screen_center_position()
+	var tween: Tween = create_tween()
+	tween.tween_property(self, "_camera_focus", screen_center, zoom_time) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.parallel().tween_property(_camera, "zoom", Vector2.ONE / s, zoom_time) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void: zoom_in_finished.emit())
+
+
 ## 최후의 성채: 왼쪽 사다리를 타고 성벽 위로 올라간다. 끝나면 climb_finished를 보낸다.
 func climb_last_wall(climb_time: float) -> void:
 	var s: float = _map.place_scale

@@ -38,6 +38,8 @@ var _auto_timer: float = 0.0
 var _going_to_wall: bool = false
 ## 정해진 패배 뒤 최후의 성채로 후퇴하는 중인지.
 var _retreating: bool = false
+## 최후의 성채 도착 대화 중인지 (끝나면 스테이지 1 디펜스로 간다).
+var _arrival_talk: bool = false
 
 @onready var _map_view: ExploreMap = $MapView/MapViewport/ExploreMap
 @onready var _viewport: SubViewport = $MapView/MapViewport
@@ -93,12 +95,24 @@ func _on_back_ladder_finished() -> void:
 	_refresh()
 
 
+## 최후의 성채 성벽 위에 올라왔다: 도착 대화(크리스와 멀린, 병사의 외침)를 하고 스테이지 1 디펜스를 준비한다.
 func _on_last_wall_climbed() -> void:
+	var quest: QuestData = GameState.run.defense_quest
 	GameState.finish_retreat()
-	_going_to_wall = false
 	_retreating = false
-	_map_view.show_steps = true
 	_show_notice("최후의 성벽에 도착했습니다")
+	if quest != null and quest.arrival_dialogue != "":
+		_arrival_talk = true
+		_dialogue.open(quest.arrival_dialogue)
+	else:
+		_start_stage_defense()
+
+
+## 최후의 성채에서 디펜스를 시작한다: 디펜스 화면 크기로 줄어든 뒤 넘어간다 (위아래 띠는 치운다).
+func _start_stage_defense() -> void:
+	_top.hide()
+	_bottom.hide()
+	_map_view.zoom_to_wall(GameState.map.last_wall, ZOOM_TIME)
 
 
 ## 대화창, 고르기 창이 떠 있거나 성벽으로 가는 중이면 직접 조작하지 않는다.
@@ -182,6 +196,10 @@ func _start_event(entity: ExploreEntity) -> void:
 ## 대화가 끝난 뒤: 합류하는 영웅이면 일행에 들어오고 맵에서 사라진다.
 ## 요청(퀘스트)을 받았으면 바로 할지, 좀 더 돌아볼지 묻는다.
 func _on_dialogue_finished() -> void:
+	if _arrival_talk:
+		_arrival_talk = false
+		_start_stage_defense()
+		return
 	var entity: ExploreEntity = _event_entity
 	_event_entity = null
 	if entity != null and entity.kind == ExploreEntity.Kind.SOURCE:
@@ -269,10 +287,10 @@ func _refresh() -> void:
 		_action.hide()
 	if _retreating:
 		_hint.text = "최후의 성벽으로 후퇴하는 중..."
-	elif _going_to_wall:
-		_hint.text = "성벽으로 가는 중..."
 	elif _notice_left > 0.0:
 		_hint.text = _notice
+	elif _going_to_wall:
+		_hint.text = "성벽으로 가는 중..."
 	elif run.fog_clears > 0:
 		_hint.text = "방향키·WASD(누르고 있으면 연속) 또는 옆 칸 클릭으로 이동. 노란 테두리 칸은 안개 걷기 1회를 씁니다"
 	else:

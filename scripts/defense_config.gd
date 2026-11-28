@@ -2,6 +2,8 @@ class_name DefenseConfig
 extends Resource
 ## 디펜스 한 판의 수치. `data/defense/` 아래 .tres 파일로 만든다.
 
+## 스테이지 이름 (몬스터 정보 화면 제목에 보인다). 비어 있으면 보이지 않는다.
+@export var stage_name: String = ""
 ## 이번 디펜스에 배치하는 영웅들 (1~5명). 성벽 가운데를 기준으로 좌우 대칭으로 선다.
 @export var heroes: Array[HeroData] = []
 ## 모든 영웅에게 공통인 규칙 (스킬 해금 레벨 등).

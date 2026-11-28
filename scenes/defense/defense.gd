@@ -60,6 +60,9 @@ var _retreating: bool = false
 func _ready() -> void:
 	# 게임 흐름으로 들어왔으면 일행(보유 영웅)이 성벽에 선다.
 	var use_party: bool = GameState.in_game and not GameState.run.party.is_empty()
+	if GameState.in_game and GameState.get_defense_config() != null:
+		# 이번 디펜스의 설정 (최후의 성채: 스테이지 1).
+		config = GameState.get_defense_config()
 	if use_party:
 		config = config.duplicate()
 		config.heroes = GameState.run.party.duplicate()
@@ -215,7 +218,7 @@ func _show_briefing() -> void:
 	info.add_theme_constant_override("separation", 2)
 	columns.add_child(info)
 	var info_title: Label = Label.new()
-	info_title.text = "이번 웨이브 몬스터"
+	info_title.text = "이번 웨이브 몬스터" if config.stage_name == "" else "%s · 이번 웨이브 몬스터" % config.stage_name
 	info_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
 	info.add_child(info_title)
 	for i: int in mini(config.monsters.size(), config.monster_counts.size()):

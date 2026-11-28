@@ -7,6 +7,8 @@ const EXPLORE_SCENE: String = "res://scenes/explore/explore.tscn"
 const DEFENSE_SCENE: String = "res://scenes/defense/defense.tscn"
 ## 최후의 성채에 도착한 뒤 탐색의 안개 걷기 횟수 (설계에 없어 임시로 정한 값).
 const RETREAT_FOG_CLEARS: int = 10
+## 최후의 성채에서 하는 디펜스 (프롤로그 스테이지 1). 스테이지가 늘어나는 방식은 아직 정하지 않았다.
+const STAGE1_DEFENSE: DefenseConfig = preload("res://data/defense/stage1_defense.tres")
 
 ## 탐색 맵 (프롤로그).
 var map: ExploreMapData = preload("res://data/explore/prologue_map.tres")
@@ -254,3 +256,8 @@ func path_to_first_wall() -> Array[Vector2i]:
 ## 자동으로 걸을 때 지나갈 수 있는 칸 (안개와 상관없이 강과 영웅·NPC만 피한다).
 func _is_walkable(cell: Vector2i) -> bool:
 	return map.has_cell(cell) and not map.is_water(cell) and entity_at(cell) == null
+
+
+## 이번 디펜스의 설정. null이면 디펜스 씬에 넣어 둔 설정(첫 성채, 시험용)을 쓴다.
+func get_defense_config() -> DefenseConfig:
+	return STAGE1_DEFENSE if run.at_last_wall else null

@@ -23,3 +23,5 @@ enum Kind {
 ## 후퇴하기 전 대화, 후퇴 길에서 멈췄을 때(근원지를 봤을 때) 대화.
 @export_file("*.json") var retreat_dialogue: String = ""
 @export_file("*.json") var discovery_dialogue: String = ""
+## 최후의 성채 성벽 위에 올라온 뒤 대화. 대화가 끝나면 최후의 성채에서 디펜스(스테이지 1)를 준비한다.
+@export_file("*.json") var arrival_dialogue: String = ""

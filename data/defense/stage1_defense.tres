@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="DefenseConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/defense_config.gd" id="1_config"]
+[ext_resource type="Resource" path="res://data/monsters/test_monster_a.tres" id="2_monster"]
+[ext_resource type="Resource" path="res://data/monsters/speed_table.tres" id="3_speed"]
+[ext_resource type="Resource" path="res://data/heroes/chris.tres" id="3_chris"]
+[ext_resource type="Resource" path="res://data/defense/troops.tres" id="4_troops"]
+[ext_resource type="Resource" path="res://data/heroes/merlin.tres" id="5_merlin"]
+[ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_hero_script"]
+[ext_resource type="Resource" path="res://data/heroes/hero_rules.tres" id="11_rules"]
+[ext_resource type="Resource" path="res://data/defense/score_rules.tres" id="12_score"]
+[ext_resource type="Script" path="res://scripts/monster_data.gd" id="13_monster_script"]
+
+[resource]
+script = ExtResource("1_config")
+stage_name = "스테이지 1"
+heroes = Array[ExtResource("5_hero_script")]([ExtResource("3_chris"), ExtResource("5_merlin")])
+hero_rules = ExtResource("11_rules")
+wave_type = 0
+score_rules = ExtResource("12_score")
+monsters = Array[ExtResource("13_monster_script")]([ExtResource("2_monster")])
+monster_counts = Array[int]([50])
+troops = ExtResource("4_troops")
+speed_table = ExtResource("3_speed")
+spawn_interval = 0.42
+obstacle_count = 1
+obstacle_max_hp = 100.0
+wall_max_hp = 1000

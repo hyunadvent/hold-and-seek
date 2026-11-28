@@ -13,3 +13,4 @@ defense_start_dialogue = "res://data/dialogue/first_defense_start.json"
 retreat_after_defense = true
 retreat_dialogue = "res://data/dialogue/first_defense_retreat.json"
 discovery_dialogue = "res://data/dialogue/retreat_discovery.json"
+arrival_dialogue = "res://data/dialogue/last_wall_arrival.json"
