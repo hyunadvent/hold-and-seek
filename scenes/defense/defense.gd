@@ -21,6 +21,9 @@ var _kills: int = 0
 var _spawn_timer: float = 0.0
 ## 이번 웨이브에 나온 몬스터 수와 웨이브 시작 후 지난 시간(초).
 var _spawned: int = 0
+## 이번 웨이브의 일반 몬스터가 나오는 순서 (종류별 수만큼 섞어 둔 것).
+var _spawn_order: Array[MonsterData] = []
+var _boss_spawned: bool = false
 var _elapsed: float = 0.0
 ## 마지막 웨이브 결과 (시험과 이후 단계에서 쓴다).
 var last_result: Dictionary = {}
@@ -36,6 +39,7 @@ var _archer_timer: Array[float] = []
 @onready var _obstacles: ObstacleLayer = $GameView/GameViewport/Battlefield/ObstacleLayer
 @onready var _squad: HeroSquad = $GameView/GameViewport/Battlefield/HeroSquad
 @onready var _caster: SkillCaster = $GameView/GameViewport/Battlefield/SkillCaster
+@onready var _damage_numbers: DamageNumbers = $DamageNumbers
 @onready var _skill_bar: SkillBar = $SkillBar
 @onready var _hud: Hud = $Hud
 @onready var _placement_panel: Control = $PlacementPanel
@@ -46,11 +50,12 @@ var _archer_timer: Array[float] = []
 
 func _ready() -> void:
 	_wall_hp = config.wall_max_hp
+	_spawn_order = config.build_spawn_order()
 	_hud.set_wall_hp(_wall_hp, config.wall_max_hp)
 	_hud.set_kills(_kills)
 	_hud.set_troops(config.troop_count)
 	_hud.set_round(1)
-	_hud.set_wave(1, config.monster_count)
+	_hud.set_wave(1, config.get_total_count())
 	_hud.set_time(0.0)
 	_result_panel.restart_requested.connect(func() -> void: get_tree().reload_current_scene())
 	if config.wave_type != DefenseConfig.WaveType.KILL_ALL:
@@ -66,13 +71,16 @@ func _ready() -> void:
 		if hero_index == _move_selected:
 			_set_move_selected(-1))
 	_caster.setup(config.heroes, _monsters, config.hero_rules, _squad)
+	_caster.damage_dealt.connect(_damage_numbers.add_monster_damage)
+	_squad.hero_number.connect(_damage_numbers.add_hero_number)
 	_skill_bar.setup(config.heroes, _caster, config.hero_rules)
 
 	_obstacles.setup(
 		config.obstacle_count,
 		config.obstacle_length,
 		config.obstacle_thickness,
-		config.obstacle_slow_multiplier
+		config.obstacle_slow_multiplier,
+		config.obstacle_max_hp
 	)
 	_obstacles.changed.connect(_update_placement_info)
 	_start_button.pressed.connect(_start_wave)
@@ -86,12 +94,19 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	_hud.set_time(_elapsed)
 	_spawn_timer += delta
-	if _spawned < config.monster_count and _spawn_timer >= config.spawn_interval:
+	if _spawned < _spawn_order.size() and _spawn_timer >= config.spawn_interval:
 		_spawn_timer -= config.spawn_interval
+		_spawn_monster(_spawn_order[_spawned])
 		_spawned += 1
-		_spawn_monster()
+	# 보스: 일반 몬스터가 정해진 비율만큼 나왔을 때 한 마리 (가운데 위쪽에서).
+	if config.boss != null and not _boss_spawned \
+			and _spawned >= ceili(_spawn_order.size() * config.boss_spawn_ratio):
+		_boss_spawned = true
+		var boss: Monster = _spawn_monster(config.boss)
+		boss.position.x = Battlefield.SCREEN_WIDTH * 0.5
 	# 모든 몬스터 없애기: 다 나오고 다 처치하면 승리.
-	if _spawned >= config.monster_count and _monsters.is_empty():
+	var boss_done: bool = config.boss == null or _boss_spawned
+	if _spawned >= _spawn_order.size() and boss_done and _monsters.is_empty():
 		_end_wave(true, "모든 몬스터를 처치했습니다")
 		return
 	_update_archers(delta)
@@ -241,8 +256,8 @@ func _start_wave() -> void:
 	_squad.active = true
 
 
-func _spawn_monster() -> void:
-	var data: MonsterData = config.monster
+## 몬스터 하나를 숲 위쪽에서 내보낸다.
+func _spawn_monster(data: MonsterData) -> Monster:
 	var monster: Monster = Monster.new()
 	monster.setup(
 		data,
@@ -260,10 +275,12 @@ func _spawn_monster() -> void:
 		Battlefield.FOREST_TOP + data.size
 	)
 	monster.attacked.connect(_on_monster_attacked)
+	monster.wall_hit = _on_monster_attacked
 	monster.attacked_hero.connect(func(hero_index: int, damage: int) -> void: _squad.damage_hero(hero_index, damage))
 	monster.died.connect(_on_monster_died)
 	_monsters.append(monster)
 	_battlefield.add_child(monster)
+	return monster
 
 
 ## 병력을 왼쪽과 오른쪽에 절반씩 나누어 세운다 (홀수면 왼쪽이 한 명 더 많다).
@@ -324,7 +341,7 @@ func _fire_arrow(archer_x: float, target: Monster) -> void:
 	var arrow: Arrow = Arrow.new()
 	arrow.position = Vector2(archer_x, ARROW_ORIGIN_Y)
 	# 주인공 버프가 걸려 있으면 병사 화살도 강해진다.
-	arrow.setup(target, config.troops.arrow_damage * _squad.get_attack_multiplier(), config.troops.arrow_speed)
+	arrow.setup(target, config.troops.arrow_damage * _squad.get_troop_multiplier(), config.troops.arrow_speed)
 	_battlefield.add_child(arrow)
 
 
@@ -339,7 +356,7 @@ func _on_monster_died(monster: Monster) -> void:
 	_monsters.erase(monster)
 	_kills += 1
 	_hud.set_kills(_kills)
-	_hud.set_wave(1, config.monster_count - _kills)
+	_hud.set_wave(1, config.get_total_count() - _kills)
 
 
 ## 웨이브를 끝낸다: 전장을 멈추고 점수와 탐색 이동 칸수를 결과 화면에 보인다.

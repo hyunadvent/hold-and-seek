@@ -8,7 +8,7 @@ enum AttackKind { MELEE, RANGED }
 enum Movement { GROUND, FLYING }
 
 @export var display_name: String = ""
-## 근접 / 원거리. (원거리 공격 동작은 9번에서 만든다. 지금은 근접과 똑같이 움직인다.)
+## 근접 / 원거리. 원거리는 사거리까지 와서 멈추고 쏜다.
 @export var attack_kind: AttackKind = AttackKind.MELEE
 ## 지상 / 비행. 비행 몬스터는 장애물(판)을 넘어 날아간다.
 @export var movement: Movement = Movement.GROUND
@@ -23,7 +23,10 @@ enum Movement { GROUND, FLYING }
 @export var max_hp: float = 50.0
 ## 시야(단위). 성벽 앞에 내려간 영웅이 이 거리 안에 들어오면 그 영웅을 먼저 공격한다.
 @export var sight: float = 20.0
-## 성벽을 한 번 때릴 때 깎는 내구도.
+## 원거리 몬스터: 사거리(단위)와 투사체 속도(단위/초).
+@export var attack_range: float = 0.0
+@export var projectile_speed: float = 0.0
+## 한 번 공격할 때의 피해 (성벽 내구도, 또는 영웅 체력).
 @export var attack_damage: int = 1
 ## 공격 간격(초).
 @export var attack_interval: float = 1.0

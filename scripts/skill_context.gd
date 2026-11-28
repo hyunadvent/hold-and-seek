@@ -14,6 +14,10 @@ var direction: Vector2 = Vector2.UP
 var target_hero: int = -1
 var monsters: Array[Monster] = []
 var squad: HeroSquad
+## 스킬을 쓴 몬스터(보스 스킬일 때). 영웅 스킬이면 null.
+var caster_node: Node2D
+## 스킬이 만든 노드(레이저 등)를 붙일 곳 (전장).
+var layer: Node2D
 ## 연출을 그리는 곳.
 var fx: SkillCaster
 ## 영웅 액티브 스킬 공격력 배율 (주인공 버프 등).

@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scenes/defense/defense.gd" id="4_defense"]
 [ext_resource type="Resource" path="res://data/defense/test_defense.tres" id="5_config"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scenes/defense/skill_caster.gd" id="7_caster"]
 [ext_resource type="Script" path="res://scenes/defense/hero_squad.gd" id="8_squad"]
 [ext_resource type="PackedScene" path="res://scenes/ui/result_panel.tscn" id="9_result"]
+[ext_resource type="Script" path="res://scenes/defense/damage_numbers.gd" id="10_numbers"]
 
 [node name="Defense" type="Control"]
 layout_mode = 3
@@ -46,6 +47,13 @@ script = ExtResource("8_squad")
 [node name="SkillCaster" type="Node2D" parent="GameView/GameViewport/Battlefield"]
 z_index = 1
 script = ExtResource("7_caster")
+
+[node name="DamageNumbers" type="Control" parent="."]
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+script = ExtResource("10_numbers")
 
 [node name="Hud" parent="." instance=ExtResource("2_hud")]
 layout_mode = 1

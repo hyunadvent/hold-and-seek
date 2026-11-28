@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="BossData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/boss_data.gd" id="1_boss"]
+[ext_resource type="Script" path="res://scripts/skill_data.gd" id="2_skill"]
+[ext_resource type="Script" path="res://scripts/skill_effect.gd" id="3_effect"]
+[ext_resource type="Script" path="res://scripts/effects/laser_effect.gd" id="4_laser"]
+
+[sub_resource type="Resource" id="laser"]
+script = ExtResource("4_laser")
+target_count = 2
+damage = 150.0
+warning_time = 1.0
+
+[sub_resource type="Resource" id="laser_skill"]
+script = ExtResource("2_skill")
+display_name = "테스트 스킬: 레이저"
+description = "영웅 2명에게 레이저를 쏜다"
+targeting = 1
+cooldown = 12.0
+effects = Array[ExtResource("3_effect")]([SubResource("laser")])
+
+[resource]
+script = ExtResource("1_boss")
+display_name = "테스트 보스"
+attack_kind = 0
+movement = 0
+grade = 1
+element = 0
+size = 64
+speed_tier = 0
+max_hp = 3000.0
+sight = 20.0
+attack_damage = 20
+attack_interval = 1.0
+color = Color(0.45, 0.2, 0.55, 1)
+skill = SubResource("laser_skill")

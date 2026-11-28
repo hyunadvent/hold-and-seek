@@ -12,15 +12,22 @@
 [ext_resource type="Resource" path="res://data/heroes/charles.tres" id="7_vdepk"]
 [ext_resource type="Resource" path="res://data/heroes/hero_rules.tres" id="11_rules"]
 [ext_resource type="Resource" path="res://data/defense/score_rules.tres" id="12_score"]
+[ext_resource type="Script" path="res://scripts/monster_data.gd" id="13_monster_script"]
+[ext_resource type="Resource" path="res://data/monsters/test_ranged_monster.tres" id="14_ranged"]
+[ext_resource type="Resource" path="res://data/monsters/test_boss.tres" id="15_boss"]
 
 [resource]
 script = ExtResource("1_config")
 heroes = Array[ExtResource("5_hero_script")]([ExtResource("3_svxwm"), ExtResource("4_3y0fl"), ExtResource("5_alxji"), ExtResource("6_06sd8"), ExtResource("7_vdepk")])
 hero_rules = ExtResource("11_rules")
 wave_type = 0
-monster_count = 300
 score_rules = ExtResource("12_score")
-monster = ExtResource("2_monster")
+monsters = Array[ExtResource("13_monster_script")]([ExtResource("2_monster"), ExtResource("14_ranged")])
+monster_counts = Array[int]([300, 50])
+boss = ExtResource("15_boss")
+boss_spawn_ratio = 0.667
 troops = ExtResource("4_troops")
 speed_table = ExtResource("3_speed")
 spawn_interval = 0.14
+obstacle_max_hp = 100.0
+wall_max_hp = 1000

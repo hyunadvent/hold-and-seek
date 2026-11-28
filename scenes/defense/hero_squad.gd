@@ -5,6 +5,8 @@ extends Node2D
 
 ## 영웅의 체력이 0이 되어 쓰러질 때 보낸다.
 signal hero_died(hero_index: int)
+## 영웅 머리 위에 숫자를 띄운다: 보스 액티브 스킬 피해(is_heal = false), 치유(is_heal = true).
+signal hero_number(point: Vector2, amount: float, is_heal: bool)
 
 ## 체력 막대 (연출 값).
 const HP_BAR_HEIGHT: float = 2.0
@@ -30,10 +32,16 @@ class HeroState:
 	var flash_color: Color = Color.WHITE
 
 
+## 영웅이 있는 곳 (버프 대상 판단용).
+enum Zone { WALL, FIELD, CLIMBING }
+
+
 class BuffState:
 	var attack_bonus: float = 0.0
 	var skill_bonus: float = 0.0
 	var time_left: float = 0.0
+	## 버프를 건 영웅. 이 영웅이 있는 곳(성벽 위 / 성벽 아래)에 따라 받는 대상이 달라진다.
+	var caster: int = -1
 
 
 ## 전투 중일 때만 기본 공격을 한다.
@@ -79,6 +87,16 @@ func get_front_point(hero_index: int) -> Vector2:
 	return Vector2(body.get_center().x, body.position.y)
 
 
+## 성벽 위에 서 있는지 (사다리로 뛰어가거나 오르내리는 중은 아니다).
+func is_on_wall(hero_index: int) -> bool:
+	return _battlefield().is_hero_on_wall(hero_index)
+
+
+## 사다리를 오르내리는 중인지.
+func is_climbing(hero_index: int) -> bool:
+	return _battlefield().is_hero_climbing(hero_index)
+
+
 ## 성벽 앞(전장)에 내려가 있는지.
 func is_in_field(hero_index: int) -> bool:
 	return _battlefield().is_hero_in_field(hero_index)
@@ -121,27 +139,58 @@ func most_injured() -> int:
 	return best
 
 
-## 병사(화살)와 영웅 기본 공격의 공격력 배율.
-func get_attack_multiplier() -> float:
+## 병사(화살)의 공격력 배율. 병사는 화면 밖 양옆 성벽에 있어서, 버프를 건 영웅이 성벽 위에 있을 때만 받는다.
+func get_troop_multiplier() -> float:
 	var bonus: float = 0.0
 	for buff: BuffState in _buffs:
-		bonus += buff.attack_bonus
+		if is_alive(buff.caster) and _zone(buff.caster) == Zone.WALL:
+			bonus += buff.attack_bonus
 	return 1.0 + bonus
 
 
-## 영웅 액티브 스킬의 공격력 배율.
-func get_skill_multiplier() -> float:
+## 이 영웅의 기본 공격 배율. 버프를 건 영웅과 같은 곳(성벽 위 / 성벽 아래)에 있을 때만 받는다.
+func get_attack_multiplier(hero_index: int) -> float:
 	var bonus: float = 0.0
 	for buff: BuffState in _buffs:
-		bonus += buff.skill_bonus
+		if is_in_buff(buff, hero_index):
+			bonus += buff.attack_bonus
 	return 1.0 + bonus
 
 
-func add_buff(attack_bonus: float, skill_bonus: float, duration: float) -> void:
+## 이 영웅의 액티브 스킬 공격력 배율. 버프를 건 영웅과 같은 곳에 있을 때만 받는다.
+func get_skill_multiplier(hero_index: int) -> float:
+	var bonus: float = 0.0
+	for buff: BuffState in _buffs:
+		if is_in_buff(buff, hero_index):
+			bonus += buff.skill_bonus
+	return 1.0 + bonus
+
+
+## 이 영웅이 버프를 받는지. 버프를 건 영웅이 성벽 위면 성벽 위 영웅, 성벽 아래면 성벽 아래 영웅이 받는다.
+## 사다리를 오르내리는 중에는 버프를 건 영웅도, 받는 영웅도 해당하지 않는다.
+func is_in_buff(buff: BuffState, hero_index: int) -> bool:
+	if not is_alive(buff.caster) or not is_alive(hero_index):
+		return false
+	var zone: Zone = _zone(buff.caster)
+	return zone != Zone.CLIMBING and _zone(hero_index) == zone
+
+
+
+## 영웅이 있는 곳. 성벽 위에서 사다리로 뛰어가는 중은 성벽 위, 성벽 아래에서 사다리로 가는 중은 성벽 아래다.
+func _zone(hero_index: int) -> Zone:
+	if is_climbing(hero_index):
+		return Zone.CLIMBING
+	if is_in_field(hero_index):
+		return Zone.FIELD
+	return Zone.WALL
+
+
+func add_buff(attack_bonus: float, skill_bonus: float, duration: float, caster: int) -> void:
 	var buff: BuffState = BuffState.new()
 	buff.attack_bonus = attack_bonus
 	buff.skill_bonus = skill_bonus
 	buff.time_left = duration
+	buff.caster = caster
 	_buffs.append(buff)
 
 
@@ -159,14 +208,20 @@ func heal(hero_index: int, amount: float) -> void:
 	if not is_alive(hero_index):
 		return
 	var state: HeroState = _heroes[hero_index]
+	var before: float = state.hp
 	state.hp = minf(state.hp + amount, state.data.max_hp)
 	_flash(hero_index, COLOR_HEAL)
+	# 실제로 회복된 양만 보인다 (체력이 가득 차 있으면 숫자가 뜨지 않는다).
+	hero_number.emit(_number_point(hero_index), state.hp - before, true)
 
 
 ## 영웅이 피해를 받는다. 보호막이 먼저 깎인다.
-func damage_hero(hero_index: int, amount: float) -> void:
+## show_number가 켜져 있으면 머리 위에 피해 숫자를 띄운다 (보스 액티브 스킬).
+func damage_hero(hero_index: int, amount: float, show_number: bool = false) -> void:
 	if not is_alive(hero_index):
 		return
+	if show_number:
+		hero_number.emit(_number_point(hero_index), amount, false)
 	var state: HeroState = _heroes[hero_index]
 	var absorbed: float = minf(state.shield, amount)
 	state.shield -= absorbed
@@ -258,7 +313,7 @@ func _update_attacks(delta: float) -> void:
 func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 	var origin: Vector2 = get_front_point(hero_index)
 	var reach: float = Units.to_px(attack.attack_range)
-	var damage: float = attack.damage * get_attack_multiplier()
+	var damage: float = attack.damage * get_attack_multiplier(hero_index)
 	if attack.kind == BasicAttackData.Kind.MELEE:
 		# 앞쪽 반원(지름 = 범위) 안의 몬스터를 모두 친다.
 		# 전장에 내려가 있으면 몬스터가 옆에서도 붙으므로 몸 가운데를 기준으로 한다.
@@ -297,15 +352,14 @@ func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 
 
 func _draw() -> void:
-	var buffed: bool = not _buffs.is_empty()
 	var pulse: float = 0.5 + 0.5 * sin(_time * TAU * 1.5)
 	for i: int in _heroes.size():
 		var state: HeroState = _heroes[i]
 		var body: Rect2 = get_body_rect(i)
 		if not state.alive:
 			continue
-		if buffed:
-			# 주인공 버프가 걸려 있는 동안 영웅 둘레가 금색으로 빛난다.
+		if _is_buffed(i):
+			# 주인공 버프가 닿는 동안 영웅 둘레가 금색으로 빛난다.
 			draw_rect(body.grow(1.0), Color(COLOR_BUFF, 0.35 + 0.35 * pulse), false, 1.0)
 		if state.flash_left > 0.0:
 			var alpha: float = state.flash_left / HERO_FLASH_TIME
@@ -323,3 +377,16 @@ func _draw() -> void:
 	for flash: Array in _melee_flashes:
 		var alpha: float = float(flash[2]) / MELEE_FLASH_TIME
 		draw_arc(flash[0], flash[1], PI, TAU, 16, Color(1.0, 1.0, 1.0, alpha * 0.8), 1.0)
+
+
+func _is_buffed(hero_index: int) -> bool:
+	for buff: BuffState in _buffs:
+		if is_in_buff(buff, hero_index):
+			return true
+	return false
+
+
+## 영웅 머리 위 (숫자를 띄우는 곳).
+func _number_point(hero_index: int) -> Vector2:
+	var body: Rect2 = get_body_rect(hero_index)
+	return Vector2(body.get_center().x, body.position.y)

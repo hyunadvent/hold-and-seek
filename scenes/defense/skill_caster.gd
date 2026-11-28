@@ -8,6 +8,8 @@ extends Node2D
 
 ## 영웅의 자동 사용이 바뀌거나 조준을 시작·취소할 때 보낸다.
 signal state_changed
+## 액티브 스킬이 몬스터에게 피해를 주었다 (point: 맞은 몬스터 머리 위, 전장 좌표).
+signal damage_dealt(point: Vector2, amount: float)
 
 const AIM_COLOR: Color = Color(1.0, 0.95, 0.6, 0.9)
 const AIM_FILL: Color = Color(1.0, 0.95, 0.6, 0.18)
@@ -171,6 +173,11 @@ func add_line_flash(from: Vector2, to: Vector2, width: float, color: Color) -> v
 			"time": FLASH_TIME, "duration": FLASH_TIME})
 
 
+## 액티브 스킬 피해 숫자: 맞은 몬스터 위(point)에 띄운다. 글자는 게임 화면 밖(DamageNumbers)에서 그린다.
+func add_damage_number(point: Vector2, amount: float) -> void:
+	damage_dealt.emit(point, amount)
+
+
 func add_screen_flash(color: Color) -> void:
 	_flashes.append({"kind": "screen", "color": color,
 			"time": SCREEN_FLASH_TIME, "duration": SCREEN_FLASH_TIME})
@@ -196,7 +203,7 @@ func _cast(slot: Slot, point: Vector2, direction: Vector2, target_hero: int) -> 
 	context.monsters = _monsters
 	context.squad = _squad
 	context.fx = self
-	context.damage_multiplier = _squad.get_skill_multiplier()
+	context.damage_multiplier = _squad.get_skill_multiplier(slot.hero_index)
 	slot.skill.cast(context)
 
 	if slot.skill.charges > 1:

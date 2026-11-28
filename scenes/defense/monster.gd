@@ -5,6 +5,7 @@ extends Node2D
 ## 거기서 성벽 위 영웅을 공격할 수 있는 몬스터(근접-지상이 아닌 몬스터)는 그 영웅을 때리고,
 ## 근접-지상 몬스터는 그 영웅 앞의 성벽을 때린다.
 ## 성벽 앞(전장)에 내려간 영웅이 시야 안에 들어오면, 종류와 상관없이 그 영웅을 먼저 공격한다.
+## 원거리 몬스터는 사거리까지 와서 멈추고 쏜다. 보스는 여기에 더해 액티브 스킬을 쿨타임마다 쓴다.
 ## 위치의 기준점은 몸의 아래쪽 가운데다.
 
 ## 성벽을 한 번 때릴 때마다 보낸다.
@@ -26,6 +27,8 @@ const COLOR_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.3)
 const SLIDE_MIN_SLOPE: float = 0.2
 ## 도발한 영웅 앞에 이만큼(영웅 몸 절반 + 내 몸 절반) 가까이 가면 때리기 시작한다.
 const HERO_HALF_WIDTH: float = 10.0
+## 성벽 위 영웅의 몸 가운데 높이. 원거리 몬스터는 여기까지 사거리가 닿는 곳에서 멈춘다.
+const HERO_LINE_Y: float = Battlefield.WALL_FEET_Y - 16.0
 
 var _data: MonsterData
 var _move_speed: float = 0.0
@@ -42,8 +45,12 @@ var _slide_direction: int = 0
 var _squad: HeroSquad
 ## 같은 속성 공격을 받을 때의 피해 비율.
 var _same_element_rate: float = 0.7
+## 원거리 공격이 성벽에 맞았을 때 부르는 함수 (디펜스 씬이 넣어 준다). 몬스터가 죽어도 화살은 날아간다.
+var wall_hit: Callable
 ## 나를 도발한 영웅. 없으면 -1.
 var _taunt_hero: int = -1
+## 보스 스킬 쿨타임 (보스만).
+var _skill_timer: float = 0.0
 
 
 func setup(data: MonsterData, move_speed: float, stop_y: float, obstacles: ObstacleLayer,
@@ -76,16 +83,19 @@ func reserve_damage(damage: float) -> void:
 
 
 ## 피해를 받는다. 속성에 따라 실제로 받는 양이 달라진다.
-func take_damage(damage: float, element: Element.Type, was_reserved: bool) -> void:
+## 피해를 준다. 속성 배율을 적용해 실제로 깎인 피해를 돌려준다 (이미 죽었으면 0).
+func take_damage(damage: float, element: Element.Type, was_reserved: bool) -> float:
 	if was_reserved:
 		_incoming_damage -= damage
 	if _hp <= 0.0:
 		# 이미 죽었다 (여러 공격이 같은 프레임에 맞힌 경우). 처치를 두 번 세지 않는다.
-		return
-	_hp -= damage * Element.damage_rate(element, _data.element, _same_element_rate)
+		return 0.0
+	var dealt: float = damage * Element.damage_rate(element, _data.element, _same_element_rate)
+	_hp -= dealt
 	if _hp <= 0.0:
 		died.emit(self)
 		queue_free()
+	return dealt
 
 
 ## 이 영웅 쪽으로 방향을 바꾼다.
@@ -102,6 +112,7 @@ func get_taunt_hero() -> int:
 func _process(delta: float) -> void:
 	if _data == null:
 		return
+	_update_boss_skill(delta)
 	if _taunt_hero >= 0 and not _squad.is_alive(_taunt_hero):
 		# 도발한 영웅이 쓰러지면 다시 성벽을 노린다.
 		_taunt_hero = -1
@@ -112,6 +123,9 @@ func _process(delta: float) -> void:
 	var field_hero: int = _squad.find_field_hero_in_sight(get_center(), Units.to_px(_data.sight))
 	if field_hero < 0 and _taunt_hero >= 0 and _squad.is_in_field(_taunt_hero):
 		field_hero = _taunt_hero
+	if _data.attack_kind == MonsterData.AttackKind.RANGED:
+		_update_ranged(delta, field_hero)
+		return
 	if field_hero >= 0:
 		_engage_field_hero(delta, field_hero)
 		return
@@ -144,6 +158,65 @@ func _process(delta: float) -> void:
 		_lunge_left -= delta
 		if _lunge_left <= 0.0:
 			queue_redraw()
+
+
+## 원거리 몬스터: 사거리까지 와서 멈추고 쏜다.
+##  1순위: 시야 안에 들어온 성벽 아래(전장) 영웅 (도발한 영웅이 전장에 있으면 그 영웅)
+##  그 밖: 도발당했으면 도발한 영웅을, 아니면 성벽과 사거리 안의 성벽 위 영웅 중 매번 무작위로 하나를 쏜다.
+func _update_ranged(delta: float, field_hero: int) -> void:
+	var reach: float = Units.to_px(_data.attack_range)
+	var center: Vector2 = get_center()
+	if field_hero >= 0:
+		var hero_center: Vector2 = _squad.get_body_rect(field_hero).get_center()
+		if center.distance_to(hero_center) > reach:
+			_move(delta, hero_center)
+			return
+		_tick_ranged_attack(delta, field_hero)
+		return
+	# 성벽 위 영웅까지 닿는 곳까지 와서 멈춘다 (성벽은 그보다 가까워서 함께 닿는다).
+	if position.y < _stop_y and HERO_LINE_Y - center.y > reach:
+		var goal: Vector2 = Vector2(NAN, NAN)
+		if _taunt_hero >= 0:
+			goal = Vector2(_squad.get_front_point(_taunt_hero).x, _stop_y - get_radius())
+		_move(delta, goal)
+		return
+	_tick_ranged_attack(delta, -1)
+
+
+## 공격 간격마다 한 발 쏜다. target_hero가 -1이면 쏠 때마다 대상을 고른다.
+func _tick_ranged_attack(delta: float, target_hero: int) -> void:
+	_attack_timer += delta
+	if _attack_timer < _data.attack_interval:
+		if _lunge_left > 0.0:
+			_lunge_left -= delta
+			if _lunge_left <= 0.0:
+				queue_redraw()
+		return
+	_attack_timer -= _data.attack_interval
+	_lunge_left = LUNGE_TIME
+	queue_redraw()
+	if target_hero < 0:
+		target_hero = _pick_ranged_target()
+	var shot: MonsterShot = MonsterShot.new()
+	shot.position = get_center()
+	shot.setup(target_hero, Vector2(position.x, Battlefield.WALL_TOP + 4.0), _data.attack_damage,
+			Units.to_px(_data.projectile_speed), _squad, wall_hit)
+	get_parent().add_child(shot)
+
+
+## 성벽과 사거리 안의 성벽 위 영웅 중 무작위로 하나 (-1이면 성벽). 도발당했으면 도발한 영웅.
+func _pick_ranged_target() -> int:
+	var reach: float = Units.to_px(_data.attack_range)
+	var center: Vector2 = get_center()
+	if _taunt_hero >= 0 and _squad.is_on_wall(_taunt_hero):
+		if center.distance_to(_squad.get_body_rect(_taunt_hero).get_center()) <= reach:
+			return _taunt_hero
+	var candidates: Array[int] = [-1]
+	for i: int in _squad.count():
+		if _squad.is_alive(i) and _squad.is_on_wall(i) \
+				and center.distance_to(_squad.get_body_rect(i).get_center()) <= reach:
+			candidates.append(i)
+	return candidates[randi() % candidates.size()]
 
 
 ## 성벽 앞에 내려간 영웅에게 다가가고, 몸이 닿으면 그 영웅을 때린다.
@@ -187,6 +260,11 @@ func _move(delta: float, goal: Vector2) -> void:
 		_slide_direction = 0
 		return
 
+	# 근접-지상 보스는 판을 돌아가지 않고, 멈춰서 판을 부순다.
+	if _breaks_planks():
+		_attack_plank(delta, plank)
+		return
+
 	# 판에 막혀 있는 동안은 느려진다.
 	step *= _obstacles.slow_multiplier
 	# 판을 따라 아래로 내려가는 방향.
@@ -225,6 +303,7 @@ func _draw() -> void:
 		draw_rect(Rect2(left + 2, 1, size - 4, 3), COLOR_SHADOW)
 		top -= FLY_HEIGHT
 	draw_rect(Rect2(left, top, size, size), _data.color)
+	_draw_boss_hp(top)
 	if _taunt_hero >= 0:
 		# 도발당한 몬스터는 테두리가 밝다.
 		draw_rect(Rect2(left, top, size, size), COLOR_TAUNTED, false, 1.0)
@@ -233,3 +312,54 @@ func _draw() -> void:
 	var eye: int = maxi(size / 8, 1)
 	draw_rect(Rect2(left + eye * 2, top + size - eye * 4, eye, eye), COLOR_EYE)
 	draw_rect(Rect2(left + size - eye * 3, top + size - eye * 4, eye, eye), COLOR_EYE)
+
+
+## 보스: 액티브 스킬을 쿨타임마다 쓴다.
+func _update_boss_skill(delta: float) -> void:
+	var boss: BossData = _data as BossData
+	if boss == null or boss.skill == null:
+		return
+	_skill_timer += delta
+	if _skill_timer < boss.skill.cooldown:
+		return
+	_skill_timer = 0.0
+	var context: SkillContext = SkillContext.new()
+	context.caster_index = -1
+	context.caster_node = self
+	context.origin = get_center()
+	context.point = get_center()
+	context.squad = _squad
+	context.layer = get_parent() as Node2D
+	context.damage_multiplier = 1.0
+	boss.skill.cast(context)
+
+
+## 보스는 체력 막대를 몸 위에 보인다.
+func _draw_boss_hp(top: int) -> void:
+	if not (_data is BossData):
+		return
+	var width: float = _data.size + 8.0
+	var bar: Rect2 = Rect2(-width * 0.5, top - 5.0, width, 2.0)
+	draw_rect(bar, Color(0.1, 0.1, 0.12, 0.9))
+	var ratio: float = clampf(_hp / _data.max_hp, 0.0, 1.0)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), Color("e05050"))
+
+
+## 판을 부수는 몬스터인지: 근접-지상 보스.
+func _breaks_planks() -> bool:
+	return _data is BossData and _data.attack_kind == MonsterData.AttackKind.MELEE \
+			and _data.movement == MonsterData.Movement.GROUND
+
+
+## 막아선 판을 기본 공격으로 때린다. 판의 내구도가 0이 되면 판이 사라지고 다시 내려간다.
+func _attack_plank(delta: float, plank: ObstacleLayer.Plank) -> void:
+	_attack_timer += delta
+	if _attack_timer >= _data.attack_interval:
+		_attack_timer -= _data.attack_interval
+		_lunge_left = LUNGE_TIME
+		_obstacles.damage_plank(plank, _data.attack_damage)
+		queue_redraw()
+	elif _lunge_left > 0.0:
+		_lunge_left -= delta
+		if _lunge_left <= 0.0:
+			queue_redraw()

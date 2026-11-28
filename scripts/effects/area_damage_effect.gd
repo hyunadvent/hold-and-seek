@@ -12,7 +12,8 @@ func apply(context: SkillContext) -> void:
 	var radius: float = get_aim_radius_px()
 	for monster: Monster in context.monsters.duplicate():
 		if context.point.distance_to(monster.get_center()) <= radius + monster.get_radius():
-			monster.take_damage(damage * context.damage_multiplier, element, false)
+			var top: Vector2 = monster.get_center() - Vector2(0.0, monster.get_radius())
+			context.fx.add_damage_number(top, monster.take_damage(damage * context.damage_multiplier, element, false))
 	context.fx.add_circle_flash(context.point, radius, Element.COLORS[element])
 
 

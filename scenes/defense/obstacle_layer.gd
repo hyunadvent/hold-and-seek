@@ -5,6 +5,15 @@ extends Node2D
 
 ## 판을 놓거나 치울 때마다 보낸다.
 signal changed
+## 웨이브 중에 판이 부서지면 보낸다.
+signal plank_broken
+
+## 판이 맞았을 때 밝게 보이는 시간(초).
+const HIT_FLASH_TIME: float = 0.12
+## 부서진 판 조각이 흩어지며 사라지는 시간(초).
+const BREAK_TIME: float = 0.4
+const COLOR_HP_BACK: Color = Color(0.0, 0.0, 0.0, 0.6)
+const COLOR_HP: Color = Color("e0b070")
 
 ## 휠이나 Q/E를 한 번 돌릴 때 바뀌는 각도(도).
 const ROTATE_STEP_DEGREES: float = 15.0
@@ -22,10 +31,15 @@ const COLOR_GHOST_BLOCKED: Color = Color(0.9, 0.2, 0.2, 0.5)
 class Plank:
 	var a: Vector2
 	var b: Vector2
+	## 남은 내구도. 근접-지상 보스가 때려서 0이 되면 판이 사라진다.
+	var hp: float = 0.0
+	## 판이 맞았을 때 잠깐 밝게 보이는 남은 시간(초).
+	var flash_left: float = 0.0
 
-	func _init(start: Vector2, end: Vector2) -> void:
+	func _init(start: Vector2, end: Vector2, max_hp: float) -> void:
 		a = start
 		b = end
+		hp = max_hp
 
 
 ## 놓인 판들. 몬스터가 이 레이어를 통해 막힘을 확인한다.
@@ -36,6 +50,9 @@ var thickness: float = 6.0
 var slow_multiplier: float = 0.7
 
 var _max_count: int = 0
+var _max_hp: float = 0.0
+## 부서지는 중인 판 조각: [a, b, 남은 시간].
+var _broken: Array[Array] = []
 var _length: float = 48.0
 var _angle_degrees: float = 0.0
 var _ghost_center: Vector2 = Vector2.ZERO
@@ -44,11 +61,39 @@ var _ghost_visible: bool = false
 var _holding: bool = false
 
 
-func setup(max_count: int, length: float, plank_thickness: float, slow: float) -> void:
+func setup(max_count: int, length: float, plank_thickness: float, slow: float, plank_max_hp: float) -> void:
 	_max_count = max_count
 	_length = length
 	thickness = plank_thickness
 	slow_multiplier = slow
+	_max_hp = plank_max_hp
+
+
+## 판에 피해를 준다. 내구도가 0이 되면 판이 부서져 사라진다 (웨이브 중에는 다시 놓을 수 없다).
+func damage_plank(plank: Plank, damage: float) -> void:
+	if not planks.has(plank):
+		return
+	plank.hp -= damage
+	plank.flash_left = HIT_FLASH_TIME
+	if plank.hp <= 0.0:
+		planks.erase(plank)
+		_broken.append([plank.a, plank.b, BREAK_TIME])
+		plank_broken.emit()
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	var dirty: bool = false
+	for plank: Plank in planks:
+		if plank.flash_left > 0.0:
+			plank.flash_left -= delta
+			dirty = true
+	for piece: Array in _broken:
+		piece[2] = float(piece[2]) - delta
+		dirty = true
+	_broken = _broken.filter(func(piece: Array) -> bool: return float(piece[2]) > 0.0)
+	if dirty:
+		queue_redraw()
 
 
 func get_remaining() -> int:
@@ -136,7 +181,7 @@ func _find_plank_near(point: Vector2, distance: float) -> Plank:
 
 func _make_plank(center: Vector2) -> Plank:
 	var half: Vector2 = Vector2.RIGHT.rotated(deg_to_rad(_angle_degrees)) * _length * 0.5
-	return Plank.new(center - half, center + half)
+	return Plank.new(center - half, center + half, _max_hp)
 
 
 ## 들판 안이어야 하고(성벽 바로 앞 한 줄은 비워 둔다), 화면 좌우 끝과는 몬스터가
@@ -173,8 +218,25 @@ func _draw() -> void:
 	for plank: Plank in planks:
 		_draw_plank_shape(plank.a, plank.b, thickness, COLOR_EDGE)
 		var inset: Vector2 = (plank.b - plank.a).normalized()
-		var body: Color = COLOR_BODY_HOVER if plank == hovered else COLOR_BODY
+		var body: Color = COLOR_BODY_HOVER if plank == hovered or plank.flash_left > 0.0 else COLOR_BODY
 		_draw_plank_shape(plank.a + inset, plank.b - inset, thickness - 2.0, body)
+		if _max_hp > 0.0 and plank.hp < _max_hp:
+			# 깎인 판: 가운데 아래에 내구도 막대를 보인다 (위쪽은 때리는 보스에 가려진다).
+			var ratio: float = clampf(plank.hp / _max_hp, 0.0, 1.0)
+			var mid: Vector2 = ((plank.a + plank.b) * 0.5).round()
+			var bar: Rect2 = Rect2(mid.x - 10.0, mid.y + thickness, 20.0, 2.0)
+			draw_rect(bar, COLOR_HP_BACK)
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), COLOR_HP)
+	# 부서진 판: 두 조각으로 갈라져 흩어지며 사라진다.
+	for piece: Array in _broken:
+		var t: float = 1.0 - float(piece[2]) / BREAK_TIME
+		var a: Vector2 = piece[0]
+		var b: Vector2 = piece[1]
+		var mid: Vector2 = (a + b) * 0.5
+		var spread: Vector2 = (b - a).normalized() * 6.0 * t + Vector2(0.0, 4.0 * t)
+		var color: Color = Color(COLOR_BODY, 1.0 - t)
+		_draw_plank_shape(a - spread * Vector2(1, -1), mid - spread * Vector2(0.3, -1), thickness - 2.0, color)
+		_draw_plank_shape(mid + spread * Vector2(0.3, 1), b + spread, thickness - 2.0, color)
 	# 판을 모두 놓았으면(들고 있는 판도 없으면) 미리보기를 보이지 않는다.
 	if _ghost_visible and hovered == null and get_remaining() > 0:
 		var ghost: Plank = _make_plank(_ghost_center)
