@@ -1,0 +1,63 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/explore/explore.gd" id="1_explore"]
+
+[node name="Explore" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_explore")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.16, 0.24, 0.16, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Rows" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Heading" type="Label" parent="Center/Rows"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "탐색 (임시 화면)"
+horizontal_alignment = 1
+
+[node name="Note" type="Label" parent="Center/Rows"]
+layout_mode = 2
+modulate = Color(1, 1, 1, 0.6)
+text = "바둑판 맵은 다음 단계에서 만듭니다"
+horizontal_alignment = 1
+
+[node name="Round" type="Label" parent="Center/Rows"]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Cells" type="Label" parent="Center/Rows"]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Gap" type="Control" parent="Center/Rows"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+
+[node name="StartDefense" type="Button" parent="Center/Rows"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "디펜스 시작"

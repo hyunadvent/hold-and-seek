@@ -54,10 +54,11 @@ func _ready() -> void:
 	_hud.set_wall_hp(_wall_hp, config.wall_max_hp)
 	_hud.set_kills(_kills)
 	_hud.set_troops(config.troop_count)
-	_hud.set_round(1)
+	# 디펜스 씬을 바로 실행하면(시험용) 판 번호가 0이라 1로 보인다.
+	_hud.set_round(maxi(GameState.run.round, 1))
 	_hud.set_wave(1, config.get_total_count())
 	_hud.set_time(0.0)
-	_result_panel.restart_requested.connect(func() -> void: get_tree().reload_current_scene())
+	_result_panel.continue_requested.connect(func() -> void: GameState.finish_defense(bool(last_result["won"]), int(last_result["cells"])))
 	if config.wave_type != DefenseConfig.WaveType.KILL_ALL:
 		push_warning("타임어택 웨이브는 아직 만들지 않았다. 모든 몬스터 없애기로 진행한다.")
 	_place_archers()
@@ -396,4 +397,4 @@ func _end_wave(won: bool, reason: String) -> void:
 		]
 	last_result = {"won": won, "reason": reason, "kills": _kills, "wall_hp": _wall_hp,
 			"elapsed": _elapsed, "score": score, "cells": cells}
-	_result_panel.show_result(won, reason, details, cells)
+	_result_panel.show_result(won, reason, details, cells, GameState.is_first_round())

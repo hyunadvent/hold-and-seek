@@ -14,8 +14,12 @@ config/name="Hold & Seek: The Last Rampart"
 config/name_localized={
 "ko": "지키고 탐험하라: 최후의 성벽"
 }
-run/main_scene="res://scenes/defense/defense.tscn"
+run/main_scene="res://scenes/title/title.tscn"
 config/features=PackedStringArray("4.7")
+
+[autoload]
+
+GameState="*res://scripts/autoload/game_state.gd"
 
 [display]
 
