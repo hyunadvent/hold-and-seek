@@ -1,0 +1,297 @@
+class_name HeroSquad
+extends Node2D
+## 성벽 위 영웅들의 전투 상태: 체력과 보호막, 기본 공격, 주인공 버프.
+## 영웅의 몸은 Battlefield가 그리고, 여기서는 체력 막대와 공격·치유 연출을 그린다.
+
+## 영웅의 체력이 0이 되어 쓰러질 때 보낸다.
+signal hero_died(hero_index: int)
+
+## 체력 막대 (연출 값).
+const HP_BAR_HEIGHT: float = 2.0
+const COLOR_HP_BACK: Color = Color(0.1, 0.1, 0.12, 0.9)
+const COLOR_HP: Color = Color("5fd35f")
+const COLOR_HP_LOW: Color = Color("e05050")
+const COLOR_SHIELD: Color = Color("d8f0ff")
+const COLOR_BUFF: Color = Color(1.0, 0.82, 0.3)
+const COLOR_HEAL: Color = Color(0.5, 1.0, 0.55)
+## 근접 공격·치유 연출 시간(초).
+const MELEE_FLASH_TIME: float = 0.15
+const HERO_FLASH_TIME: float = 0.4
+
+
+class HeroState:
+	var data: HeroData
+	var hp: float = 0.0
+	var shield: float = 0.0
+	var shield_left: float = 0.0
+	var attack_timer: float = 0.0
+	var alive: bool = true
+	var flash_left: float = 0.0
+	var flash_color: Color = Color.WHITE
+
+
+class BuffState:
+	var attack_bonus: float = 0.0
+	var skill_bonus: float = 0.0
+	var time_left: float = 0.0
+
+
+## 전투 중일 때만 기본 공격을 한다.
+var active: bool = false
+
+var _heroes: Array[HeroState] = []
+var _buffs: Array[BuffState] = []
+var _monsters: Array[Monster] = []
+## 근접 공격 연출: [중심, 반지름, 남은 시간]
+var _melee_flashes: Array[Array] = []
+var _time: float = 0.0
+
+
+func setup(heroes: Array[HeroData], monsters: Array[Monster]) -> void:
+	_monsters = monsters
+	for data: HeroData in heroes:
+		var state: HeroState = HeroState.new()
+		state.data = data
+		state.hp = data.max_hp
+		_heroes.append(state)
+
+
+func count() -> int:
+	return _heroes.size()
+
+
+func get_state(hero_index: int) -> HeroState:
+	return _heroes[hero_index]
+
+
+func is_alive(hero_index: int) -> bool:
+	return hero_index >= 0 and hero_index < _heroes.size() and _heroes[hero_index].alive
+
+
+## 영웅 몸이 지금 차지하는 사각형.
+func get_body_rect(hero_index: int) -> Rect2:
+	return _battlefield().get_hero_body_rect(hero_index)
+
+
+## 영웅의 앞쪽 가운데 (전장 쪽). 기본 공격과 스킬이 여기서 나간다.
+func get_front_point(hero_index: int) -> Vector2:
+	var body: Rect2 = get_body_rect(hero_index)
+	return Vector2(body.get_center().x, body.position.y)
+
+
+## 그 위치에 서 있는 살아 있는 영웅 번호. 없으면 -1.
+func hero_at_point(point: Vector2) -> int:
+	for i: int in _heroes.size():
+		if _heroes[i].alive and get_body_rect(i).grow(4.0).has_point(point):
+			return i
+	return -1
+
+
+## 체력 비율이 가장 낮은 다친 영웅. 다친 영웅이 없으면 -1.
+func most_injured() -> int:
+	var best: int = -1
+	var best_ratio: float = 1.0
+	for i: int in _heroes.size():
+		var state: HeroState = _heroes[i]
+		if not state.alive:
+			continue
+		var ratio: float = state.hp / state.data.max_hp
+		if ratio < best_ratio:
+			best = i
+			best_ratio = ratio
+	return best
+
+
+## 병사(화살)와 영웅 기본 공격의 공격력 배율.
+func get_attack_multiplier() -> float:
+	var bonus: float = 0.0
+	for buff: BuffState in _buffs:
+		bonus += buff.attack_bonus
+	return 1.0 + bonus
+
+
+## 영웅 액티브 스킬의 공격력 배율.
+func get_skill_multiplier() -> float:
+	var bonus: float = 0.0
+	for buff: BuffState in _buffs:
+		bonus += buff.skill_bonus
+	return 1.0 + bonus
+
+
+func add_buff(attack_bonus: float, skill_bonus: float, duration: float) -> void:
+	var buff: BuffState = BuffState.new()
+	buff.attack_bonus = attack_bonus
+	buff.skill_bonus = skill_bonus
+	buff.time_left = duration
+	_buffs.append(buff)
+
+
+func add_shield(hero_index: int, amount: float, duration: float) -> void:
+	if not is_alive(hero_index):
+		return
+	var state: HeroState = _heroes[hero_index]
+	# 다시 걸면 새로 걸린 만큼으로 바뀐다 (겹치지 않는다).
+	state.shield = amount
+	state.shield_left = duration
+	_flash(hero_index, COLOR_SHIELD)
+
+
+func heal(hero_index: int, amount: float) -> void:
+	if not is_alive(hero_index):
+		return
+	var state: HeroState = _heroes[hero_index]
+	state.hp = minf(state.hp + amount, state.data.max_hp)
+	_flash(hero_index, COLOR_HEAL)
+
+
+## 영웅이 피해를 받는다. 보호막이 먼저 깎인다.
+func damage_hero(hero_index: int, amount: float) -> void:
+	if not is_alive(hero_index):
+		return
+	var state: HeroState = _heroes[hero_index]
+	var absorbed: float = minf(state.shield, amount)
+	state.shield -= absorbed
+	state.hp -= amount - absorbed
+	if state.hp <= 0.0:
+		state.hp = 0.0
+		state.alive = false
+		state.shield = 0.0
+		_battlefield().set_hero_alive(hero_index, false)
+		hero_died.emit(hero_index)
+
+
+func _flash(hero_index: int, color: Color) -> void:
+	_heroes[hero_index].flash_left = HERO_FLASH_TIME
+	_heroes[hero_index].flash_color = color
+
+
+func _battlefield() -> Battlefield:
+	return get_parent() as Battlefield
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	for buff: BuffState in _buffs:
+		buff.time_left -= delta
+	_buffs = _buffs.filter(func(buff: BuffState) -> bool: return buff.time_left > 0.0)
+	for state: HeroState in _heroes:
+		state.flash_left = maxf(state.flash_left - delta, 0.0)
+		if state.shield_left > 0.0:
+			state.shield_left -= delta
+			if state.shield_left <= 0.0:
+				state.shield = 0.0
+	for flash: Array in _melee_flashes:
+		flash[2] -= delta
+	_melee_flashes = _melee_flashes.filter(func(flash: Array) -> bool: return flash[2] > 0.0)
+	if active:
+		_update_attacks(delta)
+	queue_redraw()
+
+
+## 근접 영웅: 성벽에 몬스터가 붙어 있으면 자기 자리를 떠나 그 몬스터에게 걸어가고,
+## 붙어 있는 몬스터가 없으면 자기 자리로 돌아간다.
+## 우선순위: 지금 서 있는 곳이 아니라 자기 자리(원래 위치)에서 가장 가까운 몬스터.
+func _update_melee_chase() -> void:
+	for i: int in _heroes.size():
+		var state: HeroState = _heroes[i]
+		var attack: BasicAttackData = state.data.basic_attack
+		if attack == null or attack.kind != BasicAttackData.Kind.MELEE:
+			continue
+		if not state.alive:
+			_battlefield().clear_hero_chase(i)
+			continue
+		var home_x: float = _battlefield().get_hero_x(i)
+		var target: Monster = null
+		for monster: Monster in _monsters:
+			if monster.position.y < Battlefield.WALL_TOP - 0.5:
+				continue
+			if target == null or absf(monster.position.x - home_x) < absf(target.position.x - home_x):
+				target = monster
+		if target != null:
+			_battlefield().set_hero_chase(i, target.position.x, Units.to_px(state.data.move_speed))
+		else:
+			_battlefield().clear_hero_chase(i)
+
+
+func _update_attacks(delta: float) -> void:
+	_update_melee_chase()
+	for i: int in _heroes.size():
+		var state: HeroState = _heroes[i]
+		var attack: BasicAttackData = state.data.basic_attack
+		if not state.alive or attack == null:
+			continue
+		state.attack_timer -= delta
+		if state.attack_timer > 0.0:
+			continue
+		if _try_attack(i, attack):
+			state.attack_timer = attack.cooldown
+		else:
+			# 칠 몬스터가 없으면 준비된 채로 기다린다.
+			state.attack_timer = 0.0
+
+
+func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
+	var origin: Vector2 = get_front_point(hero_index)
+	var reach: float = Units.to_px(attack.attack_range)
+	var damage: float = attack.damage * get_attack_multiplier()
+	if attack.kind == BasicAttackData.Kind.MELEE:
+		# 앞쪽 반원(지름 = 범위) 안의 몬스터를 모두 친다.
+		reach = Units.to_px(attack.area) * 0.5
+		var hit: bool = false
+		for monster: Monster in _monsters.duplicate():
+			var center: Vector2 = monster.get_center()
+			if center.y > origin.y + monster.get_radius():
+				continue
+			if origin.distance_to(center) <= reach + monster.get_radius():
+				monster.take_damage(damage, attack.element, false)
+				hit = true
+		if hit:
+			_melee_flashes.append([origin, reach, MELEE_FLASH_TIME])
+		return hit
+
+	# 원거리: 사거리 안에서 성벽에 가장 가까운 몬스터를 노린다.
+	var target: Monster = null
+	for monster: Monster in _monsters:
+		if monster.is_doomed():
+			continue
+		if origin.distance_to(monster.get_center()) > reach + monster.get_radius():
+			continue
+		if target == null or monster.position.y > target.position.y:
+			target = monster
+	if target == null:
+		return false
+	var projectile: HeroProjectile = HeroProjectile.new()
+	projectile.position = origin
+	projectile.setup(target, damage, attack.element, Units.to_px(attack.projectile_speed),
+			Units.to_px(attack.area) * 0.5, _monsters)
+	_battlefield().add_child(projectile)
+	return true
+
+
+func _draw() -> void:
+	var buffed: bool = not _buffs.is_empty()
+	var pulse: float = 0.5 + 0.5 * sin(_time * TAU * 1.5)
+	for i: int in _heroes.size():
+		var state: HeroState = _heroes[i]
+		var body: Rect2 = get_body_rect(i)
+		if not state.alive:
+			continue
+		if buffed:
+			# 주인공 버프가 걸려 있는 동안 영웅 둘레가 금색으로 빛난다.
+			draw_rect(body.grow(1.0), Color(COLOR_BUFF, 0.35 + 0.35 * pulse), false, 1.0)
+		if state.flash_left > 0.0:
+			var alpha: float = state.flash_left / HERO_FLASH_TIME
+			draw_rect(body.grow(2.0), Color(state.flash_color, alpha * 0.5))
+		# 체력 막대: 발밑. 보호막은 체력 위에 흰색으로 이어서 그린다.
+		var bar: Rect2 = Rect2(body.position.x, body.end.y + 2.0, body.size.x, HP_BAR_HEIGHT)
+		draw_rect(bar, COLOR_HP_BACK)
+		var ratio: float = clampf(state.hp / state.data.max_hp, 0.0, 1.0)
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)),
+				COLOR_HP_LOW if ratio < 0.3 else COLOR_HP)
+		if state.shield > 0.0:
+			var shield_ratio: float = clampf(state.shield / state.data.max_hp, 0.0, 1.0)
+			draw_rect(Rect2(bar.position + Vector2(0.0, -HP_BAR_HEIGHT - 1.0),
+					Vector2(bar.size.x * shield_ratio, HP_BAR_HEIGHT)), COLOR_SHIELD)
+	for flash: Array in _melee_flashes:
+		var alpha: float = float(flash[2]) / MELEE_FLASH_TIME
+		draw_arc(flash[0], flash[1], PI, TAU, 16, Color(1.0, 1.0, 1.0, alpha * 0.8), 1.0)

@@ -1,0 +1,106 @@
+[gd_resource type="Resource" script_class="HeroData" format=3]
+
+[ext_resource type="Script" path="res://scripts/basic_attack_data.gd" id="1_33ewp"]
+[ext_resource type="Script" path="res://scripts/skill_data.gd" id="2_ysh5t"]
+[ext_resource type="Script" path="res://scripts/skill_effect.gd" id="3_e8rb5"]
+[ext_resource type="Script" path="res://scripts/effects/heal_effect.gd" id="4_d3vi4"]
+[ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_bl17o"]
+
+[sub_resource type="Resource" id="Resource_tgsl7"]
+script = ExtResource("1_33ewp")
+display_name = "메이스"
+kind = 1
+damage = 20.0
+attack_range = 8.0
+area = 15.0
+cooldown = 1.0
+projectile_speed = 70.0
+
+[sub_resource type="Resource" id="Resource_vhh14"]
+script = ExtResource("4_d3vi4")
+amount = 500.0
+
+[sub_resource type="Resource" id="Resource_w5pmy"]
+script = ExtResource("4_d3vi4")
+amount = 200.0
+target = 1
+
+[sub_resource type="Resource" id="Resource_poa4e"]
+script = ExtResource("2_ysh5t")
+display_name = "빛이여!"
+description = "진화 (부여효과 1): 체력 500 회복 + 나머지 영웅 전체 체력 200 회복"
+targeting = 2
+cooldown = 15.0
+charge_window = 3.0
+effects = Array[ExtResource("3_e8rb5")]([SubResource("Resource_vhh14"), SubResource("Resource_w5pmy")])
+
+[sub_resource type="Resource" id="Resource_aajoc"]
+script = ExtResource("4_d3vi4")
+amount = 300.0
+
+[sub_resource type="Resource" id="Resource_dcns3"]
+script = ExtResource("4_d3vi4")
+amount = 200.0
+target = 1
+
+[sub_resource type="Resource" id="Resource_vmmdo"]
+script = ExtResource("2_ysh5t")
+display_name = "빛이여!"
+description = "진화 (부여효과 2): 쿨타임 12초 + 나머지 영웅 전체 체력 200 회복"
+targeting = 2
+cooldown = 12.0
+charge_window = 3.0
+effects = Array[ExtResource("3_e8rb5")]([SubResource("Resource_aajoc"), SubResource("Resource_dcns3")])
+
+[sub_resource type="Resource" id="Resource_1ajgm"]
+script = ExtResource("4_d3vi4")
+amount = 300.0
+
+[sub_resource type="Resource" id="Resource_cxoaf"]
+script = ExtResource("2_ysh5t")
+display_name = "빛이여!"
+description = "선택한 영웅의 체력 300 회복"
+targeting = 2
+cooldown = 15.0
+charge_window = 3.0
+effects = Array[ExtResource("3_e8rb5")]([SubResource("Resource_1ajgm")])
+
+[sub_resource type="Resource" id="Resource_gkb38"]
+script = ExtResource("4_d3vi4")
+amount = 500.0
+
+[sub_resource type="Resource" id="Resource_g3r34"]
+script = ExtResource("2_ysh5t")
+display_name = "빛이여!"
+description = "부여효과 1: 체력 500 회복"
+targeting = 2
+cooldown = 15.0
+charge_window = 3.0
+effects = Array[ExtResource("3_e8rb5")]([SubResource("Resource_gkb38")])
+
+[sub_resource type="Resource" id="Resource_sp8q0"]
+script = ExtResource("4_d3vi4")
+amount = 300.0
+
+[sub_resource type="Resource" id="Resource_f4t4i"]
+script = ExtResource("2_ysh5t")
+display_name = "빛이여!"
+description = "부여효과 2: 쿨타임 12초"
+targeting = 2
+cooldown = 12.0
+charge_window = 3.0
+effects = Array[ExtResource("3_e8rb5")]([SubResource("Resource_sp8q0")])
+
+[resource]
+script = ExtResource("5_bl17o")
+display_name = "클레어"
+short_name = "클레어"
+role = "성직자"
+grade = 2
+move_speed = 15.0
+level = 10
+max_hp = 1000.0
+basic_attack = SubResource("Resource_tgsl7")
+skill = SubResource("Resource_cxoaf")
+special_skills = Array[ExtResource("2_ysh5t")]([SubResource("Resource_g3r34"), SubResource("Resource_f4t4i")])
+evolved_skills = Array[ExtResource("2_ysh5t")]([SubResource("Resource_poa4e"), SubResource("Resource_vmmdo")])

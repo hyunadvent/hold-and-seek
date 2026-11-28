@@ -16,8 +16,11 @@ const WALL_BOTTOM: int = 304
 # 간격은 스킬바 묶음 너비(104)와 같아서, 각 영웅이 자기 스킬바 묶음 바로 위에 온다.
 const HERO_CENTER_X: int = 320
 const HERO_SPACING: int = 104
+## 영웅이 걸어갈 수 있는 성벽 좌우 끝 여유(px).
+const HERO_EDGE_MARGIN: float = 10.0
 const COLOR_HERO_SLOT: Color = Color("3d4a7a")
 const COLOR_HERO_SLOT_HEAD: Color = Color("e0c9a6")
+const COLOR_HERO_DOWN: Color = Color("55555f")
 
 # 영웅이 살아 있는 듯 보이게 하는 제자리 움직임 (임시. 실제 영웅은 5번에서 만든다).
 const HERO_WANDER_RANGE: float = 6.0      # 자리에서 좌우로 벗어나는 최대 거리(px)
@@ -27,6 +30,12 @@ const HERO_WAIT_MAX: float = 3.0
 const HERO_BREATH_PERIOD: float = 1.4     # 숨쉬기 한 번 주기(초)
 
 var _hero_count: int = 0
+## 영웅이 살아 있는지. 쓰러진 영웅은 회색으로 누워 있다.
+var _hero_alive: Array[bool] = []
+## 쫓아가는 x 위치 (쫓지 않으면 NAN), 돌아오는 중인지, 걷는 속도(px/초).
+var _hero_chase_x: Array[float] = []
+var _hero_returning: Array[bool] = []
+var _hero_move_speed: Array[float] = []
 var _hero_offset: Array[float] = []
 var _hero_target: Array[float] = []
 var _hero_wait: Array[float] = []
@@ -51,11 +60,24 @@ func set_hero_count(count: int) -> void:
 	_hero_target.clear()
 	_hero_wait.clear()
 	_hero_breath.clear()
+	_hero_alive.clear()
+	_hero_chase_x.clear()
+	_hero_returning.clear()
+	_hero_move_speed.clear()
 	for i: int in count:
 		_hero_offset.append(0.0)
 		_hero_target.append(0.0)
 		_hero_wait.append(randf_range(0.0, HERO_WAIT_MAX))
 		_hero_breath.append(randf_range(0.0, HERO_BREATH_PERIOD))
+		_hero_alive.append(true)
+		_hero_chase_x.append(NAN)
+		_hero_returning.append(false)
+		_hero_move_speed.append(0.0)
+	queue_redraw()
+
+
+func set_hero_alive(i: int, alive: bool) -> void:
+	_hero_alive[i] = alive
 	queue_redraw()
 
 
@@ -64,9 +86,51 @@ func get_hero_x(i: int) -> float:
 	return HERO_CENTER_X + (i - (_hero_count - 1) * 0.5) * HERO_SPACING
 
 
+## i번째 영웅의 몸이 지금 차지하는 사각형 (제자리 움직임 포함, 640x360 좌표).
+func get_hero_body_rect(i: int) -> Rect2:
+	var offset: float = _hero_offset[i] if i < _hero_offset.size() else 0.0
+	var x: int = roundi(get_hero_x(i) + offset)
+	var walk_bottom: int = WALL_BOTTOM - 8
+	return Rect2(x - 10, walk_bottom - 36, 20, 32)
+
+
+## 영웅을 성벽 위의 x 위치로 걸어가게 한다 (근접 영웅이 성벽에 붙은 몬스터에게 갈 때).
+## speed는 px/초. 화면 밖으로는 나가지 않는다.
+func set_hero_chase(i: int, x: float, speed: float) -> void:
+	_hero_chase_x[i] = clampf(x, HERO_EDGE_MARGIN, SCREEN_WIDTH - HERO_EDGE_MARGIN)
+	_hero_move_speed[i] = speed
+
+
+## 쫓기를 멈추고 자기 자리로 걸어 돌아가게 한다.
+func clear_hero_chase(i: int) -> void:
+	if not is_nan(_hero_chase_x[i]):
+		_hero_chase_x[i] = NAN
+		_hero_returning[i] = true
+
+
+## 영웅이 자기 자리를 떠나 있는지 (쫓는 중이거나 돌아오는 중).
+func is_hero_away(i: int) -> bool:
+	return not is_nan(_hero_chase_x[i]) or _hero_returning[i]
+
+
 func _process(delta: float) -> void:
 	for i: int in _hero_count:
+		if not _hero_alive[i]:
+			continue
 		_hero_breath[i] = fmod(_hero_breath[i] + delta, HERO_BREATH_PERIOD)
+		if not is_nan(_hero_chase_x[i]):
+			# 쫓기: 목표 x까지 걷는다.
+			var goal: float = _hero_chase_x[i] - get_hero_x(i)
+			_hero_offset[i] = move_toward(_hero_offset[i], goal, _hero_move_speed[i] * delta)
+			_hero_target[i] = _hero_offset[i]
+			continue
+		if _hero_returning[i]:
+			# 돌아오기: 자기 자리(가운데)로 걷고, 도착하면 다시 제자리 움직임을 한다.
+			_hero_offset[i] = move_toward(_hero_offset[i], 0.0, _hero_move_speed[i] * delta)
+			_hero_target[i] = _hero_offset[i]
+			if is_zero_approx(_hero_offset[i]):
+				_hero_returning[i] = false
+			continue
 		if is_equal_approx(_hero_offset[i], _hero_target[i]):
 			# 잠깐 서 있다가 새 위치를 고른다.
 			_hero_wait[i] -= delta
@@ -134,6 +198,11 @@ func _draw_wall() -> void:
 	for i: int in _hero_count:
 		var x: int = roundi(get_hero_x(i) + _hero_offset[i])
 		# 숨쉬기: 주기의 절반 동안 머리와 어깨가 1px 내려간다.
+		if not _hero_alive[i]:
+			# 쓰러진 영웅: 회색으로 옆으로 누운 모습.
+			draw_rect(Rect2(x - 16, walk_bottom - 12, 12, 10), COLOR_HERO_DOWN)
+			draw_rect(Rect2(x - 4, walk_bottom - 14, 20, 12), COLOR_HERO_DOWN.darkened(0.2))
+			continue
 		var breath: int = 0
 		if i < _hero_breath.size() and _hero_breath[i] > HERO_BREATH_PERIOD * 0.5:
 			breath = 1

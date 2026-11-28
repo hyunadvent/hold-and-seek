@@ -1,0 +1,107 @@
+[gd_resource type="Resource" script_class="HeroData" format=3]
+
+[ext_resource type="Script" path="res://scripts/basic_attack_data.gd" id="1_6gojq"]
+[ext_resource type="Script" path="res://scripts/skill_data.gd" id="2_0to8a"]
+[ext_resource type="Script" path="res://scripts/skill_effect.gd" id="3_estf6"]
+[ext_resource type="Script" path="res://scripts/effects/taunt_effect.gd" id="4_8foky"]
+[ext_resource type="Script" path="res://scripts/effects/shield_effect.gd" id="5_jhes5"]
+[ext_resource type="Script" path="res://scripts/hero_data.gd" id="6_vlfdm"]
+
+[sub_resource type="Resource" id="Resource_f4yyq"]
+script = ExtResource("1_6gojq")
+display_name = "창 공격"
+kind = 1
+damage = 25.0
+attack_range = 10.0
+area = 15.0
+cooldown = 1.0
+projectile_speed = 70.0
+
+[sub_resource type="Resource" id="Resource_djvgp"]
+script = ExtResource("4_8foky")
+taunt_range = 60.0
+
+[sub_resource type="Resource" id="Resource_46dvn"]
+script = ExtResource("5_jhes5")
+amount = 1500.0
+duration = 10.0
+
+[sub_resource type="Resource" id="Resource_yayrv"]
+script = ExtResource("2_0to8a")
+display_name = "도발의 함성"
+description = "진화 (부여효과 1): 사거리 60 + 10초간 체력 1500 추가"
+targeting = 1
+cooldown = 20.0
+charge_window = 3.0
+effects = Array[ExtResource("3_estf6")]([SubResource("Resource_djvgp"), SubResource("Resource_46dvn")])
+
+[sub_resource type="Resource" id="Resource_kl1qd"]
+script = ExtResource("4_8foky")
+taunt_range = 50.0
+
+[sub_resource type="Resource" id="Resource_5cdcs"]
+script = ExtResource("5_jhes5")
+amount = 1500.0
+duration = 10.0
+
+[sub_resource type="Resource" id="Resource_ncly1"]
+script = ExtResource("2_0to8a")
+display_name = "도발의 함성"
+description = "진화 (부여효과 2): 쿨타임 15초 + 10초간 체력 1500 추가"
+targeting = 1
+cooldown = 15.0
+charge_window = 3.0
+effects = Array[ExtResource("3_estf6")]([SubResource("Resource_kl1qd"), SubResource("Resource_5cdcs")])
+
+[sub_resource type="Resource" id="Resource_wrnph"]
+script = ExtResource("4_8foky")
+taunt_range = 50.0
+
+[sub_resource type="Resource" id="Resource_nfwq7"]
+script = ExtResource("2_0to8a")
+display_name = "도발의 함성"
+description = "사거리 50 안의 몬스터들이 루이 쪽으로 온다"
+targeting = 1
+cooldown = 20.0
+charge_window = 3.0
+effects = Array[ExtResource("3_estf6")]([SubResource("Resource_wrnph")])
+
+[sub_resource type="Resource" id="Resource_kfjre"]
+script = ExtResource("4_8foky")
+taunt_range = 60.0
+
+[sub_resource type="Resource" id="Resource_i2y8f"]
+script = ExtResource("2_0to8a")
+display_name = "도발의 함성"
+description = "부여효과 1: 사거리 60"
+targeting = 1
+cooldown = 20.0
+charge_window = 3.0
+effects = Array[ExtResource("3_estf6")]([SubResource("Resource_kfjre")])
+
+[sub_resource type="Resource" id="Resource_pyehh"]
+script = ExtResource("4_8foky")
+taunt_range = 50.0
+
+[sub_resource type="Resource" id="Resource_08jqv"]
+script = ExtResource("2_0to8a")
+display_name = "도발의 함성"
+description = "부여효과 2: 쿨타임 15초"
+targeting = 1
+cooldown = 15.0
+charge_window = 3.0
+effects = Array[ExtResource("3_estf6")]([SubResource("Resource_pyehh")])
+
+[resource]
+script = ExtResource("6_vlfdm")
+display_name = "루이"
+short_name = "루이"
+role = "기사"
+grade = 2
+move_speed = 15.0
+level = 20
+max_hp = 1500.0
+basic_attack = SubResource("Resource_f4yyq")
+skill = SubResource("Resource_nfwq7")
+special_skills = Array[ExtResource("2_0to8a")]([SubResource("Resource_i2y8f"), SubResource("Resource_08jqv")])
+evolved_skills = Array[ExtResource("2_0to8a")]([SubResource("Resource_yayrv"), SubResource("Resource_ncly1")])

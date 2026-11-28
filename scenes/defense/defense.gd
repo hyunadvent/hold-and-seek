@@ -26,6 +26,7 @@ var _archer_timer: Array[float] = []
 
 @onready var _battlefield: Battlefield = $GameView/GameViewport/Battlefield
 @onready var _obstacles: ObstacleLayer = $GameView/GameViewport/Battlefield/ObstacleLayer
+@onready var _squad: HeroSquad = $GameView/GameViewport/Battlefield/HeroSquad
 @onready var _caster: SkillCaster = $GameView/GameViewport/Battlefield/SkillCaster
 @onready var _skill_bar: SkillBar = $SkillBar
 @onready var _hud: Hud = $Hud
@@ -42,8 +43,9 @@ func _ready() -> void:
 	_place_archers()
 
 	_battlefield.set_hero_count(config.heroes.size())
-	_caster.setup(config.heroes, _monsters)
-	_skill_bar.setup(config.heroes, _caster)
+	_squad.setup(config.heroes, _monsters)
+	_caster.setup(config.heroes, _monsters, config.hero_rules, _squad)
+	_skill_bar.setup(config.heroes, _caster, config.hero_rules)
 
 	_obstacles.setup(
 		config.obstacle_count,
@@ -110,16 +112,33 @@ func _handle_aim_input(event: InputEvent) -> void:
 ## 배치 단계: Q/E로도 판의 각도를 돌린다. 웨이브: Esc로 조준을 취소한다.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if key == null or not key.pressed:
+	if key == null or not key.pressed or key.echo:
 		return
 	if _phase == Phase.WAVE:
 		if key.keycode == KEY_ESCAPE:
 			_caster.cancel_aim()
+			return
+		# 숫자키 1~5: 그 번호 영웅의 스킬 조준을 시작한다 (스킬바 버튼을 누른 것과 같다).
+		var hero_index: int = _get_hero_hotkey_index(key.keycode)
+		if hero_index >= 0 and hero_index < config.heroes.size():
+			_caster.request_aim(hero_index)
+			# 마우스를 움직이기 전에도 지금 마우스 위치에 조준 원이 보이게 한다.
+			_caster.update_aim(get_local_mouse_position())
+			get_viewport().set_input_as_handled()
 		return
 	if key.keycode == KEY_Q:
 		_obstacles.rotate_ghost(-1)
 	elif key.keycode == KEY_E:
 		_obstacles.rotate_ghost(1)
+
+
+## 숫자키(윗줄, 숫자 패드)를 영웅 번호(0부터)로 바꾼다. 해당 없으면 -1.
+func _get_hero_hotkey_index(keycode: Key) -> int:
+	if keycode >= KEY_1 and keycode <= KEY_5:
+		return keycode - KEY_1
+	if keycode >= KEY_KP_1 and keycode <= KEY_KP_5:
+		return keycode - KEY_KP_1
+	return -1
 
 
 func _update_placement_info() -> void:
@@ -139,6 +158,7 @@ func _start_wave() -> void:
 	_obstacles.drop_held()
 	_obstacles.hide_ghost()
 	_caster.active = true
+	_squad.active = true
 
 
 func _spawn_monster() -> void:
@@ -148,7 +168,9 @@ func _spawn_monster() -> void:
 		data,
 		config.speed_table.get_speed(data.speed_tier),
 		Battlefield.WALL_TOP,
-		_obstacles
+		_obstacles,
+		_squad,
+		config.same_element_damage_rate
 	)
 	# 전장 가로 전체에 퍼져서, 숲 맨 위에서 나온다.
 	@warning_ignore("integer_division")
@@ -158,6 +180,7 @@ func _spawn_monster() -> void:
 		Battlefield.FOREST_TOP + data.size
 	)
 	monster.attacked.connect(_on_monster_attacked)
+	monster.attacked_hero.connect(func(hero_index: int, damage: int) -> void: _squad.damage_hero(hero_index, damage))
 	monster.died.connect(_on_monster_died)
 	_monsters.append(monster)
 	_battlefield.add_child(monster)
@@ -220,7 +243,8 @@ func _find_arrow_target(archer_x: float) -> Monster:
 func _fire_arrow(archer_x: float, target: Monster) -> void:
 	var arrow: Arrow = Arrow.new()
 	arrow.position = Vector2(archer_x, ARROW_ORIGIN_Y)
-	arrow.setup(target, config.troops.arrow_damage, config.troops.arrow_speed)
+	# 주인공 버프가 걸려 있으면 병사 화살도 강해진다.
+	arrow.setup(target, config.troops.arrow_damage * _squad.get_attack_multiplier(), config.troops.arrow_speed)
 	_battlefield.add_child(arrow)
 
 

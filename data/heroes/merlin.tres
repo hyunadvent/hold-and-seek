@@ -1,0 +1,106 @@
+[gd_resource type="Resource" script_class="HeroData" format=3]
+
+[ext_resource type="Script" path="res://scripts/basic_attack_data.gd" id="1_yt5a0"]
+[ext_resource type="Script" path="res://scripts/skill_data.gd" id="2_hkpuq"]
+[ext_resource type="Script" path="res://scripts/skill_effect.gd" id="3_picwe"]
+[ext_resource type="Script" path="res://scripts/effects/area_damage_effect.gd" id="4_arb8c"]
+[ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_udhta"]
+
+[sub_resource type="Resource" id="Resource_i50ni"]
+script = ExtResource("1_yt5a0")
+display_name = "마나 볼"
+damage = 25.0
+attack_range = 30.0
+area = 2.0
+cooldown = 1.0
+projectile_speed = 70.0
+
+[sub_resource type="Resource" id="Resource_1i6m1"]
+script = ExtResource("4_arb8c")
+diameter = 40.0
+damage = 100.0
+element = 1
+
+[sub_resource type="Resource" id="Resource_ivdog"]
+script = ExtResource("2_hkpuq")
+display_name = "익스플로젼"
+description = "진화 (부여효과 1): 원형 범위 40, 3초 안에 두 번 연속 사용"
+cooldown = 15.0
+cast_range = 70.0
+charges = 2
+charge_window = 3.0
+effects = Array[ExtResource("3_picwe")]([SubResource("Resource_1i6m1")])
+
+[sub_resource type="Resource" id="Resource_3jhku"]
+script = ExtResource("4_arb8c")
+diameter = 30.0
+damage = 130.0
+element = 1
+
+[sub_resource type="Resource" id="Resource_dpetr"]
+script = ExtResource("2_hkpuq")
+display_name = "익스플로젼"
+description = "진화 (부여효과 2): 데미지 130, 3초 안에 두 번 연속 사용"
+cooldown = 15.0
+cast_range = 70.0
+charges = 2
+charge_window = 3.0
+effects = Array[ExtResource("3_picwe")]([SubResource("Resource_3jhku")])
+
+[sub_resource type="Resource" id="Resource_eayx0"]
+script = ExtResource("4_arb8c")
+diameter = 30.0
+damage = 100.0
+element = 1
+
+[sub_resource type="Resource" id="Resource_7o5pr"]
+script = ExtResource("2_hkpuq")
+display_name = "익스플로젼"
+description = "화속성 광역 공격 (원형 범위 30), 데미지 100, 사거리 70"
+cooldown = 15.0
+cast_range = 70.0
+charge_window = 3.0
+effects = Array[ExtResource("3_picwe")]([SubResource("Resource_eayx0")])
+
+[sub_resource type="Resource" id="Resource_mf7xw"]
+script = ExtResource("4_arb8c")
+diameter = 40.0
+damage = 100.0
+element = 1
+
+[sub_resource type="Resource" id="Resource_nrade"]
+script = ExtResource("2_hkpuq")
+display_name = "익스플로젼"
+description = "부여효과 1: 원형 범위 40"
+cooldown = 15.0
+cast_range = 70.0
+charge_window = 3.0
+effects = Array[ExtResource("3_picwe")]([SubResource("Resource_mf7xw")])
+
+[sub_resource type="Resource" id="Resource_qodgi"]
+script = ExtResource("4_arb8c")
+diameter = 30.0
+damage = 130.0
+element = 1
+
+[sub_resource type="Resource" id="Resource_4k52p"]
+script = ExtResource("2_hkpuq")
+display_name = "익스플로젼"
+description = "부여효과 2: 데미지 130"
+cooldown = 15.0
+cast_range = 70.0
+charge_window = 3.0
+effects = Array[ExtResource("3_picwe")]([SubResource("Resource_qodgi")])
+
+[resource]
+script = ExtResource("5_udhta")
+display_name = "멀린"
+short_name = "멀린"
+role = "마법사"
+grade = 2
+level = 20
+max_hp = 400.0
+basic_attack = SubResource("Resource_i50ni")
+skill = SubResource("Resource_7o5pr")
+special_skills = Array[ExtResource("2_hkpuq")]([SubResource("Resource_nrade"), SubResource("Resource_4k52p")])
+evolved_skills = Array[ExtResource("2_hkpuq")]([SubResource("Resource_ivdog"), SubResource("Resource_dpetr")])

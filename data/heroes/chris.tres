@@ -1,0 +1,100 @@
+[gd_resource type="Resource" script_class="HeroData" format=3]
+
+[ext_resource type="Script" path="res://scripts/basic_attack_data.gd" id="1_oerq5"]
+[ext_resource type="Script" path="res://scripts/skill_data.gd" id="2_1uuul"]
+[ext_resource type="Script" path="res://scripts/skill_effect.gd" id="3_itbjh"]
+[ext_resource type="Script" path="res://scripts/effects/buff_effect.gd" id="4_hg88i"]
+[ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_wcm7j"]
+
+[sub_resource type="Resource" id="Resource_3np40"]
+script = ExtResource("1_oerq5")
+display_name = "활 공격"
+damage = 100.0
+attack_range = 40.0
+cooldown = 1.0
+projectile_speed = 70.0
+
+[sub_resource type="Resource" id="Resource_g1fcs"]
+script = ExtResource("4_hg88i")
+duration = 10.0
+attack_bonus = 0.7
+skill_bonus = 0.5
+
+[sub_resource type="Resource" id="Resource_chb4o"]
+script = ExtResource("2_1uuul")
+display_name = "진격하라!"
+description = "진화 (부여효과 1): 공격력 70% + 영웅 액티브 스킬 공격력 50% 향상, 10초 지속"
+targeting = 1
+cooldown = 30.0
+charge_window = 3.0
+effects = Array[ExtResource("3_itbjh")]([SubResource("Resource_g1fcs")])
+
+[sub_resource type="Resource" id="Resource_govcm"]
+script = ExtResource("4_hg88i")
+duration = 10.0
+attack_bonus = 0.5
+skill_bonus = 0.5
+
+[sub_resource type="Resource" id="Resource_v8v2c"]
+script = ExtResource("2_1uuul")
+display_name = "진격하라!"
+description = "진화 (부여효과 2): 공격력 50% + 영웅 액티브 스킬 공격력 50% 향상, 10초 지속, 쿨타임 20초"
+targeting = 1
+cooldown = 20.0
+charge_window = 3.0
+effects = Array[ExtResource("3_itbjh")]([SubResource("Resource_govcm")])
+
+[sub_resource type="Resource" id="Resource_mkgm3"]
+script = ExtResource("4_hg88i")
+duration = 10.0
+attack_bonus = 0.5
+
+[sub_resource type="Resource" id="Resource_umgx1"]
+script = ExtResource("2_1uuul")
+display_name = "진격하라!"
+description = "병사와 영웅의 기본 공격력 50% 향상, 10초 지속"
+targeting = 1
+cooldown = 30.0
+charge_window = 3.0
+effects = Array[ExtResource("3_itbjh")]([SubResource("Resource_mkgm3")])
+
+[sub_resource type="Resource" id="Resource_1b5pu"]
+script = ExtResource("4_hg88i")
+duration = 10.0
+attack_bonus = 0.7
+
+[sub_resource type="Resource" id="Resource_u0evo"]
+script = ExtResource("2_1uuul")
+display_name = "진격하라!"
+description = "부여효과 1: 공격력 70% 향상, 10초 지속"
+targeting = 1
+cooldown = 30.0
+charge_window = 3.0
+effects = Array[ExtResource("3_itbjh")]([SubResource("Resource_1b5pu")])
+
+[sub_resource type="Resource" id="Resource_1hpt2"]
+script = ExtResource("4_hg88i")
+duration = 10.0
+attack_bonus = 0.5
+
+[sub_resource type="Resource" id="Resource_0xhiq"]
+script = ExtResource("2_1uuul")
+display_name = "진격하라!"
+description = "부여효과 2: 공격력 50% 향상, 10초 지속, 쿨타임 20초"
+targeting = 1
+cooldown = 20.0
+charge_window = 3.0
+effects = Array[ExtResource("3_itbjh")]([SubResource("Resource_1hpt2")])
+
+[resource]
+script = ExtResource("5_wcm7j")
+display_name = "크리스"
+short_name = "크리스"
+role = "군기수"
+grade = 2
+is_protagonist = true
+max_hp = 300.0
+basic_attack = SubResource("Resource_3np40")
+skill = SubResource("Resource_umgx1")
+special_skills = Array[ExtResource("2_1uuul")]([SubResource("Resource_u0evo"), SubResource("Resource_0xhiq")])
+evolved_skills = Array[ExtResource("2_1uuul")]([SubResource("Resource_chb4o"), SubResource("Resource_v8v2c")])

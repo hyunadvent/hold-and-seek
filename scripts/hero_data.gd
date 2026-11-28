@@ -1,11 +1,54 @@
 class_name HeroData
 extends Resource
 ## 영웅 한 명의 데이터. `data/heroes/` 아래 .tres 파일로 만든다.
-## 영웅 이름과 스킬은 기획자가 직접 정한다. 설계가 없는 동안은 임시 영웅을 쓴다.
+## 영웅 이름과 스킬은 기획자가 직접 정한다. 거리는 화면 높이 100 기준 단위다.
+##
+## 영웅은 액티브 스킬 하나만 쓴다.
+## - 기본: skill
+## - 부여효과 단계(Lv10~): special_skills 중 고른 하나 (special_choice)
+## - 진화 단계(Lv20~): evolved_skills 중 고른 부여효과와 같은 번호의 것
 
 @export var display_name: String = ""
 ## 스킬바 얼굴 자리에 보일 짧은 이름 (얼굴 그림이 생기기 전까지 쓴다).
 @export var short_name: String = ""
+## 등급 (일반/희귀/에픽/전설/신화).
+@export var grade: HeroGrade.Type = HeroGrade.Type.NORMAL
+## 직업 (군기수, 기사 등).
+@export var role: String = ""
+## 주인공인지. 주인공은 디펜스와 탐색대에서 뺄 수 없다.
+@export var is_protagonist: bool = false
 @export var level: int = 1
-## 스킬 1번, 2번, 3번. 아직 없는 칸은 null로 둔다.
-@export var skills: Array[SkillData] = []
+@export var max_hp: float = 0.0
+## 성벽 위에서 걷는 속도(단위/초). 근접 영웅이 성벽에 붙은 몬스터에게 갈 때 쓴다.
+## 설계에 없어 임시로 정한 값이다.
+@export var move_speed: float = 0.0
+@export var basic_attack: BasicAttackData
+## 액티브 스킬 (기본).
+@export var skill: SkillData
+## 부여효과(Lv10): 고를 수 있는 스킬들. 플레이어가 그중 하나를 고른다.
+@export var special_skills: Array[SkillData] = []
+## 고른 부여효과 번호 (0부터). 고르는 화면이 생기기 전까지는 여기서 정한다.
+@export var special_choice: int = 0
+## 진화(Lv20): special_skills와 같은 순서로, 고른 부여효과를 바탕으로 진화한 스킬.
+## 하나뿐이면 어떤 부여효과를 골랐든 그것을 쓴다.
+@export var evolved_skills: Array[SkillData] = []
+
+
+## 지금 레벨에서 실제로 쓰는 액티브 스킬.
+func get_active_skill(rules: HeroRules) -> SkillData:
+	var stage: HeroRules.Stage = rules.get_stage(level)
+	if stage == HeroRules.Stage.EVOLVED:
+		var evolved: SkillData = _pick(evolved_skills)
+		if evolved != null:
+			return evolved
+	if stage != HeroRules.Stage.BASE:
+		var special: SkillData = _pick(special_skills)
+		if special != null:
+			return special
+	return skill
+
+
+func _pick(list: Array[SkillData]) -> SkillData:
+	if list.is_empty():
+		return null
+	return list[clampi(special_choice, 0, list.size() - 1)]

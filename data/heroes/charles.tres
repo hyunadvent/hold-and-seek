@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="HeroData" format=3]
+
+[ext_resource type="Script" path="res://scripts/basic_attack_data.gd" id="1_qidhe"]
+[ext_resource type="Script" path="res://scripts/skill_data.gd" id="2_4blm5"]
+[ext_resource type="Script" path="res://scripts/skill_effect.gd" id="3_mye5u"]
+[ext_resource type="Script" path="res://scripts/effects/line_damage_effect.gd" id="4_4sdua"]
+[ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_6x0uh"]
+
+[sub_resource type="Resource" id="Resource_47bsi"]
+script = ExtResource("1_qidhe")
+display_name = "활 공격"
+damage = 100.0
+attack_range = 50.0
+cooldown = 0.5
+projectile_speed = 70.0
+
+[sub_resource type="Resource" id="Resource_5681s"]
+script = ExtResource("4_4sdua")
+width = 3.0
+damage = 300.0
+
+[sub_resource type="Resource" id="Resource_22vy3"]
+script = ExtResource("2_4blm5")
+display_name = "피의 길"
+description = "진화: 너비 3 (데미지 300, 쿨타임 25초)"
+targeting = 3
+cooldown = 25.0
+charge_window = 3.0
+effects = Array[ExtResource("3_mye5u")]([SubResource("Resource_5681s")])
+
+[sub_resource type="Resource" id="Resource_2rb0x"]
+script = ExtResource("4_4sdua")
+width = 1.0
+damage = 200.0
+
+[sub_resource type="Resource" id="Resource_t06uc"]
+script = ExtResource("2_4blm5")
+display_name = "피의 길"
+description = "영웅 자리에서 고른 방향으로 화면 끝까지, 너비 1, 데미지 200"
+targeting = 3
+cooldown = 30.0
+charge_window = 3.0
+effects = Array[ExtResource("3_mye5u")]([SubResource("Resource_2rb0x")])
+
+[sub_resource type="Resource" id="Resource_hls2l"]
+script = ExtResource("4_4sdua")
+width = 1.0
+damage = 300.0
+
+[sub_resource type="Resource" id="Resource_ss5jy"]
+script = ExtResource("2_4blm5")
+display_name = "피의 길"
+description = "부여효과: 데미지 300, 쿨타임 25초"
+targeting = 3
+cooldown = 25.0
+charge_window = 3.0
+effects = Array[ExtResource("3_mye5u")]([SubResource("Resource_hls2l")])
+
+[resource]
+script = ExtResource("5_6x0uh")
+display_name = "찰스"
+short_name = "찰스"
+role = "궁수"
+grade = 2
+level = 10
+max_hp = 700.0
+basic_attack = SubResource("Resource_47bsi")
+skill = SubResource("Resource_t06uc")
+special_skills = Array[ExtResource("2_4blm5")]([SubResource("Resource_ss5jy")])
+evolved_skills = Array[ExtResource("2_4blm5")]([SubResource("Resource_22vy3")])

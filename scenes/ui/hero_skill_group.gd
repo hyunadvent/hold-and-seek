@@ -1,27 +1,69 @@
 class_name HeroSkillGroup
 extends HBoxContainer
-## 스킬바의 영웅 한 명 묶음: 얼굴 자리 + 스킬 버튼 3개.
-## 버튼에는 쓸 수 있으면 스킬 번호, 쿨타임 중이면 남은 초, 스킬이 없으면 "-"가 보인다.
+## 스킬바의 영웅 한 명 묶음: 얼굴 자리 + 액티브 스킬 버튼 하나 + 단계 표시.
+## 버튼: 쓸 수 있으면 "1 사용"처럼 단축키(숫자키)와 함께 "사용", 쿨타임 중이면 "7초"와 남은 비율만큼 어두운 막, 자동이 켜져 있으면 누를 수 없다.
+## 자동 토글: 켜면 이 영웅은 쿨타임마다 스킬을 알아서 쓴다. 처음에는 꺼져 있다.
+## 단계: "Lv1 기본" / "Lv10 특수" / "Lv20 진화" (색으로도 구분한다).
 
 const COLOR_AIMING: Color = Color(1.0, 0.9, 0.4)
+const COLOR_PORTRAIT_SELECTED: Color = Color(1.6, 1.45, 0.7)
+const COLOR_COOLDOWN_FILL: Color = Color(0.0, 0.0, 0.0, 0.55)
+const STAGE_TEXT: Dictionary = {
+	HeroRules.Stage.BASE: "기본",
+	HeroRules.Stage.SPECIAL: "특수",
+	HeroRules.Stage.EVOLVED: "진화",
+}
+const STAGE_COLOR: Dictionary = {
+	HeroRules.Stage.BASE: Color(0.75, 0.75, 0.8),
+	HeroRules.Stage.SPECIAL: Color(0.5, 0.85, 1.0),
+	HeroRules.Stage.EVOLVED: Color(1.0, 0.8, 0.35),
+}
 
 var _hero_index: int = -1
 var _caster: SkillCaster
+var _cooldown_fill: ColorRect
 
+@onready var _portrait: Panel = $Portrait
 @onready var _portrait_text: Label = $Portrait/Text
-@onready var _buttons: Array[Button] = [$Skills/Slot1, $Skills/Slot2, $Skills/Slot3]
+@onready var _button: Button = $Skill/Button
+@onready var _stage_label: Label = $Skill/Row/Stage
+@onready var _auto_toggle: Button = $Skill/Row/AutoToggle
 
 
-func setup(hero_index: int, hero: HeroData, caster: SkillCaster) -> void:
+func setup(hero_index: int, hero: HeroData, caster: SkillCaster, _rules: HeroRules) -> void:
 	_hero_index = hero_index
 	_caster = caster
 	_portrait_text.text = hero.short_name if hero.short_name != "" else hero.display_name
-	tooltip_text = "%s Lv%d" % [hero.display_name, hero.level]
-	for i: int in _buttons.size():
-		var slot: SkillCaster.Slot = caster.get_slot(hero_index, i)
-		if slot != null:
-			_buttons[i].tooltip_text = slot.skill.display_name
-		_buttons[i].pressed.connect(_on_button_pressed.bind(i))
+	tooltip_text = "%s (%s, %s) Lv%d  체력 %d" % [hero.display_name, HeroGrade.NAMES[hero.grade],
+			hero.role, hero.level, hero.max_hp]
+	# 얼굴 자리 테두리를 등급 색으로 칠한다.
+	var portrait_style: StyleBoxFlat = (_portrait.get_theme_stylebox("panel") as StyleBoxFlat).duplicate()
+	portrait_style.set_border_width_all(1)
+	portrait_style.border_color = HeroGrade.COLORS[hero.grade]
+	_portrait.add_theme_stylebox_override("panel", portrait_style)
+
+	var slot: SkillCaster.Slot = caster.get_slot(hero_index)
+	if slot != null:
+		_stage_label.text = "Lv%d %s" % [hero.level, STAGE_TEXT[slot.stage]]
+		_stage_label.modulate = STAGE_COLOR[slot.stage]
+		var tip: String = slot.skill.display_name
+		if slot.skill.description != "":
+			tip += "\n" + slot.skill.description
+		_button.tooltip_text = tip
+	else:
+		_stage_label.text = "Lv%d" % hero.level
+		_auto_toggle.hide()
+
+	_button.pressed.connect(func() -> void: _caster.request_aim(_hero_index))
+	_button.tooltip_text += "\n단축키: %d" % (hero_index + 1)
+	_auto_toggle.tooltip_text = "켜면 이 영웅은 쿨타임마다 스킬을 알아서 씁니다"
+	_auto_toggle.toggled.connect(func(on: bool) -> void: _caster.set_auto(_hero_index, on))
+	# 쿨타임 막: 버튼 위에 겹쳐 그리고, 클릭은 막지 않는다.
+	_cooldown_fill = ColorRect.new()
+	_cooldown_fill.color = COLOR_COOLDOWN_FILL
+	_cooldown_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cooldown_fill.visible = false
+	_button.add_child(_cooldown_fill)
 	_refresh()
 
 
@@ -31,20 +73,38 @@ func _process(_delta: float) -> void:
 
 
 func _refresh() -> void:
-	for i: int in _buttons.size():
-		var button: Button = _buttons[i]
-		var slot: SkillCaster.Slot = _caster.get_slot(_hero_index, i)
-		if slot == null:
-			button.text = "-"
-			button.disabled = true
-			button.modulate = Color.WHITE
-			continue
-		var cooling: bool = slot.cooldown_left > 0.0
-		button.text = str(ceili(slot.cooldown_left)) if cooling else str(i + 1)
-		# 자동일 때와 쿨타임 중에는 누를 수 없다.
-		button.disabled = _caster.auto_mode or cooling or not _caster.active
-		button.modulate = COLOR_AIMING if _caster.is_aiming_slot(slot) else Color.WHITE
-
-
-func _on_button_pressed(skill_index: int) -> void:
-	_caster.request_aim(_hero_index, skill_index)
+	var slot: SkillCaster.Slot = _caster.get_slot(_hero_index)
+	if slot == null:
+		_button.text = "-"
+		_button.disabled = true
+		_cooldown_fill.visible = false
+		return
+	if not _caster.is_hero_alive(_hero_index):
+		_button.text = "쓰러짐"
+		_button.disabled = true
+		_button.modulate = Color.WHITE
+		_portrait.modulate = Color(0.45, 0.45, 0.5)
+		_cooldown_fill.visible = false
+		_auto_toggle.disabled = true
+		return
+	var cooling: bool = slot.cooldown_left > 0.0
+	if cooling:
+		_button.text = "%d초" % ceili(slot.cooldown_left)
+	elif slot.window_left > 0.0:
+		# 연속 사용: 제한 시간 안에 한 번 더 쓸 수 있다.
+		_button.text = "%d 한번더 %d" % [_hero_index + 1, ceili(slot.window_left)]
+	else:
+		_button.text = "%d 사용" % (_hero_index + 1)
+	# 자동이 켜져 있을 때와 쿨타임 중에는 누를 수 없다.
+	_button.disabled = slot.auto or cooling or not _caster.active
+	_auto_toggle.set_pressed_no_signal(slot.auto)
+	var selected: bool = _caster.is_aiming_slot(slot)
+	_button.modulate = COLOR_AIMING if selected else Color.WHITE
+	# 선택된(조준 중인) 영웅은 얼굴 자리도 밝게 표시한다.
+	_portrait.modulate = COLOR_PORTRAIT_SELECTED if selected else Color.WHITE
+	_cooldown_fill.visible = cooling
+	if cooling:
+		# 남은 쿨타임 비율만큼 오른쪽부터 덮는다. 다 차면 사라진다.
+		var ratio: float = clampf(slot.cooldown_left / slot.skill.cooldown, 0.0, 1.0)
+		_cooldown_fill.size = Vector2(_button.size.x * ratio, _button.size.y)
+		_cooldown_fill.position = Vector2(_button.size.x - _cooldown_fill.size.x, 0.0)

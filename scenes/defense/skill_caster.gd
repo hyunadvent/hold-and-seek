@@ -1,58 +1,82 @@
 class_name SkillCaster
 extends Node2D
-## 영웅 스킬의 쿨타임과 사용을 맡는다.
-## 자동이면 쿨타임마다 알아서 쓰고, 수동이면 스킬바 버튼을 누른 뒤 전장을 눌러 위치를 정한다.
+## 영웅 액티브 스킬의 쿨타임과 사용, 스킬 연출을 맡는다.
+## 자동 사용은 영웅마다 켜고 끈다. 켠 영웅은 쿨타임마다 알아서 쓰고,
+## 끈 영웅은 스킬바 버튼(숫자키)을 누른 뒤 스킬 종류에 맞게 대상을 정한다.
+##  - POINT: 전장을 눌러 위치 / HERO: 성벽 위 영웅을 눌러 대상 / DIRECTION: 전장을 눌러 방향
+##  - INSTANT: 누르는 즉시
 
-## 자동/수동이 바뀌거나 조준을 시작·취소할 때 보낸다.
+## 영웅의 자동 사용이 바뀌거나 조준을 시작·취소할 때 보낸다.
 signal state_changed
 
 const AIM_COLOR: Color = Color(1.0, 0.95, 0.6, 0.9)
 const AIM_FILL: Color = Color(1.0, 0.95, 0.6, 0.18)
-const BLAST_COLOR: Color = Color(1.0, 0.75, 0.3, 1.0)
-## 스킬이 터지는 연출 시간(초).
-const BLAST_TIME: float = 0.35
+const RANGE_COLOR: Color = Color(1.0, 1.0, 1.0, 0.25)
+const HERO_TARGET_COLOR: Color = Color(0.5, 1.0, 0.55)
+## 연출 시간(초).
+const FLASH_TIME: float = 0.35
+const SCREEN_FLASH_TIME: float = 0.5
+## 선택된 영웅 이펙트: 색, 테두리가 깜빡이는 빠르기(초당 횟수), 머리 위 표식이 흔들리는 빠르기.
+const SELECT_COLOR: Color = Color(1.0, 0.9, 0.35)
+const SELECT_PULSE_HZ: float = 2.0
+const SELECT_BOB_HZ: float = 1.5
+## 방향 스킬 조준선 길이(px).
+const DIRECTION_PREVIEW_LENGTH: float = 1000.0
 
 
-## 스킬바 한 칸 (영웅 하나의 스킬 하나).
+## 스킬바 한 칸 (영웅 하나의 액티브 스킬).
 class Slot:
 	var hero_index: int
-	var skill_index: int
 	var skill: SkillData
+	var stage: HeroRules.Stage
 	var cooldown_left: float = 0.0
+	## 이 영웅이 스킬을 자동으로 쓰는지. 처음에는 꺼져 있다(수동).
+	var auto: bool = false
+	## 연속 사용 스킬: 남은 사용 횟수와, 다음 사용까지 남은 제한 시간.
+	var charges_left: int = 1
+	var window_left: float = 0.0
 
-	func _init(hero: int, index: int, data: SkillData) -> void:
+	func _init(hero: int, data: SkillData, skill_stage: HeroRules.Stage) -> void:
 		hero_index = hero
-		skill_index = index
 		skill = data
+		stage = skill_stage
+		charges_left = maxi(data.charges, 1)
 
 
-var auto_mode: bool = true
 ## 전투 중일 때만 쿨타임이 돌고 스킬을 쓸 수 있다.
 var active: bool = false
 
 var _slots: Array[Slot] = []
 var _monsters: Array[Monster] = []
+var _squad: HeroSquad
 var _aiming: Slot = null
 var _aim_point: Vector2 = Vector2.ZERO
-## 터지는 연출: [위치, 반지름, 남은 시간]
-var _blasts: Array[Array] = []
+## 연출: {kind, 남은 시간, ...}
+var _flashes: Array[Dictionary] = []
+## 선택 이펙트의 깜빡임·흔들림에 쓰는 시간.
+var _effect_time: float = 0.0
 
 
-func setup(heroes: Array[HeroData], monsters: Array[Monster]) -> void:
+## 영웅마다 지금 레벨의 액티브 스킬(기본/부여효과/진화) 하나가 칸이 된다.
+func setup(heroes: Array[HeroData], monsters: Array[Monster], rules: HeroRules, squad: HeroSquad) -> void:
 	_monsters = monsters
+	_squad = squad
 	for hero_index: int in heroes.size():
 		var hero: HeroData = heroes[hero_index]
-		for skill_index: int in hero.skills.size():
-			var skill: SkillData = hero.skills[skill_index]
-			if skill != null:
-				_slots.append(Slot.new(hero_index, skill_index, skill))
+		if hero.skill == null:
+			continue
+		_slots.append(Slot.new(hero_index, hero.get_active_skill(rules), rules.get_stage(hero.level)))
 
 
-func get_slot(hero_index: int, skill_index: int) -> Slot:
+func get_slot(hero_index: int) -> Slot:
 	for slot: Slot in _slots:
-		if slot.hero_index == hero_index and slot.skill_index == skill_index:
+		if slot.hero_index == hero_index:
 			return slot
 	return null
+
+
+func is_hero_alive(hero_index: int) -> bool:
+	return _squad.is_alive(hero_index)
 
 
 func is_aiming_slot(slot: Slot) -> bool:
@@ -63,19 +87,32 @@ func is_aiming() -> bool:
 	return _aiming != null
 
 
-func set_auto_mode(value: bool) -> void:
-	auto_mode = value
-	_aiming = null
-	queue_redraw()
+## 영웅 한 명의 자동 사용을 켜고 끈다. 그 영웅을 조준하던 중이면 조준을 취소한다.
+func set_auto(hero_index: int, value: bool) -> void:
+	var slot: Slot = get_slot(hero_index)
+	if slot == null:
+		return
+	slot.auto = value
+	if _aiming == slot:
+		_aiming = null
+		queue_redraw()
 	state_changed.emit()
 
 
-## 수동일 때 스킬바 버튼을 누르면 조준을 시작한다. 같은 버튼을 다시 누르면 취소한다.
-func request_aim(hero_index: int, skill_index: int) -> void:
-	if auto_mode or not active:
+func _is_ready(slot: Slot) -> bool:
+	return active and slot.cooldown_left <= 0.0 and _squad.is_alive(slot.hero_index)
+
+
+## 자동을 끈 영웅의 스킬바 버튼(숫자키)을 누르면 조준을 시작한다. 같은 버튼을 다시 누르면 취소한다.
+## 즉시 시전 스킬은 조준 없이 바로 쓴다.
+func request_aim(hero_index: int) -> void:
+	var slot: Slot = get_slot(hero_index)
+	if slot == null or slot.auto or not _is_ready(slot):
 		return
-	var slot: Slot = get_slot(hero_index, skill_index)
-	if slot == null or slot.cooldown_left > 0.0:
+	if slot.skill.targeting == SkillData.Targeting.INSTANT:
+		_aiming = null
+		_cast(slot, _squad.get_front_point(hero_index), Vector2.UP, -1)
+		state_changed.emit()
 		return
 	_aiming = null if _aiming == slot else slot
 	queue_redraw()
@@ -87,12 +124,26 @@ func update_aim(point: Vector2) -> void:
 	queue_redraw()
 
 
+## 조준 중에 전장(또는 영웅)을 누르면 스킬을 쓴다. 대상이 맞지 않으면 조준을 그대로 둔다.
 func confirm_aim(point: Vector2) -> void:
 	if _aiming == null:
 		return
 	var slot: Slot = _aiming
+	var origin: Vector2 = _squad.get_front_point(slot.hero_index)
+	match slot.skill.targeting:
+		SkillData.Targeting.POINT:
+			_cast(slot, _clamp_to_range(slot, point), Vector2.UP, -1)
+		SkillData.Targeting.HERO:
+			var target: int = _squad.hero_at_point(point)
+			if target < 0:
+				return
+			_cast(slot, _squad.get_front_point(target), Vector2.UP, target)
+		SkillData.Targeting.DIRECTION:
+			if origin.distance_to(point) < 1.0:
+				return
+			_cast(slot, origin, origin.direction_to(point), -1)
 	_aiming = null
-	_cast(slot, point)
+	queue_redraw()
 	state_changed.emit()
 
 
@@ -104,53 +155,193 @@ func cancel_aim() -> void:
 	state_changed.emit()
 
 
+## 연출 (효과 부품이 부른다).
+func add_circle_flash(point: Vector2, radius: float, color: Color) -> void:
+	_flashes.append({"kind": "circle", "point": point, "radius": radius, "color": color,
+			"time": FLASH_TIME, "duration": FLASH_TIME})
+
+
+func add_ring_flash(point: Vector2, radius: float, color: Color) -> void:
+	_flashes.append({"kind": "ring", "point": point, "radius": radius, "color": color,
+			"time": FLASH_TIME, "duration": FLASH_TIME})
+
+
+func add_line_flash(from: Vector2, to: Vector2, width: float, color: Color) -> void:
+	_flashes.append({"kind": "line", "from": from, "to": to, "width": width, "color": color,
+			"time": FLASH_TIME, "duration": FLASH_TIME})
+
+
+func add_screen_flash(color: Color) -> void:
+	_flashes.append({"kind": "screen", "color": color,
+			"time": SCREEN_FLASH_TIME, "duration": SCREEN_FLASH_TIME})
+
+
+func _clamp_to_range(slot: Slot, point: Vector2) -> Vector2:
+	var reach: float = slot.skill.get_cast_range_px()
+	if reach <= 0.0:
+		return point
+	var origin: Vector2 = _squad.get_front_point(slot.hero_index)
+	if origin.distance_to(point) <= reach:
+		return point
+	return origin + origin.direction_to(point) * reach
+
+
+func _cast(slot: Slot, point: Vector2, direction: Vector2, target_hero: int) -> void:
+	var context: SkillContext = SkillContext.new()
+	context.caster_index = slot.hero_index
+	context.origin = _squad.get_front_point(slot.hero_index)
+	context.point = point
+	context.direction = direction
+	context.target_hero = target_hero
+	context.monsters = _monsters
+	context.squad = _squad
+	context.fx = self
+	context.damage_multiplier = _squad.get_skill_multiplier()
+	slot.skill.cast(context)
+
+	if slot.skill.charges > 1:
+		slot.charges_left -= 1
+		if slot.charges_left > 0:
+			# 연속 사용: 제한 시간 안에 한 번 더 쓸 수 있다. 쿨타임은 아직 돌지 않는다.
+			slot.window_left = slot.skill.charge_window
+			queue_redraw()
+			return
+	_start_cooldown(slot)
+	queue_redraw()
+
+
+func _start_cooldown(slot: Slot) -> void:
+	slot.cooldown_left = slot.skill.cooldown
+	slot.charges_left = maxi(slot.skill.charges, 1)
+	slot.window_left = 0.0
+
+
 func _process(delta: float) -> void:
-	_update_blasts(delta)
+	_update_flashes(delta)
+	if _aiming != null:
+		# 선택 이펙트가 깜빡이고 영웅을 따라 움직이도록 계속 다시 그린다.
+		_effect_time += delta
+		queue_redraw()
+		if not _squad.is_alive(_aiming.hero_index):
+			cancel_aim()
 	if not active:
 		return
 	for slot: Slot in _slots:
 		slot.cooldown_left = maxf(slot.cooldown_left - delta, 0.0)
-		if auto_mode and slot.cooldown_left <= 0.0:
-			var target: Monster = _find_auto_target()
-			if target != null:
-				_cast(slot, target.get_center())
+		if slot.window_left > 0.0:
+			slot.window_left -= delta
+			if slot.window_left <= 0.0:
+				# 제한 시간 안에 다시 쓰지 않으면 쿨타임이 돈다.
+				_start_cooldown(slot)
+		if slot.auto and _is_ready(slot):
+			_auto_cast(slot)
 
 
-## 자동 조준 (임시): 성벽에 가장 가까운 몬스터를 노린다.
-func _find_auto_target() -> Monster:
+## 자동 사용 (임시 규칙). 쓸 대상이 없으면 기다린다.
+##  - POINT, DIRECTION: 성벽에 가장 가까운 몬스터 (POINT는 사거리 안)
+##  - INSTANT: 전장에 몬스터가 있으면
+##  - HERO: 체력 비율이 가장 낮은 다친 영웅
+func _auto_cast(slot: Slot) -> void:
+	var origin: Vector2 = _squad.get_front_point(slot.hero_index)
+	match slot.skill.targeting:
+		SkillData.Targeting.INSTANT:
+			if not _monsters.is_empty():
+				_cast(slot, origin, Vector2.UP, -1)
+		SkillData.Targeting.HERO:
+			var target: int = _squad.most_injured()
+			if target >= 0:
+				_cast(slot, _squad.get_front_point(target), Vector2.UP, target)
+		SkillData.Targeting.POINT:
+			var monster: Monster = _closest_to_wall(origin, slot.skill.get_cast_range_px())
+			if monster != null:
+				_cast(slot, monster.get_center(), Vector2.UP, -1)
+		SkillData.Targeting.DIRECTION:
+			var monster: Monster = _closest_to_wall(origin, 0.0)
+			if monster != null:
+				_cast(slot, origin, origin.direction_to(monster.get_center()), -1)
+
+
+func _closest_to_wall(origin: Vector2, reach: float) -> Monster:
 	var best: Monster = null
 	for monster: Monster in _monsters:
+		if reach > 0.0 and origin.distance_to(monster.get_center()) > reach:
+			continue
 		if best == null or monster.position.y > best.position.y:
 			best = monster
 	return best
 
 
-func _cast(slot: Slot, point: Vector2) -> void:
-	slot.cooldown_left = slot.skill.cooldown
-	slot.skill.cast(point, _monsters)
-	_blasts.append([point, slot.skill.get_aim_radius(), BLAST_TIME])
-	queue_redraw()
-
-
-func _update_blasts(delta: float) -> void:
-	if _blasts.is_empty():
+func _update_flashes(delta: float) -> void:
+	if _flashes.is_empty():
 		return
-	for blast: Array in _blasts:
-		blast[2] -= delta
-	_blasts = _blasts.filter(func(blast: Array) -> bool: return blast[2] > 0.0)
+	for flash: Dictionary in _flashes:
+		flash["time"] = float(flash["time"]) - delta
+	_flashes = _flashes.filter(func(flash: Dictionary) -> bool: return float(flash["time"]) > 0.0)
 	queue_redraw()
 
 
 func _draw() -> void:
-	for blast: Array in _blasts:
-		var point: Vector2 = blast[0]
-		var radius: float = blast[1]
-		var t: float = 1.0 - float(blast[2]) / BLAST_TIME
-		var color: Color = BLAST_COLOR
-		color.a = 1.0 - t
-		draw_circle(point, radius * (0.6 + 0.4 * t), Color(color, color.a * 0.35))
-		draw_arc(point, radius, 0.0, TAU, 32, color, 1.0)
+	for flash: Dictionary in _flashes:
+		_draw_flash(flash)
 	if _aiming != null:
-		var radius: float = _aiming.skill.get_aim_radius()
-		draw_circle(_aim_point.round(), radius, AIM_FILL)
-		draw_arc(_aim_point.round(), radius, 0.0, TAU, 32, AIM_COLOR, 1.0)
+		_draw_aim(_aiming)
+
+
+func _draw_flash(flash: Dictionary) -> void:
+	var t: float = 1.0 - float(flash["time"]) / float(flash["duration"])
+	var color: Color = flash["color"]
+	var alpha: float = 1.0 - t
+	match String(flash["kind"]):
+		"circle":
+			var radius: float = flash["radius"]
+			draw_circle(flash["point"], radius * (0.6 + 0.4 * t), Color(color, alpha * 0.35))
+			draw_arc(flash["point"], radius, 0.0, TAU, 32, Color(color, alpha), 1.0)
+		"ring":
+			draw_arc(flash["point"], float(flash["radius"]) * (0.3 + 0.7 * t), 0.0, TAU, 48,
+					Color(color, alpha), 1.0)
+		"line":
+			draw_line(flash["from"], flash["to"], Color(color, alpha), float(flash["width"]))
+		"screen":
+			draw_rect(Rect2(0, Battlefield.FOREST_TOP, Battlefield.SCREEN_WIDTH,
+					Battlefield.WALL_BOTTOM - Battlefield.FOREST_TOP), Color(color, alpha * 0.18))
+
+
+func _draw_aim(slot: Slot) -> void:
+	_draw_selected_hero(slot.hero_index)
+	var origin: Vector2 = _squad.get_front_point(slot.hero_index)
+	var mouse: Vector2 = _aim_point.round()
+	match slot.skill.targeting:
+		SkillData.Targeting.POINT:
+			var reach: float = slot.skill.get_cast_range_px()
+			if reach > 0.0:
+				draw_arc(origin, reach, PI, TAU, 48, RANGE_COLOR, 1.0)
+			var point: Vector2 = _clamp_to_range(slot, mouse).round()
+			var radius: float = slot.skill.get_aim_radius_px()
+			draw_dashed_line(origin, point, Color(SELECT_COLOR, 0.6), 1.0, 3.0)
+			draw_circle(point, radius, AIM_FILL)
+			draw_arc(point, radius, 0.0, TAU, 32, AIM_COLOR, 1.0)
+		SkillData.Targeting.HERO:
+			var target: int = _squad.hero_at_point(mouse)
+			if target >= 0:
+				var body: Rect2 = _squad.get_body_rect(target)
+				draw_rect(body.grow(2.0), HERO_TARGET_COLOR, false, 1.0)
+				draw_dashed_line(origin, Vector2(body.get_center().x, body.position.y),
+						Color(HERO_TARGET_COLOR, 0.7), 1.0, 3.0)
+		SkillData.Targeting.DIRECTION:
+			if origin.distance_to(mouse) >= 1.0:
+				var to: Vector2 = origin + origin.direction_to(mouse) * DIRECTION_PREVIEW_LENGTH
+				draw_line(origin, to, AIM_FILL, maxf(slot.skill.get_line_width_px(), 1.0))
+				draw_dashed_line(origin, to, AIM_COLOR, 1.0, 4.0)
+
+
+## 조준 중인(선택된) 영웅 표시: 깜빡이는 테두리 + 머리 위에서 흔들리는 표식.
+func _draw_selected_hero(hero_index: int) -> void:
+	var body: Rect2 = _squad.get_body_rect(hero_index)
+	var pulse: float = 0.55 + 0.45 * sin(_effect_time * TAU * SELECT_PULSE_HZ)
+	draw_rect(body.grow(2.0), Color(SELECT_COLOR, pulse), false, 1.0)
+	draw_rect(body.grow(3.0), Color(SELECT_COLOR, pulse * 0.4), false, 1.0)
+	var bob: float = roundf(sin(_effect_time * TAU * SELECT_BOB_HZ) * 1.5)
+	var tip: Vector2 = Vector2(body.get_center().x, body.position.y - 4.0 + bob)
+	draw_colored_polygon(PackedVector2Array([
+		tip, tip + Vector2(-4.0, -5.0), tip + Vector2(4.0, -5.0)
+	]), SELECT_COLOR)

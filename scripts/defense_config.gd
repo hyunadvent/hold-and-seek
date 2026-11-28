@@ -4,6 +4,10 @@ extends Resource
 
 ## 이번 디펜스에 배치하는 영웅들 (1~5명). 성벽 가운데를 기준으로 좌우 대칭으로 선다.
 @export var heroes: Array[HeroData] = []
+## 모든 영웅에게 공통인 규칙 (스킬 해금 레벨 등).
+@export var hero_rules: HeroRules
+## 속성 몬스터가 자기와 같은 속성의 공격을 받을 때 받는 비율 (0.7 = 70%).
+@export var same_element_damage_rate: float = 0.7
 ## 성벽 최대 내구도.
 @export var wall_max_hp: int = 100
 ## 나오는 몬스터 (웨이브 구성이 정해지기 전까지 한 종류만).

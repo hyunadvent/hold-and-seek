@@ -1,6 +1,6 @@
 class_name Arrow
 extends Node2D
-## 병력이 쏜 화살. 화면 밖 좌우 성벽에서 날아와 목표 몬스터를 맞힌다.
+## 병력이 쏜 화살 (무속성). 화면 밖 좌우 성벽에서 날아와 목표 몬스터를 맞힌다.
 
 const LENGTH: float = 10.0
 const COLOR_SHAFT: Color = Color("f2e6c8")
@@ -26,7 +26,7 @@ func _process(delta: float) -> void:
 	var goal: Vector2 = _target.get_center()
 	var step: float = _speed * delta
 	if position.distance_to(goal) <= step:
-		_target.take_damage(_damage, true)
+		_target.take_damage(_damage, Element.Type.NONE, true)
 		queue_free()
 		return
 	_direction = position.direction_to(goal)

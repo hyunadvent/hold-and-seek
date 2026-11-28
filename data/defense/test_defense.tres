@@ -1,24 +1,22 @@
-[gd_resource type="Resource" script_class="DefenseConfig" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="DefenseConfig" format=3]
 
 [ext_resource type="Script" path="res://scripts/defense_config.gd" id="1_config"]
 [ext_resource type="Resource" path="res://data/monsters/test_monster_a.tres" id="2_monster"]
-
 [ext_resource type="Resource" path="res://data/monsters/speed_table.tres" id="3_speed"]
+[ext_resource type="Resource" path="res://data/heroes/chris.tres" id="3_svxwm"]
+[ext_resource type="Resource" path="res://data/heroes/louis.tres" id="4_3y0fl"]
 [ext_resource type="Resource" path="res://data/defense/troops.tres" id="4_troops"]
-
+[ext_resource type="Resource" path="res://data/heroes/merlin.tres" id="5_alxji"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_hero_script"]
-[ext_resource type="Resource" path="res://data/heroes/test_hero_a.tres" id="6_hero_a"]
+[ext_resource type="Resource" path="res://data/heroes/claire.tres" id="6_06sd8"]
+[ext_resource type="Resource" path="res://data/heroes/charles.tres" id="7_vdepk"]
+[ext_resource type="Resource" path="res://data/heroes/hero_rules.tres" id="11_rules"]
 
 [resource]
 script = ExtResource("1_config")
-heroes = Array[ExtResource("5_hero_script")]([ExtResource("6_hero_a")])
-obstacle_count = 5
-obstacle_length = 48.0
-obstacle_thickness = 6.0
-obstacle_slow_multiplier = 0.7
-troop_count = 20
+heroes = Array[ExtResource("5_hero_script")]([ExtResource("3_svxwm"), ExtResource("4_3y0fl"), ExtResource("5_alxji"), ExtResource("6_06sd8"), ExtResource("7_vdepk")])
+hero_rules = ExtResource("11_rules")
+monster = ExtResource("2_monster")
 troops = ExtResource("4_troops")
 speed_table = ExtResource("3_speed")
-wall_max_hp = 100
-monster = ExtResource("2_monster")
-spawn_interval = 0.42
+spawn_interval = 0.14
