@@ -17,3 +17,18 @@ func set_kills(kills: int) -> void:
 
 func set_troops(troops: int) -> void:
 	_troops_label.text = "병력 %d" % troops
+
+
+func set_round(round_number: int) -> void:
+	$Items/Round.text = "판 %d" % round_number
+
+
+## 웨이브 번호와 남은 몬스터 수.
+func set_wave(wave_number: int, remaining: int) -> void:
+	$Items/Wave.text = "웨이브 %d: 남은 %d" % [wave_number, remaining]
+
+
+func set_time(seconds: float) -> void:
+	var total: int = int(seconds)
+	@warning_ignore("integer_division")
+	$Items/Time.text = "시간 %d:%02d" % [total / 60, total % 60]

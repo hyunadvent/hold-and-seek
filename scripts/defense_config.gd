@@ -8,6 +8,15 @@ extends Resource
 @export var hero_rules: HeroRules
 ## 속성 몬스터가 자기와 같은 속성의 공격을 받을 때 받는 비율 (0.7 = 70%).
 @export var same_element_damage_rate: float = 0.7
+## 웨이브 형태: 모든 몬스터 없애기 / 타임어택(아직 만들지 않았다).
+enum WaveType { KILL_ALL, TIME_ATTACK }
+@export var wave_type: WaveType = WaveType.KILL_ALL
+## 모든 몬스터 없애기: 이 웨이브에 나오는 몬스터 수.
+@export var monster_count: int = 0
+## 타임어택: 버텨야 하는 시간(초). (아직 쓰지 않는다)
+@export var time_limit: float = 0.0
+## 점수와 이동 칸수 계산.
+@export var score_rules: ScoreRules
 ## 성벽 최대 내구도.
 @export var wall_max_hp: int = 100
 ## 나오는 몬스터 (웨이브 구성이 정해지기 전까지 한 종류만).

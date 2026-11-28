@@ -11,11 +11,15 @@
 [ext_resource type="Resource" path="res://data/heroes/claire.tres" id="6_06sd8"]
 [ext_resource type="Resource" path="res://data/heroes/charles.tres" id="7_vdepk"]
 [ext_resource type="Resource" path="res://data/heroes/hero_rules.tres" id="11_rules"]
+[ext_resource type="Resource" path="res://data/defense/score_rules.tres" id="12_score"]
 
 [resource]
 script = ExtResource("1_config")
 heroes = Array[ExtResource("5_hero_script")]([ExtResource("3_svxwm"), ExtResource("4_3y0fl"), ExtResource("5_alxji"), ExtResource("6_06sd8"), ExtResource("7_vdepk")])
 hero_rules = ExtResource("11_rules")
+wave_type = 0
+monster_count = 300
+score_rules = ExtResource("12_score")
 monster = ExtResource("2_monster")
 troops = ExtResource("4_troops")
 speed_table = ExtResource("3_speed")

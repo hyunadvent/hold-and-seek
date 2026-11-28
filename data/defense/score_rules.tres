@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ScoreRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/score_rules.gd" id="1_score"]
+
+[resource]
+script = ExtResource("1_score")
+kill_points = 10
+wall_percent_points = 5
+par_time = 150.0
+time_points_per_second = 2
+points_per_cell = 100

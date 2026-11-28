@@ -1,0 +1,29 @@
+class_name ResultPanel
+extends PanelContainer
+## 웨이브가 끝났을 때의 결과 화면: 승리/패배, 점수 내역, 탐색 이동 칸수.
+
+## "다시 하기"를 누르면 보낸다.
+signal restart_requested
+
+const COLOR_WIN: Color = Color(1.0, 0.85, 0.35)
+const COLOR_LOSE: Color = Color(1.0, 0.45, 0.4)
+
+@onready var _title: Label = $Rows/Title
+@onready var _reason: Label = $Rows/Reason
+@onready var _details: Label = $Rows/Details
+@onready var _cells: Label = $Rows/Cells
+@onready var _restart: Button = $Rows/Restart
+
+
+func _ready() -> void:
+	hide()
+	_restart.pressed.connect(func() -> void: restart_requested.emit())
+
+
+func show_result(won: bool, reason: String, details: PackedStringArray, cells: int) -> void:
+	_title.text = "승리" if won else "패배"
+	_title.modulate = COLOR_WIN if won else COLOR_LOSE
+	_reason.text = reason
+	_details.text = "\n".join(details)
+	_cells.text = "탐색 이동 칸수: %d" % cells
+	show()

@@ -2,7 +2,7 @@ extends Control
 ## 디펜스 한 판의 진행: 장애물 배치 단계 → 웨이브.
 ## 웨이브에서는 몬스터를 내보내고, 병력이 화살을 쏘고, 성벽 내구도와 처치 수를 관리한다.
 
-enum Phase { PLACEMENT, WAVE }
+enum Phase { PLACEMENT, WAVE, RESULT }
 
 ## 병력(궁수)은 화면에 보이지 않는 양옆 성벽 위에 절반씩 서 있다.
 ## 화면 끝에서 FIRST_MARGIN만큼 떨어진 곳부터 SPACING 간격으로 바깥쪽으로 퍼져 있다.
@@ -19,6 +19,11 @@ var _phase: Phase = Phase.PLACEMENT
 var _wall_hp: int = 0
 var _kills: int = 0
 var _spawn_timer: float = 0.0
+## 이번 웨이브에 나온 몬스터 수와 웨이브 시작 후 지난 시간(초).
+var _spawned: int = 0
+var _elapsed: float = 0.0
+## 마지막 웨이브 결과 (시험과 이후 단계에서 쓴다).
+var last_result: Dictionary = {}
 var _monsters: Array[Monster] = []
 ## 옮기려고 고른 영웅 (없으면 -1). 사다리를 누르면 내려가거나 올라가고,
 ## 전장에 있는 영웅은 전장을 누르면 그리로 걸어간다.
@@ -36,6 +41,7 @@ var _archer_timer: Array[float] = []
 @onready var _placement_panel: Control = $PlacementPanel
 @onready var _placement_info: Label = $PlacementPanel/Rows/Info
 @onready var _start_button: Button = $PlacementPanel/Rows/StartButton
+@onready var _result_panel: ResultPanel = $ResultPanel
 
 
 func _ready() -> void:
@@ -43,12 +49,20 @@ func _ready() -> void:
 	_hud.set_wall_hp(_wall_hp, config.wall_max_hp)
 	_hud.set_kills(_kills)
 	_hud.set_troops(config.troop_count)
+	_hud.set_round(1)
+	_hud.set_wave(1, config.monster_count)
+	_hud.set_time(0.0)
+	_result_panel.restart_requested.connect(func() -> void: get_tree().reload_current_scene())
+	if config.wave_type != DefenseConfig.WaveType.KILL_ALL:
+		push_warning("타임어택 웨이브는 아직 만들지 않았다. 모든 몬스터 없애기로 진행한다.")
 	_place_archers()
 
 	_battlefield.set_hero_count(config.heroes.size())
 	_battlefield.set_movement_rules(Units.to_px(config.hero_rules.run_speed), config.hero_rules.climb_time, config.hero_rules.field_scale)
 	_squad.setup(config.heroes, _monsters)
 	_squad.hero_died.connect(func(hero_index: int) -> void:
+		if _squad.get_state(hero_index).data.is_protagonist:
+			_end_wave(false, "주인공이 쓰러졌습니다")
 		if hero_index == _move_selected:
 			_set_move_selected(-1))
 	_caster.setup(config.heroes, _monsters, config.hero_rules, _squad)
@@ -69,10 +83,17 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _phase != Phase.WAVE:
 		return
+	_elapsed += delta
+	_hud.set_time(_elapsed)
 	_spawn_timer += delta
-	if _spawn_timer >= config.spawn_interval:
+	if _spawned < config.monster_count and _spawn_timer >= config.spawn_interval:
 		_spawn_timer -= config.spawn_interval
+		_spawned += 1
 		_spawn_monster()
+	# 모든 몬스터 없애기: 다 나오고 다 처치하면 승리.
+	if _spawned >= config.monster_count and _monsters.is_empty():
+		_end_wave(true, "모든 몬스터를 처치했습니다")
+		return
 	_update_archers(delta)
 
 
@@ -80,6 +101,8 @@ func _process(delta: float) -> void:
 ## 웨이브: 수동 스킬을 조준 중이면 전장을 눌러 위치를 정하고, 오른쪽 클릭으로 취소한다.
 ## 좌표는 640x360 기준이다.
 func _gui_input(event: InputEvent) -> void:
+	if _phase == Phase.RESULT:
+		return
 	if _phase == Phase.WAVE:
 		if _caster.is_aiming():
 			_set_move_selected(-1)
@@ -166,6 +189,8 @@ func _set_move_selected(hero_index: int) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
 	if key == null or not key.pressed or key.echo:
+		return
+	if _phase == Phase.RESULT:
 		return
 	if _phase == Phase.WAVE:
 		if key.keycode == KEY_ESCAPE:
@@ -306,9 +331,52 @@ func _fire_arrow(archer_x: float, target: Monster) -> void:
 func _on_monster_attacked(damage: int) -> void:
 	_wall_hp = maxi(_wall_hp - damage, 0)
 	_hud.set_wall_hp(_wall_hp, config.wall_max_hp)
+	if _wall_hp <= 0:
+		_end_wave(false, "성벽이 무너졌습니다")
 
 
 func _on_monster_died(monster: Monster) -> void:
 	_monsters.erase(monster)
 	_kills += 1
 	_hud.set_kills(_kills)
+	_hud.set_wave(1, config.monster_count - _kills)
+
+
+## 웨이브를 끝낸다: 전장을 멈추고 점수와 탐색 이동 칸수를 결과 화면에 보인다.
+## 패배하면 이동 칸수는 0이다.
+func _end_wave(won: bool, reason: String) -> void:
+	if _phase == Phase.RESULT:
+		return
+	_phase = Phase.RESULT
+	_caster.cancel_aim()
+	_set_move_selected(-1)
+	_caster.active = false
+	_squad.active = false
+	# 몬스터, 화살, 영웅 움직임을 모두 멈춘다.
+	_battlefield.process_mode = Node.PROCESS_MODE_DISABLED
+
+	var rules: ScoreRules = config.score_rules
+	var kill_score: int = rules.get_kill_score(_kills)
+	var wall_score: int = rules.get_wall_score(_wall_hp, config.wall_max_hp)
+	var time_score: int = rules.get_time_score(_elapsed)
+	var score: int = kill_score + wall_score + time_score if won else 0
+	var cells: int = rules.get_cells(score) if won else 0
+	var total: int = int(_elapsed)
+	@warning_ignore("integer_division")
+	var details: PackedStringArray = [
+		"처치 %d  →  %d점" % [_kills, kill_score],
+		"남은 성벽 내구도 %d / %d  →  %d점" % [_wall_hp, config.wall_max_hp, wall_score],
+		"걸린 시간 %d:%02d  →  %d점" % [total / 60, total % 60, time_score],
+		"점수 %d" % score,
+	]
+	if not won:
+		# 패배하면 점수가 없으므로 항목별 점수 없이 기록만 보인다.
+		details = [
+			"처치 %d" % _kills,
+			"남은 성벽 내구도 %d / %d" % [_wall_hp, config.wall_max_hp],
+			"버틴 시간 %d:%02d" % [total / 60, total % 60],
+			"점수 0 (패배)",
+		]
+	last_result = {"won": won, "reason": reason, "kills": _kills, "wall_hp": _wall_hp,
+			"elapsed": _elapsed, "score": score, "cells": cells}
+	_result_panel.show_result(won, reason, details, cells)
