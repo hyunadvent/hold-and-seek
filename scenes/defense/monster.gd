@@ -95,6 +95,9 @@ func take_damage(damage: float, element: Element.Type, was_reserved: bool) -> fl
 	if _hp <= 0.0:
 		died.emit(self)
 		queue_free()
+	elif _data is BossData:
+		# 보스 체력 막대를 바로 다시 그린다.
+		queue_redraw()
 	return dealt
 
 
