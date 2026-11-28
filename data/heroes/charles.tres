@@ -64,6 +64,7 @@ role = "궁수"
 grade = 2
 level = 10
 max_hp = 700.0
+move_speed = 15.0
 color = Color(0.239, 0.541, 0.290, 1)
 basic_attack = SubResource("Resource_47bsi")
 skill = SubResource("Resource_t06uc")

@@ -9,6 +9,8 @@ signal hero_died(hero_index: int)
 signal hero_number(point: Vector2, amount: float, is_heal: bool)
 
 ## 체력 막대 (연출 값).
+## 원거리 영웅이 성벽에 붙은 몬스터를 쫓을 때 사거리의 몇 배 거리에서 멈추는지 (끝에 걸리지 않게 조금 안쪽).
+const RANGED_CHASE_MARGIN: float = 0.85
 const HP_BAR_HEIGHT: float = 2.0
 const COLOR_HP_BACK: Color = Color(0.1, 0.1, 0.12, 0.9)
 const COLOR_HP: Color = Color("5fd35f")
@@ -262,14 +264,17 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## 근접 영웅: 성벽에 몬스터가 붙어 있으면 자기 자리를 떠나 그 몬스터에게 걸어가고,
+## 근접 영웅(원거리 영웅은 _update_ranged_chase): 성벽에 몬스터가 붙어 있으면 자기 자리를 떠나 그 몬스터에게 걸어가고,
 ## 붙어 있는 몬스터가 없으면 자기 자리로 돌아간다.
 ## 우선순위: 지금 서 있는 곳이 아니라 자기 자리(원래 위치)에서 가장 가까운 몬스터.
 func _update_melee_chase() -> void:
 	for i: int in _heroes.size():
 		var state: HeroState = _heroes[i]
 		var attack: BasicAttackData = state.data.basic_attack
-		if attack == null or attack.kind != BasicAttackData.Kind.MELEE:
+		if attack == null:
+			continue
+		if attack.kind != BasicAttackData.Kind.MELEE:
+			_update_ranged_chase(i)
 			continue
 		if not state.alive:
 			_battlefield().clear_hero_chase(i)
@@ -288,6 +293,40 @@ func _update_melee_chase() -> void:
 			_battlefield().set_hero_chase(i, target.position.x, Units.to_px(state.data.move_speed))
 		else:
 			_battlefield().clear_hero_chase(i)
+
+
+## 원거리 영웅: 성벽에 몬스터가 붙어 있는데 사거리 밖이면, 성벽 위를 걸어 사거리가 닿는 곳까지 간다.
+## 사거리 안에 들어오면 그 자리에 서서 쏘고, 성벽에 붙은 몬스터가 없으면 자기 자리로 돌아간다.
+## 노리는 몬스터: 근접 영웅과 같이 자기 자리에서 가장 가까운, 성벽에 붙은 몬스터.
+func _update_ranged_chase(i: int) -> void:
+	var state: HeroState = _heroes[i]
+	if not state.alive:
+		_battlefield().clear_hero_chase(i)
+		return
+	if not _battlefield().is_hero_on_wall(i):
+		return
+	var home_x: float = _battlefield().get_hero_x(i)
+	var target: Monster = null
+	for monster: Monster in _monsters:
+		if monster.position.y < Battlefield.WALL_TOP - 0.5:
+			continue
+		if target == null or absf(monster.position.x - home_x) < absf(target.position.x - home_x):
+			target = monster
+	if target == null:
+		_battlefield().clear_hero_chase(i)
+		return
+	var origin: Vector2 = get_front_point(i)
+	var center: Vector2 = target.get_center()
+	var reach: float = Units.to_px(state.data.basic_attack.attack_range) + target.get_radius()
+	if origin.distance_to(center) <= reach:
+		# 이미 닿는다: 지금 자리에 선다.
+		_battlefield().set_hero_chase(i, origin.x, Units.to_px(state.data.move_speed))
+		return
+	# 닿는 곳: 몬스터에서 가로로 (사거리에 조금 여유를 둔) 만큼 떨어진 자리.
+	var dy: float = absf(center.y - origin.y)
+	var dx: float = sqrt(maxf(reach * reach - dy * dy, 0.0)) * RANGED_CHASE_MARGIN
+	var side: float = signf(origin.x - center.x) if not is_zero_approx(origin.x - center.x) else 1.0
+	_battlefield().set_hero_chase(i, center.x + side * dx, Units.to_px(state.data.move_speed))
 
 
 func _update_attacks(delta: float) -> void:
