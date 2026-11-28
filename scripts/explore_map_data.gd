@@ -22,7 +22,8 @@ extends Resource
 ## 첫 디펜스를 하는 성채: 왼쪽 사다리 아래(성벽 앞 들판) 칸. 맵 위쪽, 멀린 칸에서 왼쪽 10칸·아래 20칸.
 ## 이 칸을 기준으로 디펜스 화면이 place_scale배로 맵 위에 그려진다. 디펜스가 끝난 뒤 탐색은 여기서 시작한다.
 @export var first_wall: Vector2i = Vector2i.ZERO
-## 최후의 성채: 첫 성채처럼 왼쪽 사다리 아래(성벽 앞 들판) 칸. 디펜스 장소가 맵 가장 아래 가운데에 오도록 놓는다.
+## 최후의 성채: 첫 성채처럼 왼쪽 사다리 아래(성벽 앞 들판) 칸. 디펜스 장소가 맵 가장 아래 가운데에 오도록 놓는다
+## (첫 성채에서 오른쪽 35칸이 되도록 첫 성채 쪽을 맞춘다).
 @export var last_wall: Vector2i = Vector2i.ZERO
 ## 첫 성채 뒤쪽(성 안쪽) 사다리를 내려온 칸. 후퇴는 여기서 걷기 시작한다.
 @export var first_wall_back: Vector2i = Vector2i.ZERO
