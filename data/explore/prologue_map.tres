@@ -10,6 +10,7 @@ kind = 0
 cell = Vector2i(49, 4)
 hero = ExtResource("3_merlin")
 dialogue = "res://data/dialogue/merlin_first_meet.json"
+joins_party = true
 
 [resource]
 script = ExtResource("1_map")

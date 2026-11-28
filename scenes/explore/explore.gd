@@ -19,11 +19,18 @@ const HOLD_INTERVAL: float = 0.14
 ## 누르고 있는 방향 키 (연속 이동용). 없으면 KEY_NONE.
 var _held_key: Key = KEY_NONE
 var _hold_timer: float = 0.0
+## 지금 대화 중인 칸 이벤트.
+var _event_entity: ExploreEntity = null
+## 잠깐 보이는 알림 (영웅 합류 등)과 남은 시간.
+var _notice: String = ""
+var _notice_left: float = 0.0
+const NOTICE_TIME: float = 3.0
 
 @onready var _map_view: ExploreMap = $MapView/MapViewport/ExploreMap
 @onready var _viewport: SubViewport = $MapView/MapViewport
 @onready var _round: Label = $Top/Items/Round
 @onready var _clears: Label = $Top/Items/Clears
+@onready var _party: Label = $Top/Items/Party
 @onready var _hint: Label = $Bottom/Items/Hint
 @onready var _to_defense: Button = $Bottom/Items/ToDefense
 @onready var _dialogue: DialogueBox = $DialogueBox
@@ -32,11 +39,15 @@ var _hold_timer: float = 0.0
 func _ready() -> void:
 	_map_view.setup(GameState.map)
 	_to_defense.pressed.connect(GameState.start_defense)
-	_dialogue.finished.connect(_refresh)
+	_dialogue.finished.connect(_on_dialogue_finished)
 	_refresh()
 
 
 func _process(delta: float) -> void:
+	if _notice_left > 0.0:
+		_notice_left -= delta
+		if _notice_left <= 0.0:
+			_refresh()
 	if _held_key == KEY_NONE:
 		return
 	if not Input.is_key_pressed(_held_key) or _dialogue.is_open():
@@ -90,15 +101,42 @@ func _step(direction: Vector2i, fresh: bool) -> bool:
 ## 영웅·NPC: 대화를 시도한다.
 func _start_event(entity: ExploreEntity) -> void:
 	_held_key = KEY_NONE
+	_event_entity = entity
 	if entity.dialogue != "":
 		_dialogue.open(entity.dialogue)
+	else:
+		_on_dialogue_finished()
+
+
+## 대화가 끝난 뒤: 합류하는 영웅이면 일행에 들어오고 맵에서 사라진다.
+func _on_dialogue_finished() -> void:
+	var entity: ExploreEntity = _event_entity
+	_event_entity = null
+	if entity != null and GameState.finish_entity_event(entity):
+		var hero_name: String = entity.get_display_name()
+		_notice = "%s%s 일행에 합류했습니다" % [hero_name, "이" if _has_final_consonant(hero_name) else "가"]
+		_notice_left = NOTICE_TIME
+	_refresh()
 
 
 func _refresh() -> void:
 	var run: RunData = GameState.run
 	_round.text = "첫 탐색 (튜토리얼)" if run.round == 0 else "판 %d 탐색" % run.round
 	_clears.text = "남은 안개 걷기 %d회" % run.fog_clears
-	if run.fog_clears > 0:
+	_party.text = "일행: " + ", ".join(run.party.map(func(hero: HeroData) -> String: return hero.display_name))
+	if _notice_left > 0.0:
+		_hint.text = _notice
+	elif run.fog_clears > 0:
 		_hint.text = "방향키·WASD(누르고 있으면 연속) 또는 옆 칸 클릭으로 이동. 노란 테두리 칸은 안개 걷기 1회를 씁니다"
 	else:
 		_hint.text = "안개 걷기를 다 썼습니다. 밝혀진 곳은 계속 돌아다닐 수 있습니다"
+
+
+## 한글 이름의 마지막 글자에 받침이 있는지 (이/가 고르기용).
+func _has_final_consonant(text: String) -> bool:
+	if text.is_empty():
+		return false
+	var code: int = text.unicode_at(text.length() - 1)
+	if code < 0xAC00 or code > 0xD7A3:
+		return false
+	return (code - 0xAC00) % 28 != 0

@@ -84,6 +84,8 @@ func _draw() -> void:
 	_draw_wall(_map.first_wall, 0.7)
 	_draw_wall(_map.last_wall, 0.9)
 	for entity: ExploreEntity in _map.entities:
+		if GameState.entity_at(entity.cell) != entity:
+			continue  # 합류해서 사라진 영웅
 		_draw_entity(entity)
 	_draw_steps()
 	_draw_hero()

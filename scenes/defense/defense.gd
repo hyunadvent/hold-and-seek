@@ -49,6 +49,10 @@ var _archer_timer: Array[float] = []
 
 
 func _ready() -> void:
+	# 게임 흐름으로 들어왔으면 일행(보유 영웅)이 성벽에 선다. 첫 자리는 주인공이다.
+	if GameState.in_game and not GameState.run.party.is_empty():
+		config = config.duplicate()
+		config.heroes = GameState.run.party.duplicate()
 	_wall_hp = config.wall_max_hp
 	_spawn_order = config.build_spawn_order()
 	_hud.set_wall_hp(_wall_hp, config.wall_max_hp)

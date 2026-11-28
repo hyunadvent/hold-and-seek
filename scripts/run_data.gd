@@ -1,7 +1,7 @@
 class_name RunData
 extends Resource
 ## 회차마다 초기화되는 데이터. 새 회차를 시작하면 새로 만든다.
-## (나중에 들어갈 것: 보유 영웅, 아이템과 장비, 남은 근원, 맵 위치)
+## (나중에 들어갈 것: 아이템과 장비, 남은 근원)
 
 ## 지금 몇 번째 판인지. 한 판 = 디펜스 1회 + 탐색 1회. 디펜스를 시작할 때 1 오른다.
 ## 0이면 첫 디펜스 전(튜토리얼 탐색)이다.
@@ -11,3 +11,18 @@ extends Resource
 @export var fog_clears: int = 0
 ## 탐색 맵에서 주인공 일행이 있는 칸.
 @export var explore_cell: Vector2i = Vector2i.ZERO
+## 일행(보유 영웅). 첫 자리는 주인공이다. 디펜스에는 이 영웅들이 선다.
+@export var party: Array[HeroData] = []
+## 맵에서 사라진 칸 이벤트 (맵 데이터 `entities`의 번호). 합류한 영웅 등.
+@export var gone_entities: PackedInt32Array = PackedInt32Array()
+
+
+## 되돌리기용 복사본. 목록은 따로 복사해서 원본과 공유하지 않는다 (영웅 데이터 자체는 공유).
+func copy() -> RunData:
+	var other: RunData = RunData.new()
+	other.round = round
+	other.fog_clears = fog_clears
+	other.explore_cell = explore_cell
+	other.party = party.duplicate()
+	other.gone_entities = gone_entities.duplicate()
+	return other

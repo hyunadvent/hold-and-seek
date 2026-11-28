@@ -8,12 +8,17 @@ const DEFENSE_SCENE: String = "res://scenes/defense/defense.tscn"
 
 ## 탐색 맵 (프롤로그).
 var map: ExploreMapData = preload("res://data/explore/prologue_map.tres")
+## 주인공. 새 게임의 일행은 주인공 혼자다.
+var protagonist: HeroData = preload("res://data/heroes/chris.tres")
 ## 회차를 넘어 유지되는 데이터.
 var persistent: PersistentData = PersistentData.new()
 ## 회차마다 초기화되는 데이터.
 var run: RunData = RunData.new()
 ## 직전 탐색을 시작한 때의 run과 밝혀진 칸. 디펜스에서 지면 여기로 되돌린다.
 var _checkpoint: RunData = RunData.new()
+## 타이틀의 "새 게임"으로 시작했는지. 디펜스·탐색 씬을 바로 실행한 시험에서는 false다
+## (그때 디펜스는 시험용 설정의 영웅 5명을 그대로 쓴다).
+var in_game: bool = false
 var _checkpoint_revealed: PackedByteArray = PackedByteArray()
 
 
@@ -24,6 +29,7 @@ func _ready() -> void:
 
 ## 타이틀의 "새 게임": 처음부터 시작한다. 게임 시작은 탐색(튜토리얼)부터다.
 func start_new_game() -> void:
+	in_game = true
 	persistent = PersistentData.new()
 	_reset_run()
 	go_to_explore()
@@ -31,7 +37,7 @@ func start_new_game() -> void:
 
 ## 탐색 화면으로 간다. 이 시점을 패배했을 때 되돌아올 곳으로 저장한다.
 func go_to_explore() -> void:
-	_checkpoint = run.duplicate()
+	_checkpoint = run.copy()
 	_checkpoint_revealed = persistent.revealed.duplicate()
 	get_tree().change_scene_to_file(EXPLORE_SCENE)
 
@@ -54,13 +60,14 @@ func finish_defense(won: bool, cells: int) -> void:
 		_reveal_around(run.explore_cell)
 		go_to_explore()
 		return
-	var first_round: bool = run.round <= 1
-	run = _checkpoint.duplicate()
-	persistent.revealed = _checkpoint_revealed.duplicate()
-	if first_round:
+	if run.round <= 1:
+		# 첫 판: 튜토리얼 탐색은 되돌리지 않고(멀린 합류 등 그대로) 디펜스만 다시 한다.
+		run.round -= 1
 		start_defense()
-	else:
-		go_to_explore()
+		return
+	run = _checkpoint.copy()
+	persistent.revealed = _checkpoint_revealed.duplicate()
+	go_to_explore()
 
 
 ## 패배했을 때 어디서부터 다시 하는지 (결과 화면 버튼 글자용).
@@ -85,7 +92,7 @@ func move_explore(direction: Vector2i) -> bool:
 
 ## 이 칸으로 갈 수 있는지: 맵 안이고, 영웅·NPC가 없고, 밝혀졌거나 안개 걷기 횟수가 남아 있어야 한다.
 func can_enter(cell: Vector2i) -> bool:
-	return map.has_cell(cell) and map.entity_at(cell) == null and (is_revealed(cell) or run.fog_clears > 0)
+	return map.has_cell(cell) and entity_at(cell) == null and (is_revealed(cell) or run.fog_clears > 0)
 
 
 ## 이 칸에 서면 새로 밝혀지는 칸이 있는지.
@@ -110,6 +117,7 @@ func _reset_run() -> void:
 	run = RunData.new()
 	run.explore_cell = map.tutorial_start
 	run.fog_clears = map.tutorial_fog_clears
+	run.party = [protagonist] as Array[HeroData]
 	if persistent.revealed.size() != map.width * map.height:
 		persistent.revealed.resize(map.width * map.height)
 		persistent.revealed.fill(0)
@@ -130,4 +138,25 @@ func entity_toward(direction: Vector2i) -> ExploreEntity:
 	var cell: Vector2i = run.explore_cell + direction
 	if not is_revealed(cell):
 		return null
-	return map.entity_at(cell)
+	return entity_at(cell)
+
+
+## 이 칸에 남아 있는 영웅·NPC (합류해서 사라진 것은 뺀다). 없으면 null.
+func entity_at(cell: Vector2i) -> ExploreEntity:
+	for i: int in map.entities.size():
+		var entity: ExploreEntity = map.entities[i]
+		if entity.cell == cell and not run.gone_entities.has(i):
+			return entity
+	return null
+
+
+## 대화가 끝난 뒤: 합류하는 영웅이면 일행에 넣고 맵에서 지운다. 합류했으면 true.
+func finish_entity_event(entity: ExploreEntity) -> bool:
+	if entity.kind != ExploreEntity.Kind.HERO or not entity.joins_party or entity.hero == null:
+		return false
+	if not run.party.has(entity.hero):
+		run.party.append(entity.hero)
+	var index: int = map.entities.find(entity)
+	if index >= 0 and not run.gone_entities.has(index):
+		run.gone_entities.append(index)
+	return true

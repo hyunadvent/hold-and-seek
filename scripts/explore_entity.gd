@@ -15,6 +15,8 @@ enum Kind { HERO, NPC }
 @export var npc_name: String = ""
 ## 말을 걸면 나오는 대화 (`data/dialogue/` 아래 JSON 파일).
 @export_file("*.json") var dialogue: String = ""
+## kind가 HERO일 때, 대화가 끝나면 일행에 합류하고 맵에서 사라지는지.
+@export var joins_party: bool = false
 
 
 func get_display_name() -> String:
