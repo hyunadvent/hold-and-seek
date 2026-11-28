@@ -20,6 +20,9 @@ var _wall_hp: int = 0
 var _kills: int = 0
 var _spawn_timer: float = 0.0
 var _monsters: Array[Monster] = []
+## 옮기려고 고른 영웅 (없으면 -1). 사다리를 누르면 내려가거나 올라가고,
+## 전장에 있는 영웅은 전장을 누르면 그리로 걸어간다.
+var _move_selected: int = -1
 ## 궁수 한 명마다의 가로 위치와 다음 발사까지 쌓인 시간.
 var _archer_x: Array[float] = []
 var _archer_timer: Array[float] = []
@@ -43,7 +46,11 @@ func _ready() -> void:
 	_place_archers()
 
 	_battlefield.set_hero_count(config.heroes.size())
+	_battlefield.set_movement_rules(Units.to_px(config.hero_rules.run_speed), config.hero_rules.climb_time, config.hero_rules.field_scale)
 	_squad.setup(config.heroes, _monsters)
+	_squad.hero_died.connect(func(hero_index: int) -> void:
+		if hero_index == _move_selected:
+			_set_move_selected(-1))
 	_caster.setup(config.heroes, _monsters, config.hero_rules, _squad)
 	_skill_bar.setup(config.heroes, _caster, config.hero_rules)
 
@@ -74,7 +81,11 @@ func _process(delta: float) -> void:
 ## 좌표는 640x360 기준이다.
 func _gui_input(event: InputEvent) -> void:
 	if _phase == Phase.WAVE:
-		_handle_aim_input(event)
+		if _caster.is_aiming():
+			_set_move_selected(-1)
+			_handle_aim_input(event)
+		else:
+			_handle_move_input(event)
 		return
 	if event is InputEventMouseMotion:
 		_obstacles.show_ghost((event as InputEventMouseMotion).position)
@@ -109,7 +120,49 @@ func _handle_aim_input(event: InputEvent) -> void:
 			_caster.cancel_aim()
 
 
-## 배치 단계: Q/E로도 판의 각도를 돌린다. 웨이브: Esc로 조준을 취소한다.
+## 웨이브 중 영웅 옮기기 (스킬을 조준하고 있지 않을 때):
+##  - 영웅을 눌러 고른다 (성벽 위든 전장이든).
+##  - 고른 뒤 양쪽 끝 사다리를 누르면: 성벽 위 영웅은 사다리로 뛰어가 내려가고,
+##    전장의 영웅은 사다리로 걸어가 올라와서 자기 자리로 돌아간다.
+##  - 전장의 영웅을 고른 뒤 전장을 누르면 그리로 걸어간다.
+##  - 오른쪽 클릭이나 Esc로 고르기를 취소한다.
+func _handle_move_input(event: InputEvent) -> void:
+	var button: InputEventMouseButton = event as InputEventMouseButton
+	if button == null or not button.pressed:
+		return
+	if button.button_index == MOUSE_BUTTON_RIGHT:
+		_set_move_selected(-1)
+		return
+	if button.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var point: Vector2 = button.position
+	var ladder: int = _battlefield.ladder_at_point(point)
+	var hero: int = _squad.hero_at_point(point)
+	if _move_selected < 0:
+		if hero >= 0:
+			_set_move_selected(hero)
+		return
+	if ladder >= 0:
+		_battlefield.order_hero_ladder(_move_selected, ladder)
+		_set_move_selected(-1)
+		return
+	if hero >= 0:
+		# 다른 영웅을 누르면 그 영웅으로 바꾸고, 같은 영웅을 누르면 취소한다.
+		_set_move_selected(-1 if hero == _move_selected else hero)
+		return
+	if _battlefield.is_hero_in_field(_move_selected) and point.y < Battlefield.WALL_TOP:
+		_battlefield.order_hero_walk(_move_selected, point)
+	_set_move_selected(-1)
+
+
+func _set_move_selected(hero_index: int) -> void:
+	if hero_index >= 0 and not _squad.is_alive(hero_index):
+		hero_index = -1
+	_move_selected = hero_index
+	_battlefield.set_move_selected(hero_index)
+
+
+## 배치 단계: Q/E로도 판의 각도를 돌린다. 웨이브: Esc로 조준이나 영웅 고르기를 취소한다.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
 	if key == null or not key.pressed or key.echo:
@@ -117,10 +170,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _phase == Phase.WAVE:
 		if key.keycode == KEY_ESCAPE:
 			_caster.cancel_aim()
+			_set_move_selected(-1)
 			return
 		# 숫자키 1~5: 그 번호 영웅의 스킬 조준을 시작한다 (스킬바 버튼을 누른 것과 같다).
 		var hero_index: int = _get_hero_hotkey_index(key.keycode)
 		if hero_index >= 0 and hero_index < config.heroes.size():
+			_set_move_selected(-1)
 			_caster.request_aim(hero_index)
 			# 마우스를 움직이기 전에도 지금 마우스 위치에 조준 원이 보이게 한다.
 			_caster.update_aim(get_local_mouse_position())

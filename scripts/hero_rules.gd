@@ -17,3 +17,10 @@ func get_stage(level: int) -> Stage:
 	if level >= special_level:
 		return Stage.SPECIAL
 	return Stage.BASE
+
+## 사다리로 성벽 앞에 내려가거나 올라오는 데 걸리는 시간(초).
+@export var climb_time: float = 2.0
+## 성벽 앞(전장)에서 보이는 영웅 크기 배율.
+@export var field_scale: float = 0.5
+## 사다리로 뛰어가거나 전장에서 걸어가는 속도(단위/초). 설계에 없어 임시로 정한 값이다.
+@export var run_speed: float = 30.0

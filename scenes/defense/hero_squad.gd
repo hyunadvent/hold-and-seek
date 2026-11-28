@@ -79,6 +79,25 @@ func get_front_point(hero_index: int) -> Vector2:
 	return Vector2(body.get_center().x, body.position.y)
 
 
+## 성벽 앞(전장)에 내려가 있는지.
+func is_in_field(hero_index: int) -> bool:
+	return _battlefield().is_hero_in_field(hero_index)
+
+
+## 몬스터 시야 안에 들어온, 전장에 내려가 있는 살아 있는 영웅 중 가장 가까운 영웅. 없으면 -1.
+func find_field_hero_in_sight(point: Vector2, sight_px: float) -> int:
+	var best: int = -1
+	var best_distance: float = INF
+	for i: int in _heroes.size():
+		if not _heroes[i].alive or not is_in_field(i):
+			continue
+		var distance: float = point.distance_to(get_body_rect(i).get_center())
+		if distance <= sight_px and distance < best_distance:
+			best = i
+			best_distance = distance
+	return best
+
+
 ## 그 위치에 서 있는 살아 있는 영웅 번호. 없으면 -1.
 func hero_at_point(point: Vector2) -> int:
 	for i: int in _heroes.size():
@@ -200,6 +219,9 @@ func _update_melee_chase() -> void:
 		if not state.alive:
 			_battlefield().clear_hero_chase(i)
 			continue
+		# 쫓기는 성벽 위에서만 한다. 전장에 내려간 영웅은 그 자리에서만 싸운다.
+		if not _battlefield().is_hero_on_wall(i):
+			continue
 		var home_x: float = _battlefield().get_hero_x(i)
 		var target: Monster = null
 		for monster: Monster in _monsters:
@@ -220,6 +242,9 @@ func _update_attacks(delta: float) -> void:
 		var attack: BasicAttackData = state.data.basic_attack
 		if not state.alive or attack == null:
 			continue
+		# 사다리를 오르내리는 동안은 공격하지 않는다.
+		if _battlefield().is_hero_climbing(i):
+			continue
 		state.attack_timer -= delta
 		if state.attack_timer > 0.0:
 			continue
@@ -236,7 +261,10 @@ func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 	var damage: float = attack.damage * get_attack_multiplier()
 	if attack.kind == BasicAttackData.Kind.MELEE:
 		# 앞쪽 반원(지름 = 범위) 안의 몬스터를 모두 친다.
+		# 전장에 내려가 있으면 몬스터가 옆에서도 붙으므로 몸 가운데를 기준으로 한다.
 		reach = Units.to_px(attack.area) * 0.5
+		if is_in_field(hero_index):
+			origin = get_body_rect(hero_index).get_center()
 		var hit: bool = false
 		for monster: Monster in _monsters.duplicate():
 			var center: Vector2 = monster.get_center()

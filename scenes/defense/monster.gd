@@ -4,6 +4,7 @@ extends Node2D
 ## 도발당하면 그 영웅 쪽으로 방향을 바꿔 성벽 위를 따라 그 영웅 앞까지 간다.
 ## 거기서 성벽 위 영웅을 공격할 수 있는 몬스터(근접-지상이 아닌 몬스터)는 그 영웅을 때리고,
 ## 근접-지상 몬스터는 그 영웅 앞의 성벽을 때린다.
+## 성벽 앞(전장)에 내려간 영웅이 시야 안에 들어오면, 종류와 상관없이 그 영웅을 먼저 공격한다.
 ## 위치의 기준점은 몸의 아래쪽 가운데다.
 
 ## 성벽을 한 번 때릴 때마다 보낸다.
@@ -105,8 +106,21 @@ func _process(delta: float) -> void:
 		# 도발한 영웅이 쓰러지면 다시 성벽을 노린다.
 		_taunt_hero = -1
 		queue_redraw()
+
+	# 1순위: 시야 안에 들어온, 성벽 앞에 내려간 영웅 (모든 몬스터가 공격할 수 있다).
+	# 2순위: 나를 도발한 영웅이 성벽 앞에 내려가 있으면 그 영웅에게 간다.
+	var field_hero: int = _squad.find_field_hero_in_sight(get_center(), Units.to_px(_data.sight))
+	if field_hero < 0 and _taunt_hero >= 0 and _squad.is_in_field(_taunt_hero):
+		field_hero = _taunt_hero
+	if field_hero >= 0:
+		_engage_field_hero(delta, field_hero)
+		return
+
 	if position.y < _stop_y:
-		_move(delta)
+		var goal: Vector2 = Vector2(NAN, NAN)
+		if _taunt_hero >= 0:
+			goal = Vector2(_squad.get_front_point(_taunt_hero).x, _stop_y - get_radius())
+		_move(delta, goal)
 		return
 
 	if _taunt_hero >= 0:
@@ -132,16 +146,36 @@ func _process(delta: float) -> void:
 			queue_redraw()
 
 
-## 아래로(도발당했으면 그 영웅 쪽으로) 간다. 판에 막히면 판의 기울기를 따라 미끄러져 내려가고,
-## 판이 거의 수평이면 가까운 쪽 끝으로 돌아간다.
-func _move(delta: float) -> void:
+## 성벽 앞에 내려간 영웅에게 다가가고, 몸이 닿으면 그 영웅을 때린다.
+func _engage_field_hero(delta: float, hero_index: int) -> void:
+	var body: Rect2 = _squad.get_body_rect(hero_index)
+	var center: Vector2 = get_center()
+	if center.distance_to(body.get_center()) > get_radius() + body.size.x * 0.5 + 1.0:
+		_move(delta, body.get_center())
+		return
+	_attack_timer += delta
+	if _attack_timer >= _data.attack_interval:
+		_attack_timer -= _data.attack_interval
+		_lunge_left = LUNGE_TIME
+		attacked_hero.emit(hero_index, _data.attack_damage)
+		queue_redraw()
+	elif _lunge_left > 0.0:
+		_lunge_left -= delta
+		if _lunge_left <= 0.0:
+			queue_redraw()
+
+
+## 아래로 간다. goal(몸 가운데가 갈 곳)이 있으면 그쪽으로 간다.
+## 판에 막히면 판의 기울기를 따라 미끄러져 내려가고, 판이 거의 수평이면 가까운 쪽 끝으로 돌아간다.
+func _move(delta: float, goal: Vector2) -> void:
 	var step: float = _move_speed * delta
 	var radius: float = get_radius()
 	var center: Vector2 = get_center()
 	var heading: Vector2 = Vector2.DOWN
-	if _taunt_hero >= 0:
-		var goal: Vector2 = Vector2(_squad.get_front_point(_taunt_hero).x, _stop_y - radius)
-		if center.distance_to(goal) > 0.5:
+	if not is_nan(goal.x):
+		if center.distance_to(goal) <= step:
+			heading = Vector2.ZERO
+		else:
 			heading = center.direction_to(goal)
 	# 비행 몬스터는 판을 넘어 날아간다 (막히지도, 느려지지도 않는다).
 	var plank: ObstacleLayer.Plank = null

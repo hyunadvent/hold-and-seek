@@ -1,7 +1,10 @@
 class_name Battlefield
 extends Node2D
-## 디펜스 전장의 임시 그림. 실제 아트가 들어오기 전까지 도형과 색으로 대체한다.
+## 디펜스 전장의 임시 그림과 영웅의 위치. 실제 아트가 들어오기 전까지 도형과 색으로 대체한다.
 ## 좌표는 모두 640x360 기준이다.
+##
+## 영웅은 성벽 위 자기 자리에 서 있고, 양쪽 끝 사다리로 성벽 앞(전장)에 내려갈 수 있다.
+## 내려가거나 올라가는 동안 크기가 점점 바뀌고, 전장에서는 작게(기본 1/2) 보인다.
 
 const TILE: int = 16
 const SCREEN_WIDTH: int = 640
@@ -18,28 +21,36 @@ const HERO_CENTER_X: int = 320
 const HERO_SPACING: int = 104
 ## 영웅이 걸어갈 수 있는 성벽 좌우 끝 여유(px).
 const HERO_EDGE_MARGIN: float = 10.0
+## 영웅 발 위치의 높이: 성벽 위 통로 / 성벽 바로 앞 전장.
+const WALL_FEET_Y: float = WALL_BOTTOM - 12
+const FIELD_FEET_Y: float = WALL_TOP - 2
+## 전장에서 영웅이 걸어갈 수 있는 가장 위쪽 발 높이.
+const FIELD_FEET_MIN_Y: float = FIELD_TOP + 16
+## 사다리: 성벽 양쪽 끝. 성벽 앞 전장에서 성벽 위 통로까지 걸쳐 있다.
+const LADDER_X: Array[float] = [14.0, 626.0]
+const LADDER_HALF_WIDTH: float = 6.0
+const LADDER_TOP_Y: float = WALL_TOP - 14
+const LADDER_BOTTOM_Y: float = WALL_BOTTOM - 8
+
 const COLOR_HERO_SLOT: Color = Color("3d4a7a")
 const COLOR_HERO_SLOT_HEAD: Color = Color("e0c9a6")
 const COLOR_HERO_DOWN: Color = Color("55555f")
+const COLOR_LADDER: Color = Color("8a5a2b")
+const COLOR_LADDER_DARK: Color = Color("5c3a17")
+const COLOR_MOVE_SELECT: Color = Color(0.45, 0.9, 1.0)
 
-# 영웅이 살아 있는 듯 보이게 하는 제자리 움직임 (임시. 실제 영웅은 5번에서 만든다).
+# 영웅이 살아 있는 듯 보이게 하는 제자리 움직임 (연출 값).
 const HERO_WANDER_RANGE: float = 6.0      # 자리에서 좌우로 벗어나는 최대 거리(px)
 const HERO_WANDER_SPEED: float = 10.0     # 좌우로 걷는 속도(px/초)
 const HERO_WAIT_MIN: float = 0.6          # 다음 움직임까지 쉬는 시간(초)
 const HERO_WAIT_MAX: float = 3.0
 const HERO_BREATH_PERIOD: float = 1.4     # 숨쉬기 한 번 주기(초)
 
-var _hero_count: int = 0
-## 영웅이 살아 있는지. 쓰러진 영웅은 회색으로 누워 있다.
-var _hero_alive: Array[bool] = []
-## 쫓아가는 x 위치 (쫓지 않으면 NAN), 돌아오는 중인지, 걷는 속도(px/초).
-var _hero_chase_x: Array[float] = []
-var _hero_returning: Array[bool] = []
-var _hero_move_speed: Array[float] = []
-var _hero_offset: Array[float] = []
-var _hero_target: Array[float] = []
-var _hero_wait: Array[float] = []
-var _hero_breath: Array[float] = []
+## 영웅이 어디에 있는지.
+## WALL: 성벽 위 (자기 자리, 근접 쫓기, 돌아오기) / TO_LADDER: 성벽 위를 뛰어 사다리로 가는 중
+## DESCEND: 사다리로 내려가는 중 / FIELD: 성벽 앞 전장 / FIELD_TO_LADDER: 전장에서 사다리로 가는 중
+## ASCEND: 사다리로 올라가는 중
+enum HeroMode { WALL, TO_LADDER, DESCEND, FIELD, FIELD_TO_LADDER, ASCEND }
 
 const COLOR_FOREST_GROUND: Color = Color("1f4d2b")
 const COLOR_TREE_CROWN: Color = Color("2f7d3a")
@@ -52,28 +63,66 @@ const COLOR_WALL_WALK: Color = Color("8e8e9a")
 const COLOR_WALL_EDGE: Color = Color("5c5c6a")
 const COLOR_WALL_LINE: Color = Color("74747f")
 
+var _hero_count: int = 0
+## 영웅이 살아 있는지. 쓰러진 영웅은 회색으로 누워 있다.
+var _hero_alive: Array[bool] = []
+var _hero_mode: Array[HeroMode] = []
+## 영웅 발 위치(아래쪽 가운데)와 크기 배율.
+var _hero_pos: Array[Vector2] = []
+var _hero_scale: Array[float] = []
+## 오르내리기 진행도(0~1)와 쓰는 사다리 번호.
+var _hero_climb: Array[float] = []
+var _hero_ladder: Array[int] = []
+## 전장에서 걸어갈 곳 (없으면 NAN).
+var _hero_field_goal: Array[Vector2] = []
+## 성벽 위: 자기 자리에서 벗어난 거리, 쫓아가는 x (쫓지 않으면 NAN), 돌아오는 중인지, 걷는 속도(px/초).
+var _hero_offset: Array[float] = []
+var _hero_chase_x: Array[float] = []
+var _hero_returning: Array[bool] = []
+var _hero_move_speed: Array[float] = []
+var _hero_target: Array[float] = []
+var _hero_wait: Array[float] = []
+var _hero_breath: Array[float] = []
+
+## 사다리 이동 규칙 (HeroRules에서 받는다).
+var _run_speed: float = 100.0
+var _climb_time: float = 2.0
+var _field_scale: float = 0.5
+## 옮기려고 고른 영웅 (없으면 -1). 테두리와 사다리를 강조해서 그린다.
+var _move_selected: int = -1
+var _time: float = 0.0
+
 
 ## 성벽 위에 세울 영웅 수를 정한다 (1~5명).
 func set_hero_count(count: int) -> void:
 	_hero_count = count
-	_hero_offset.clear()
-	_hero_target.clear()
-	_hero_wait.clear()
-	_hero_breath.clear()
-	_hero_alive.clear()
-	_hero_chase_x.clear()
-	_hero_returning.clear()
-	_hero_move_speed.clear()
+	for list: Array in [_hero_alive, _hero_mode, _hero_pos, _hero_scale, _hero_climb, _hero_ladder,
+			_hero_field_goal, _hero_offset, _hero_chase_x, _hero_returning, _hero_move_speed,
+			_hero_target, _hero_wait, _hero_breath]:
+		list.clear()
 	for i: int in count:
-		_hero_offset.append(0.0)
-		_hero_target.append(0.0)
-		_hero_wait.append(randf_range(0.0, HERO_WAIT_MAX))
-		_hero_breath.append(randf_range(0.0, HERO_BREATH_PERIOD))
 		_hero_alive.append(true)
+		_hero_mode.append(HeroMode.WALL)
+		_hero_pos.append(Vector2(get_hero_x(i), WALL_FEET_Y))
+		_hero_scale.append(1.0)
+		_hero_climb.append(0.0)
+		_hero_ladder.append(0)
+		_hero_field_goal.append(Vector2(NAN, NAN))
+		_hero_offset.append(0.0)
 		_hero_chase_x.append(NAN)
 		_hero_returning.append(false)
 		_hero_move_speed.append(0.0)
+		_hero_target.append(0.0)
+		_hero_wait.append(randf_range(0.0, HERO_WAIT_MAX))
+		_hero_breath.append(randf_range(0.0, HERO_BREATH_PERIOD))
 	queue_redraw()
+
+
+## 사다리로 오르내리는 규칙. run_speed는 px/초.
+func set_movement_rules(run_speed: float, climb_time: float, field_scale: float) -> void:
+	_run_speed = run_speed
+	_climb_time = maxf(climb_time, 0.01)
+	_field_scale = field_scale
 
 
 func set_hero_alive(i: int, alive: bool) -> void:
@@ -81,22 +130,87 @@ func set_hero_alive(i: int, alive: bool) -> void:
 	queue_redraw()
 
 
-## i번째 영웅이 서는 자리의 가로 중심.
+func set_move_selected(i: int) -> void:
+	_move_selected = i
+	queue_redraw()
+
+
+## i번째 영웅의 성벽 위 자기 자리(가로 중심).
 func get_hero_x(i: int) -> float:
 	return HERO_CENTER_X + (i - (_hero_count - 1) * 0.5) * HERO_SPACING
 
 
-## i번째 영웅의 몸이 지금 차지하는 사각형 (제자리 움직임 포함, 640x360 좌표).
+func get_hero_mode(i: int) -> HeroMode:
+	return _hero_mode[i]
+
+
+## 성벽 위에 있는지 (자기 자리, 근접 쫓기, 돌아오기 포함. 사다리로 뛰어가는 중은 아니다).
+func is_hero_on_wall(i: int) -> bool:
+	return _hero_mode[i] == HeroMode.WALL
+
+
+## 성벽 앞 전장에 내려가 있는지 (사다리를 오르내리는 중은 아니다).
+func is_hero_in_field(i: int) -> bool:
+	return _hero_mode[i] == HeroMode.FIELD or _hero_mode[i] == HeroMode.FIELD_TO_LADDER
+
+
+## 사다리를 오르내리는 중인지.
+func is_hero_climbing(i: int) -> bool:
+	return _hero_mode[i] == HeroMode.DESCEND or _hero_mode[i] == HeroMode.ASCEND
+
+
+## i번째 영웅의 몸이 지금 차지하는 사각형 (크기 배율 포함, 640x360 좌표).
 func get_hero_body_rect(i: int) -> Rect2:
-	var offset: float = _hero_offset[i] if i < _hero_offset.size() else 0.0
-	var x: int = roundi(get_hero_x(i) + offset)
-	var walk_bottom: int = WALL_BOTTOM - 8
-	return Rect2(x - 10, walk_bottom - 36, 20, 32)
+	var s: float = _hero_scale[i]
+	var feet: Vector2 = _hero_pos[i].round()
+	return Rect2(feet.x - 10.0 * s, feet.y - 32.0 * s, 20.0 * s, 32.0 * s)
 
 
-## 영웅을 성벽 위의 x 위치로 걸어가게 한다 (근접 영웅이 성벽에 붙은 몬스터에게 갈 때).
-## speed는 px/초. 화면 밖으로는 나가지 않는다.
+## 사다리 k의 영역 (누를 수 있는 곳).
+func get_ladder_rect(k: int) -> Rect2:
+	return Rect2(LADDER_X[k] - LADDER_HALF_WIDTH - 2.0, LADDER_TOP_Y,
+			(LADDER_HALF_WIDTH + 2.0) * 2.0, LADDER_BOTTOM_Y - LADDER_TOP_Y)
+
+
+## 그 위치의 사다리 번호. 없으면 -1.
+func ladder_at_point(point: Vector2) -> int:
+	for k: int in LADDER_X.size():
+		if get_ladder_rect(k).has_point(point):
+			return k
+	return -1
+
+
+## 영웅을 사다리 k로 보낸다. 성벽 위면 뛰어가서 내려가고, 전장이면 걸어가서 올라간다.
+## 오르내리는 중이거나 쓰러진 영웅은 받지 않는다. 받았으면 true.
+func order_hero_ladder(i: int, k: int) -> bool:
+	if not _hero_alive[i] or is_hero_climbing(i):
+		return false
+	_hero_ladder[i] = k
+	if is_hero_in_field(i):
+		_hero_mode[i] = HeroMode.FIELD_TO_LADDER
+	else:
+		_hero_mode[i] = HeroMode.TO_LADDER
+		_hero_chase_x[i] = NAN
+		_hero_returning[i] = false
+	return true
+
+
+## 전장에 내려가 있는 영웅을 그 위치로 걸어가게 한다. 받았으면 true.
+func order_hero_walk(i: int, point: Vector2) -> bool:
+	if not _hero_alive[i] or not is_hero_in_field(i):
+		return false
+	_hero_mode[i] = HeroMode.FIELD
+	_hero_field_goal[i] = Vector2(
+		clampf(point.x, HERO_EDGE_MARGIN, SCREEN_WIDTH - HERO_EDGE_MARGIN),
+		clampf(point.y, FIELD_FEET_MIN_Y, FIELD_FEET_Y))
+	return true
+
+
+## 성벽 위에서 영웅을 x 위치로 걸어가게 한다 (근접 영웅이 성벽에 붙은 몬스터에게 갈 때).
+## speed는 px/초. 성벽 위(WALL)에 있을 때만 받는다.
 func set_hero_chase(i: int, x: float, speed: float) -> void:
+	if _hero_mode[i] != HeroMode.WALL:
+		return
 	_hero_chase_x[i] = clampf(x, HERO_EDGE_MARGIN, SCREEN_WIDTH - HERO_EDGE_MARGIN)
 	_hero_move_speed[i] = speed
 
@@ -108,44 +222,96 @@ func clear_hero_chase(i: int) -> void:
 		_hero_returning[i] = true
 
 
-## 영웅이 자기 자리를 떠나 있는지 (쫓는 중이거나 돌아오는 중).
+## 영웅이 성벽 위 자기 자리를 떠나 있는지.
 func is_hero_away(i: int) -> bool:
-	return not is_nan(_hero_chase_x[i]) or _hero_returning[i]
+	return _hero_mode[i] != HeroMode.WALL or not is_nan(_hero_chase_x[i]) or _hero_returning[i]
 
 
 func _process(delta: float) -> void:
+	_time += delta
 	for i: int in _hero_count:
 		if not _hero_alive[i]:
 			continue
 		_hero_breath[i] = fmod(_hero_breath[i] + delta, HERO_BREATH_PERIOD)
-		if not is_nan(_hero_chase_x[i]):
-			# 쫓기: 목표 x까지 걷는다.
-			var goal: float = _hero_chase_x[i] - get_hero_x(i)
-			_hero_offset[i] = move_toward(_hero_offset[i], goal, _hero_move_speed[i] * delta)
-			_hero_target[i] = _hero_offset[i]
-			continue
-		if _hero_returning[i]:
-			# 돌아오기: 자기 자리(가운데)로 걷고, 도착하면 다시 제자리 움직임을 한다.
-			_hero_offset[i] = move_toward(_hero_offset[i], 0.0, _hero_move_speed[i] * delta)
-			_hero_target[i] = _hero_offset[i]
-			if is_zero_approx(_hero_offset[i]):
-				_hero_returning[i] = false
-			continue
-		if is_equal_approx(_hero_offset[i], _hero_target[i]):
-			# 잠깐 서 있다가 새 위치를 고른다.
-			_hero_wait[i] -= delta
-			if _hero_wait[i] <= 0.0:
-				_hero_target[i] = round(randf_range(-HERO_WANDER_RANGE, HERO_WANDER_RANGE))
-				_hero_wait[i] = randf_range(HERO_WAIT_MIN, HERO_WAIT_MAX)
-		else:
-			_hero_offset[i] = move_toward(_hero_offset[i], _hero_target[i], HERO_WANDER_SPEED * delta)
+		match _hero_mode[i]:
+			HeroMode.WALL:
+				_update_on_wall(i, delta)
+			HeroMode.TO_LADDER:
+				var goal: Vector2 = Vector2(LADDER_X[_hero_ladder[i]], WALL_FEET_Y)
+				_hero_pos[i] = _hero_pos[i].move_toward(goal, _run_speed * delta)
+				if _hero_pos[i].is_equal_approx(goal):
+					_hero_mode[i] = HeroMode.DESCEND
+					_hero_climb[i] = 0.0
+			HeroMode.DESCEND:
+				_update_climb(i, delta, true)
+			HeroMode.FIELD:
+				if not is_nan(_hero_field_goal[i].x):
+					_hero_pos[i] = _hero_pos[i].move_toward(_hero_field_goal[i], _run_speed * delta)
+					if _hero_pos[i].is_equal_approx(_hero_field_goal[i]):
+						_hero_field_goal[i] = Vector2(NAN, NAN)
+			HeroMode.FIELD_TO_LADDER:
+				var goal: Vector2 = Vector2(LADDER_X[_hero_ladder[i]], FIELD_FEET_Y)
+				_hero_pos[i] = _hero_pos[i].move_toward(goal, _run_speed * delta)
+				if _hero_pos[i].is_equal_approx(goal):
+					_hero_mode[i] = HeroMode.ASCEND
+					_hero_climb[i] = 0.0
+			HeroMode.ASCEND:
+				_update_climb(i, delta, false)
 	queue_redraw()
+
+
+## 사다리 오르내리기: _climb_time초 동안 위치와 크기가 바뀐다.
+func _update_climb(i: int, delta: float, down: bool) -> void:
+	_hero_climb[i] = minf(_hero_climb[i] + delta / _climb_time, 1.0)
+	var t: float = _hero_climb[i] if down else 1.0 - _hero_climb[i]
+	var x: float = LADDER_X[_hero_ladder[i]]
+	_hero_pos[i] = Vector2(x, lerpf(WALL_FEET_Y, FIELD_FEET_Y, t))
+	_hero_scale[i] = lerpf(1.0, _field_scale, t)
+	if _hero_climb[i] < 1.0:
+		return
+	if down:
+		_hero_mode[i] = HeroMode.FIELD
+		_hero_field_goal[i] = Vector2(NAN, NAN)
+	else:
+		# 성벽 위에 올라오면 자기 자리로 걸어 돌아간다.
+		_hero_mode[i] = HeroMode.WALL
+		_hero_offset[i] = x - get_hero_x(i)
+		_hero_target[i] = _hero_offset[i]
+		_hero_chase_x[i] = NAN
+		_hero_returning[i] = true
+		_hero_move_speed[i] = _run_speed
+
+
+func _update_on_wall(i: int, delta: float) -> void:
+	if not is_nan(_hero_chase_x[i]):
+		# 쫓기: 목표 x까지 걷는다.
+		var goal: float = _hero_chase_x[i] - get_hero_x(i)
+		_hero_offset[i] = move_toward(_hero_offset[i], goal, _hero_move_speed[i] * delta)
+		_hero_target[i] = _hero_offset[i]
+	elif _hero_returning[i]:
+		# 돌아오기: 자기 자리(가운데)로 걷고, 도착하면 다시 제자리 움직임을 한다.
+		_hero_offset[i] = move_toward(_hero_offset[i], 0.0, _hero_move_speed[i] * delta)
+		_hero_target[i] = _hero_offset[i]
+		if is_zero_approx(_hero_offset[i]):
+			_hero_returning[i] = false
+	elif is_equal_approx(_hero_offset[i], _hero_target[i]):
+		# 잠깐 서 있다가 새 위치를 고른다.
+		_hero_wait[i] -= delta
+		if _hero_wait[i] <= 0.0:
+			_hero_target[i] = round(randf_range(-HERO_WANDER_RANGE, HERO_WANDER_RANGE))
+			_hero_wait[i] = randf_range(HERO_WAIT_MIN, HERO_WAIT_MAX)
+	else:
+		_hero_offset[i] = move_toward(_hero_offset[i], _hero_target[i], HERO_WANDER_SPEED * delta)
+	_hero_pos[i] = Vector2(get_hero_x(i) + _hero_offset[i], WALL_FEET_Y)
+	_hero_scale[i] = 1.0
 
 
 func _draw() -> void:
 	_draw_forest()
 	_draw_field()
 	_draw_wall()
+	_draw_ladders()
+	_draw_heroes()
 
 
 func _draw_forest() -> void:
@@ -153,6 +319,7 @@ func _draw_forest() -> void:
 	var row: int = 0
 	for y: int in range(FOREST_TOP, FIELD_TOP, TILE):
 		# 줄마다 반 칸씩 어긋나게 심는다.
+		@warning_ignore("integer_division")
 		var shift: int = 0 if row % 2 == 0 else -TILE / 2
 		for x: int in range(shift, SCREEN_WIDTH, TILE):
 			_draw_tree(Vector2i(x, y))
@@ -194,18 +361,45 @@ func _draw_wall() -> void:
 	# 아래쪽(성 안쪽) 가장자리.
 	draw_rect(Rect2(0, walk_bottom, SCREEN_WIDTH, WALL_BOTTOM - walk_bottom), COLOR_WALL_EDGE)
 
-	# 영웅 자리 표시 (임시. 실제 영웅은 5번에서 만든다).
+
+func _draw_ladders() -> void:
+	var pulse: float = 0.5 + 0.5 * sin(_time * TAU * 2.0)
+	for k: int in LADDER_X.size():
+		var x: float = LADDER_X[k]
+		var rail: Color = COLOR_LADDER_DARK
+		var rung: Color = COLOR_LADDER
+		if _move_selected >= 0:
+			# 영웅을 골랐을 때는 사다리가 밝게 깜빡여 누를 곳을 알려 준다.
+			rail = COLOR_LADDER_DARK.lerp(COLOR_MOVE_SELECT, 0.5 * pulse)
+			rung = COLOR_LADDER.lerp(COLOR_MOVE_SELECT, 0.6 * pulse)
+		draw_rect(Rect2(x - LADDER_HALF_WIDTH, LADDER_TOP_Y, 2, LADDER_BOTTOM_Y - LADDER_TOP_Y), rail)
+		draw_rect(Rect2(x + LADDER_HALF_WIDTH - 2, LADDER_TOP_Y, 2, LADDER_BOTTOM_Y - LADDER_TOP_Y), rail)
+		var y: float = LADDER_TOP_Y + 3.0
+		while y < LADDER_BOTTOM_Y:
+			draw_rect(Rect2(x - LADDER_HALF_WIDTH + 2, y, LADDER_HALF_WIDTH * 2.0 - 4.0, 1), rung)
+			y += 5.0
+
+
+func _draw_heroes() -> void:
+	# 영웅 임시 그림: 높이 32px (타일 2칸). 머리 12x12 + 몸 20x20. 크기 배율만큼 줄여 그린다.
 	for i: int in _hero_count:
-		var x: int = roundi(get_hero_x(i) + _hero_offset[i])
-		# 숨쉬기: 주기의 절반 동안 머리와 어깨가 1px 내려간다.
+		var feet: Vector2 = _hero_pos[i].round()
+		var s: float = _hero_scale[i]
+		draw_set_transform(feet, 0.0, Vector2(s, s))
 		if not _hero_alive[i]:
 			# 쓰러진 영웅: 회색으로 옆으로 누운 모습.
-			draw_rect(Rect2(x - 16, walk_bottom - 12, 12, 10), COLOR_HERO_DOWN)
-			draw_rect(Rect2(x - 4, walk_bottom - 14, 20, 12), COLOR_HERO_DOWN.darkened(0.2))
+			draw_rect(Rect2(-16, -12, 12, 10), COLOR_HERO_DOWN)
+			draw_rect(Rect2(-4, -14, 20, 12), COLOR_HERO_DOWN.darkened(0.2))
 			continue
+		# 숨쉬기: 주기의 절반 동안 머리와 어깨가 1px 내려간다 (성벽 위에서만).
 		var breath: int = 0
-		if i < _hero_breath.size() and _hero_breath[i] > HERO_BREATH_PERIOD * 0.5:
+		if _hero_mode[i] == HeroMode.WALL and _hero_breath[i] > HERO_BREATH_PERIOD * 0.5:
 			breath = 1
-		# 높이 32px (타일 2칸). 머리 12x12 + 몸 20x20.
-		draw_rect(Rect2(x - 6, walk_bottom - 36 + breath, 12, 12), COLOR_HERO_SLOT_HEAD)
-		draw_rect(Rect2(x - 10, walk_bottom - 24 + breath, 20, 20 - breath), COLOR_HERO_SLOT)
+		draw_rect(Rect2(-6, -32 + breath, 12, 12), COLOR_HERO_SLOT_HEAD)
+		draw_rect(Rect2(-10, -20 + breath, 20, 20 - breath), COLOR_HERO_SLOT)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _move_selected >= 0 and _move_selected < _hero_count and _hero_alive[_move_selected]:
+		var body: Rect2 = get_hero_body_rect(_move_selected)
+		var pulse: float = 0.55 + 0.45 * sin(_time * TAU * 2.0)
+		draw_rect(body.grow(2.0), Color(COLOR_MOVE_SELECT, pulse), false, 1.0)
+		draw_rect(body.grow(3.0), Color(COLOR_MOVE_SELECT, pulse * 0.4), false, 1.0)

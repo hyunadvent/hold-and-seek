@@ -21,6 +21,8 @@ enum Movement { GROUND, FLYING }
 @export var speed_tier: MonsterSpeedTable.Tier = MonsterSpeedTable.Tier.NORMAL
 ## 최대 체력.
 @export var max_hp: float = 50.0
+## 시야(단위). 성벽 앞에 내려간 영웅이 이 거리 안에 들어오면 그 영웅을 먼저 공격한다.
+@export var sight: float = 20.0
 ## 성벽을 한 번 때릴 때 깎는 내구도.
 @export var attack_damage: int = 1
 ## 공격 간격(초).
