@@ -56,7 +56,7 @@ horizontal_alignment = 1
 [node name="Cells" type="Label" parent="Rows"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "탐색 이동 칸수: 0"
+text = "탐색 안개 걷기: 0회"
 horizontal_alignment = 1
 
 [node name="Continue" type="Button" parent="Rows"]

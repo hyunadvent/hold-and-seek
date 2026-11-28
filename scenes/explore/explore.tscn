@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scenes/explore/explore.gd" id="1_explore"]
+[ext_resource type="Script" path="res://scenes/explore/explore_map.gd" id="2_map"]
 
 [node name="Explore" type="Control"]
 layout_mode = 3
@@ -9,55 +10,89 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 script = ExtResource("1_explore")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="MapView" type="SubViewportContainer" parent="."]
+texture_filter = 1
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+
+[node name="MapViewport" type="SubViewport" parent="MapView"]
+handle_input_locally = false
+snap_2d_transforms_to_pixel = true
+canvas_item_default_texture_filter = 0
+size = Vector2i(640, 360)
+render_target_update_mode = 4
+
+[node name="ExploreMap" type="Node2D" parent="MapView/MapViewport"]
+script = ExtResource("2_map")
+
+[node name="Camera" type="Camera2D" parent="MapView/MapViewport/ExploreMap"]
+
+[node name="Top" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 24.0
+grow_horizontal = 2
+mouse_filter = 0
+color = Color(0.09, 0.1, 0.14, 0.92)
+
+[node name="Items" type="HBoxContainer" parent="Top"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 8.0
+offset_right = -8.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.16, 0.24, 0.16, 1)
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Round" type="Label" parent="Top/Items"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
+vertical_alignment = 1
+
+[node name="Clears" type="Label" parent="Top/Items"]
+layout_mode = 2
+size_flags_vertical = 1
+vertical_alignment = 1
+
+[node name="Bottom" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -26.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 0
+color = Color(0.09, 0.1, 0.14, 0.92)
+
+[node name="Items" type="HBoxContainer" parent="Bottom"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 3.0
+offset_right = -8.0
+offset_bottom = -3.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Rows" type="VBoxContainer" parent="Center"]
+[node name="Hint" type="Label" parent="Bottom/Items"]
 layout_mode = 2
-theme_override_constants/separation = 6
+size_flags_horizontal = 3
+size_flags_vertical = 1
+vertical_alignment = 1
 
-[node name="Heading" type="Label" parent="Center/Rows"]
+[node name="ToDefense" type="Button" parent="Bottom/Items"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "탐색 (임시 화면)"
-horizontal_alignment = 1
-
-[node name="Note" type="Label" parent="Center/Rows"]
-layout_mode = 2
-modulate = Color(1, 1, 1, 0.6)
-text = "바둑판 맵은 다음 단계에서 만듭니다"
-horizontal_alignment = 1
-
-[node name="Round" type="Label" parent="Center/Rows"]
-layout_mode = 2
-horizontal_alignment = 1
-
-[node name="Cells" type="Label" parent="Center/Rows"]
-layout_mode = 2
-horizontal_alignment = 1
-
-[node name="Gap" type="Control" parent="Center/Rows"]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-
-[node name="StartDefense" type="Button" parent="Center/Rows"]
-custom_minimum_size = Vector2(120, 0)
-layout_mode = 2
-size_flags_horizontal = 4
-text = "디펜스 시작"
+focus_mode = 0
+text = "디펜스로"

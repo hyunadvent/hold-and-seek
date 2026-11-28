@@ -6,44 +6,57 @@ const TITLE_SCENE: String = "res://scenes/title/title.tscn"
 const EXPLORE_SCENE: String = "res://scenes/explore/explore.tscn"
 const DEFENSE_SCENE: String = "res://scenes/defense/defense.tscn"
 
+## 탐색 맵 (프롤로그).
+var map: ExploreMapData = preload("res://data/explore/prologue_map.tres")
 ## 회차를 넘어 유지되는 데이터.
 var persistent: PersistentData = PersistentData.new()
 ## 회차마다 초기화되는 데이터.
 var run: RunData = RunData.new()
-## 직전 탐색을 시작한 때의 run. 디펜스에서 지면 여기로 되돌린다.
+## 직전 탐색을 시작한 때의 run과 밝혀진 칸. 디펜스에서 지면 여기로 되돌린다.
 var _checkpoint: RunData = RunData.new()
+var _checkpoint_revealed: PackedByteArray = PackedByteArray()
+
+
+func _ready() -> void:
+	# 타이틀을 거치지 않고 탐색이나 디펜스 씬을 바로 실행해도(시험용) 맵 상태가 있게 한다.
+	_reset_run()
 
 
 ## 타이틀의 "새 게임": 처음부터 시작한다. 게임 시작은 탐색(튜토리얼)부터다.
 func start_new_game() -> void:
 	persistent = PersistentData.new()
-	run = RunData.new()
+	_reset_run()
 	go_to_explore()
 
 
 ## 탐색 화면으로 간다. 이 시점을 패배했을 때 되돌아올 곳으로 저장한다.
 func go_to_explore() -> void:
 	_checkpoint = run.duplicate()
+	_checkpoint_revealed = persistent.revealed.duplicate()
 	get_tree().change_scene_to_file(EXPLORE_SCENE)
 
 
 ## 탐색을 마치고 디펜스를 시작한다. 새 판이 시작된다.
 func start_defense() -> void:
 	run.round += 1
-	run.move_cells = 0
+	run.fog_clears = 0
 	get_tree().change_scene_to_file(DEFENSE_SCENE)
 
 
 ## 디펜스 결과 화면의 버튼을 누르면 부른다.
-## 승리: 점수로 정해진 칸수를 가지고 탐색으로 간다.
+## 승리: 점수로 정해진 칸수를 가지고 성채에서 탐색을 시작한다.
 ## 패배: 직전 탐색부터 다시 한다. 첫 판은 디펜스부터 다시 한다.
 func finish_defense(won: bool, cells: int) -> void:
 	if won:
-		run.move_cells = cells
+		run.fog_clears = cells
+		run.explore_cell = map.first_wall
+		# 성채 둘레는 안개 걷기를 쓰지 않고 밝혀진다 (일행이 서 있는 곳).
+		_reveal_around(run.explore_cell)
 		go_to_explore()
 		return
 	var first_round: bool = run.round <= 1
 	run = _checkpoint.duplicate()
+	persistent.revealed = _checkpoint_revealed.duplicate()
 	if first_round:
 		start_defense()
 	else:
@@ -53,3 +66,60 @@ func finish_defense(won: bool, cells: int) -> void:
 ## 패배했을 때 어디서부터 다시 하는지 (결과 화면 버튼 글자용).
 func is_first_round() -> bool:
 	return run.round <= 1
+
+
+## 탐색: 상하좌우로 한 칸 움직인다. 움직였으면 true.
+## 밝혀진 칸에는 언제든 갈 수 있다. 그 칸에 섰을 때 새로 밝혀질 칸이 있고 안개 걷기 횟수가 남아 있으면
+## 1회를 써서 둘레를 밝힌다. 횟수가 없으면 움직이기만 하고 안개는 그대로다.
+## 밝혀지지 않은 칸으로 가려면 횟수가 있어야 한다.
+func move_explore(direction: Vector2i) -> bool:
+	var next: Vector2i = run.explore_cell + direction
+	if not can_enter(next):
+		return false
+	run.explore_cell = next
+	if run.fog_clears > 0 and would_clear_fog(next):
+		run.fog_clears -= 1
+		_reveal_around(next)
+	return true
+
+
+## 이 칸으로 갈 수 있는지: 맵 안이고, 밝혀졌거나 안개 걷기 횟수가 남아 있어야 한다.
+func can_enter(cell: Vector2i) -> bool:
+	return map.has_cell(cell) and (is_revealed(cell) or run.fog_clears > 0)
+
+
+## 이 칸에 서면 새로 밝혀지는 칸이 있는지.
+func would_clear_fog(center: Vector2i) -> bool:
+	var r: int = map.reveal_radius
+	for dy: int in range(-r, r + 1):
+		for dx: int in range(-r, r + 1):
+			var cell: Vector2i = center + Vector2i(dx, dy)
+			if map.has_cell(cell) and not is_revealed(cell):
+				return true
+	return false
+
+
+func is_revealed(cell: Vector2i) -> bool:
+	if not map.has_cell(cell):
+		return false
+	return persistent.revealed[map.cell_index(cell)] != 0
+
+
+## 새 회차(또는 새 게임)의 run: 튜토리얼 시작 칸과 튜토리얼 안개 걷기 횟수.
+func _reset_run() -> void:
+	run = RunData.new()
+	run.explore_cell = map.tutorial_start
+	run.fog_clears = map.tutorial_fog_clears
+	if persistent.revealed.size() != map.width * map.height:
+		persistent.revealed.resize(map.width * map.height)
+		persistent.revealed.fill(0)
+	_reveal_around(run.explore_cell)
+
+
+func _reveal_around(center: Vector2i) -> void:
+	var r: int = map.reveal_radius
+	for dy: int in range(-r, r + 1):
+		for dx: int in range(-r, r + 1):
+			var cell: Vector2i = center + Vector2i(dx, dy)
+			if map.has_cell(cell):
+				persistent.revealed[map.cell_index(cell)] = 1

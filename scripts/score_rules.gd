@@ -1,12 +1,12 @@
 class_name ScoreRules
 extends Resource
-## 디펜스 점수와 탐색 이동 칸수 계산. `data/defense/score_rules.tres`에서 고친다.
+## 디펜스 점수와 탐색 안개 걷기 횟수 계산. `data/defense/score_rules.tres`에서 고친다.
 ## 지금 식은 임시다 (점수 계산식과 칸수 환산식은 아직 정하지 않았다).
 ##
 ## 점수 = 처치 수 x kill_points
 ##      + 남은 성벽 내구도(%) x wall_percent_points
 ##      + 기준 시간보다 빨리 끝낸 초 x time_points_per_second
-## 이동 칸수 = 점수 / points_per_cell (올림). 패배하면 0.
+## 안개 걷기 횟수 = 점수 / points_per_cell (올림). 패배하면 0.
 
 @export var kill_points: int = 0
 @export var wall_percent_points: int = 0

@@ -360,8 +360,8 @@ func _on_monster_died(monster: Monster) -> void:
 	_hud.set_wave(1, config.get_total_count() - _kills)
 
 
-## 웨이브를 끝낸다: 전장을 멈추고 점수와 탐색 이동 칸수를 결과 화면에 보인다.
-## 패배하면 이동 칸수는 0이다.
+## 웨이브를 끝낸다: 전장을 멈추고 점수와 탐색 안개 걷기 횟수를 결과 화면에 보인다.
+## 패배하면 안개 걷기 횟수는 0이다.
 func _end_wave(won: bool, reason: String) -> void:
 	if _phase == Phase.RESULT:
 		return

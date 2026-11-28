@@ -6,5 +6,8 @@ extends Resource
 ## 지금 몇 번째 판인지. 한 판 = 디펜스 1회 + 탐색 1회. 디펜스를 시작할 때 1 오른다.
 ## 0이면 첫 디펜스 전(튜토리얼 탐색)이다.
 @export var round: int = 0
-## 이번 탐색에서 쓸 수 있는 이동 칸수 (직전 디펜스 점수로 정해진다).
-@export var move_cells: int = 0
+## 이번 탐색에서 남은 안개 걷기 횟수 (직전 디펜스 점수로 정해진다).
+## 새 칸이 밝혀지는 이동 한 번에 1회 쓴다. 이미 밝혀진 곳 안에서는 횟수를 쓰지 않고 계속 돌아다닌다.
+@export var fog_clears: int = 0
+## 탐색 맵에서 주인공 일행이 있는 칸.
+@export var explore_cell: Vector2i = Vector2i.ZERO

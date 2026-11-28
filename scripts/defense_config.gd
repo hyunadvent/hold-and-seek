@@ -13,7 +13,7 @@ enum WaveType { KILL_ALL, TIME_ATTACK }
 @export var wave_type: WaveType = WaveType.KILL_ALL
 ## 타임어택: 버텨야 하는 시간(초). (아직 쓰지 않는다)
 @export var time_limit: float = 0.0
-## 점수와 이동 칸수 계산.
+## 점수와 안개 걷기 횟수 계산.
 @export var score_rules: ScoreRules
 ## 성벽 최대 내구도.
 @export var wall_max_hp: int = 100

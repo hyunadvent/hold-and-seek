@@ -1,6 +1,6 @@
 class_name ResultPanel
 extends PanelContainer
-## 웨이브가 끝났을 때의 결과 화면: 승리/패배, 점수 내역, 탐색 이동 칸수.
+## 웨이브가 끝났을 때의 결과 화면: 승리/패배, 점수 내역, 탐색 안개 걷기 횟수.
 ## 아래 버튼: 승리면 "탐색으로", 패배면 "다시 하기" (직전 탐색부터, 첫 판은 디펜스부터).
 
 ## 아래 버튼을 누르면 보낸다.
@@ -27,7 +27,7 @@ func show_result(won: bool, reason: String, details: PackedStringArray, cells: i
 	_title.modulate = COLOR_WIN if won else COLOR_LOSE
 	_reason.text = reason
 	_details.text = "\n".join(details)
-	_cells.text = "탐색 이동 칸수: %d" % cells
+	_cells.text = "탐색 안개 걷기: %d회" % cells
 	if won:
 		_continue.text = "탐색으로"
 	elif restart_from_defense:

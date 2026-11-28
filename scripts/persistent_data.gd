@@ -5,3 +5,5 @@ extends Resource
 
 ## 지금 몇 회차인지 (1부터).
 @export var cycle: int = 1
+## 탐색 맵에서 밝혀진 칸 (칸마다 1 = 밝혀짐). 다음 회차에 일부만 다시 가려진다.
+@export var revealed: PackedByteArray = PackedByteArray()
