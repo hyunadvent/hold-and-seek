@@ -13,6 +13,8 @@ extends Resource
 @export var explore_cell: Vector2i = Vector2i.ZERO
 ## 일행(보유 영웅). 첫 자리는 주인공이다. 디펜스에는 이 영웅들이 선다.
 @export var party: Array[HeroData] = []
+## 지금 받은 요청(퀘스트). 없으면 null.
+@export var quest: QuestData
 ## 맵에서 사라진 칸 이벤트 (맵 데이터 `entities`의 번호). 합류한 영웅 등.
 @export var gone_entities: PackedInt32Array = PackedInt32Array()
 
@@ -25,4 +27,5 @@ func copy() -> RunData:
 	other.explore_cell = explore_cell
 	other.party = party.duplicate()
 	other.gone_entities = gone_entities.duplicate()
+	other.quest = quest
 	return other

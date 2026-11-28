@@ -1,8 +1,9 @@
-[gd_resource type="Resource" script_class="ExploreMapData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="ExploreMapData" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/explore_map_data.gd" id="1_map"]
 [ext_resource type="Script" path="res://scripts/explore_entity.gd" id="2_entity"]
 [ext_resource type="Resource" path="res://data/heroes/merlin.tres" id="3_merlin"]
+[ext_resource type="Resource" path="res://data/quests/tutorial_go_to_wall.tres" id="4_quest"]
 
 [sub_resource type="Resource" id="Entity_merlin"]
 script = ExtResource("2_entity")
@@ -10,6 +11,7 @@ kind = 0
 cell = Vector2i(49, 4)
 hero = ExtResource("3_merlin")
 dialogue = "res://data/dialogue/merlin_first_meet.json"
+quest = ExtResource("4_quest")
 joins_party = true
 
 [resource]
@@ -17,9 +19,10 @@ script = ExtResource("1_map")
 width = 110
 height = 62
 cell_size = 32
+view_zoom = 0.5
 reveal_radius = 1
 tutorial_start = Vector2i(49, 8)
 tutorial_fog_clears = 10
-first_wall = Vector2i(55, 3)
+first_wall = Vector2i(39, 24)
 last_wall = Vector2i(55, 61)
 entities = Array[ExtResource("2_entity")]([SubResource("Entity_merlin")])

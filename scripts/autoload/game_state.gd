@@ -45,6 +45,7 @@ func go_to_explore() -> void:
 ## 탐색을 마치고 디펜스를 시작한다. 새 판이 시작된다.
 func start_defense() -> void:
 	run.round += 1
+	run.quest = null
 	run.fog_clears = 0
 	get_tree().change_scene_to_file(DEFENSE_SCENE)
 
@@ -154,9 +155,40 @@ func entity_at(cell: Vector2i) -> ExploreEntity:
 func finish_entity_event(entity: ExploreEntity) -> bool:
 	if entity.kind != ExploreEntity.Kind.HERO or not entity.joins_party or entity.hero == null:
 		return false
+	if entity.quest != null:
+		run.quest = entity.quest
 	if not run.party.has(entity.hero):
 		run.party.append(entity.hero)
 	var index: int = map.entities.find(entity)
 	if index >= 0 and not run.gone_entities.has(index):
 		run.gone_entities.append(index)
 	return true
+
+
+## 퀘스트로 자동으로 걷는 한 칸: 안개 걷기 횟수를 쓰지 않고 둘레를 밝힌다.
+## 첫 성채의 디펜스 장소에 들어서면 그 장소 전체가 밝혀진다.
+func walk_step(cell: Vector2i) -> void:
+	run.explore_cell = cell
+	_reveal_around(cell)
+	var place: Rect2i = map.get_first_wall_cells()
+	if place.has_point(cell):
+		for y: int in range(place.position.y, place.end.y):
+			for x: int in range(place.position.x, place.end.x):
+				var c: Vector2i = Vector2i(x, y)
+				if map.has_cell(c):
+					persistent.revealed[map.cell_index(c)] = 1
+
+
+## 지금 칸에서 첫 성채(왼쪽 사다리 아래)까지 걸어가는 길: 먼저 가로, 그다음 세로.
+## (지형이 생기면 길찾기로 바꾼다.)
+func path_to_first_wall() -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	var cell: Vector2i = run.explore_cell
+	var target: Vector2i = map.first_wall
+	while cell.x != target.x:
+		cell.x += signi(target.x - cell.x)
+		path.append(cell)
+	while cell.y != target.y:
+		cell.y += signi(target.y - cell.y)
+		path.append(cell)
+	return path

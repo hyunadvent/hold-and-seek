@@ -1,0 +1,18 @@
+class_name QuestData
+extends Resource
+## 탐색 중의 요청(퀘스트). 받으면 탐색 화면 오른쪽 아래 버튼이 이 퀘스트의 동작 이름이 된다.
+## (퀘스트 내용과 문구는 내가 정한다. 지금은 튜토리얼의 "성벽으로 가"만 있다.)
+
+enum Kind {
+	## 첫 성채로 걸어가 사다리로 성벽에 올라가고 디펜스를 시작한다.
+	GO_TO_WALL,
+}
+
+@export var kind: Kind = Kind.GO_TO_WALL
+## 오른쪽 아래 버튼에 보이는 동작 이름.
+@export var action_label: String = ""
+## 퀘스트를 받았을 때 묻는 말 (바로 할지, 좀 더 돌아볼지).
+@export var prompt: String = ""
+## 바로 하기 / 좀 더 돌아보기 버튼 글자.
+@export var go_now_label: String = ""
+@export var stay_label: String = ""

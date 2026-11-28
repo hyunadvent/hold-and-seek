@@ -4,7 +4,7 @@ extends Control
 ## 방향키·WASD를 누르고 있으면 밝혀진 곳 안에서 연속으로 움직인다. 안개를 걷는 칸(횟수를 쓰는 칸)에서는
 ## 멈추고, 그 칸으로는 키를 다시 눌러야 간다 (모르는 사이에 횟수를 쓰지 않도록).
 ## 영웅·NPC가 있는 칸으로 가려고 하면 들어가지 않고 대화가 나온다.
-## "디펜스로"를 누르면 언제든 탐색을 끝낸다.
+## 오른쪽 아래 버튼: 받은 요청(퀘스트)이 있으면 그 동작(예: "성벽으로 가"), 없으면 "디펜스로".
 
 const KEY_DIRECTIONS: Dictionary = {
 	KEY_UP: Vector2i.UP, KEY_W: Vector2i.UP,
@@ -15,6 +15,12 @@ const KEY_DIRECTIONS: Dictionary = {
 ## 키를 누르고 있을 때: 처음 한 칸 뒤 연속 이동을 시작하기까지의 시간, 연속 이동 간격(초).
 const HOLD_DELAY: float = 0.25
 const HOLD_INTERVAL: float = 0.14
+## 퀘스트로 성벽까지 자동으로 걸을 때 한 칸 시간, 사다리를 오르는 시간, 디펜스 화면으로 확대하는 시간(초).
+const AUTO_STEP_TIME: float = 0.09
+const CLIMB_TIME: float = 1.0
+const ZOOM_TIME: float = 1.2
+## 잠깐 보이는 알림이 남는 시간(초).
+const NOTICE_TIME: float = 3.0
 
 ## 누르고 있는 방향 키 (연속 이동용). 없으면 KEY_NONE.
 var _held_key: Key = KEY_NONE
@@ -24,23 +30,45 @@ var _event_entity: ExploreEntity = null
 ## 잠깐 보이는 알림 (영웅 합류 등)과 남은 시간.
 var _notice: String = ""
 var _notice_left: float = 0.0
-const NOTICE_TIME: float = 3.0
+## 퀘스트로 자동으로 걷는 남은 길. 걷는 동안과 성벽에 오르는 동안은 조작하지 않는다.
+var _auto_path: Array[Vector2i] = []
+var _auto_timer: float = 0.0
+var _going_to_wall: bool = false
 
 @onready var _map_view: ExploreMap = $MapView/MapViewport/ExploreMap
 @onready var _viewport: SubViewport = $MapView/MapViewport
+@onready var _top: Control = $Top
+@onready var _bottom: Control = $Bottom
 @onready var _round: Label = $Top/Items/Round
 @onready var _clears: Label = $Top/Items/Clears
 @onready var _party: Label = $Top/Items/Party
 @onready var _hint: Label = $Bottom/Items/Hint
-@onready var _to_defense: Button = $Bottom/Items/ToDefense
+@onready var _action: Button = $Bottom/Items/Action
 @onready var _dialogue: DialogueBox = $DialogueBox
+@onready var _choice: Control = $Choice
+@onready var _choice_prompt: Label = $Choice/Rows/Prompt
+@onready var _choice_go: Button = $Choice/Rows/Buttons/GoNow
+@onready var _choice_stay: Button = $Choice/Rows/Buttons/Stay
 
 
 func _ready() -> void:
 	_map_view.setup(GameState.map)
-	_to_defense.pressed.connect(GameState.start_defense)
+	_map_view.zoom_in_finished.connect(GameState.start_defense)
+	_action.pressed.connect(_on_action_pressed)
 	_dialogue.finished.connect(_on_dialogue_finished)
+	_choice_go.pressed.connect(func() -> void:
+		_choice.hide()
+		_start_quest())
+	_choice_stay.pressed.connect(func() -> void:
+		_choice.hide()
+		_refresh())
+	_choice.hide()
 	_refresh()
+
+
+## 대화창, 고르기 창이 떠 있거나 성벽으로 가는 중이면 직접 조작하지 않는다.
+func _is_busy() -> bool:
+	return _dialogue.is_open() or _choice.visible or _going_to_wall
 
 
 func _process(delta: float) -> void:
@@ -48,9 +76,12 @@ func _process(delta: float) -> void:
 		_notice_left -= delta
 		if _notice_left <= 0.0:
 			_refresh()
+	if _going_to_wall:
+		_update_auto_walk(delta)
+		return
 	if _held_key == KEY_NONE:
 		return
-	if not Input.is_key_pressed(_held_key) or _dialogue.is_open():
+	if not Input.is_key_pressed(_held_key) or _is_busy():
 		_held_key = KEY_NONE
 		return
 	_hold_timer -= delta
@@ -61,7 +92,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _dialogue.is_open():
+	if _is_busy():
 		return
 	var key: InputEventKey = event as InputEventKey
 	if key != null and key.pressed and not key.echo and KEY_DIRECTIONS.has(key.keycode):
@@ -109,6 +140,7 @@ func _start_event(entity: ExploreEntity) -> void:
 
 
 ## 대화가 끝난 뒤: 합류하는 영웅이면 일행에 들어오고 맵에서 사라진다.
+## 요청(퀘스트)을 받았으면 바로 할지, 좀 더 돌아볼지 묻는다.
 func _on_dialogue_finished() -> void:
 	var entity: ExploreEntity = _event_entity
 	_event_entity = null
@@ -116,7 +148,53 @@ func _on_dialogue_finished() -> void:
 		var hero_name: String = entity.get_display_name()
 		_notice = "%s%s 일행에 합류했습니다" % [hero_name, "이" if _has_final_consonant(hero_name) else "가"]
 		_notice_left = NOTICE_TIME
+	if entity != null and entity.quest != null:
+		var quest: QuestData = entity.quest
+		_choice_prompt.text = quest.prompt
+		_choice_go.text = quest.go_now_label
+		_choice_stay.text = quest.stay_label
+		_choice.show()
 	_refresh()
+
+
+func _on_action_pressed() -> void:
+	if _is_busy():
+		return
+	if GameState.run.quest != null:
+		_start_quest()
+	else:
+		GameState.start_defense()
+
+
+## 받은 요청을 한다. 지금은 "성벽으로 가"뿐이다: 성채까지 걸어가 사다리로 성벽에 오르고 디펜스로 넘어간다.
+func _start_quest() -> void:
+	var quest: QuestData = GameState.run.quest
+	if quest == null or quest.kind != QuestData.Kind.GO_TO_WALL:
+		return
+	_held_key = KEY_NONE
+	_going_to_wall = true
+	_auto_path = GameState.path_to_first_wall()
+	_auto_timer = 0.0
+	_refresh()
+
+
+func _update_auto_walk(delta: float) -> void:
+	if _auto_path.is_empty():
+		return
+	_auto_timer -= delta
+	if _auto_timer > 0.0:
+		return
+	_auto_timer = AUTO_STEP_TIME
+	GameState.walk_step(_auto_path.pop_front())
+	_map_view.walk_to_current(AUTO_STEP_TIME)
+	_refresh()
+	if _auto_path.is_empty():
+		# 성채 도착: 사다리를 타고 성벽에 오른 뒤 디펜스 화면 크기로 확대한다.
+		# 확대하는 동안 탐색 화면의 위아래 띠를 치워 디펜스 화면과 같은 모습이 되게 한다.
+		_top.hide()
+		_bottom.hide()
+		get_tree().create_timer(AUTO_STEP_TIME).timeout.connect(
+				func() -> void: _map_view.climb_and_zoom_in(CLIMB_TIME, ZOOM_TIME))
 
 
 func _refresh() -> void:
@@ -124,7 +202,18 @@ func _refresh() -> void:
 	_round.text = "첫 탐색 (튜토리얼)" if run.round == 0 else "판 %d 탐색" % run.round
 	_clears.text = "남은 안개 걷기 %d회" % run.fog_clears
 	_party.text = "일행: " + ", ".join(run.party.map(func(hero: HeroData) -> String: return hero.display_name))
-	if _notice_left > 0.0:
+	# 오른쪽 아래 버튼: 받은 요청의 동작. 요청이 없으면 "디펜스로" (튜토리얼에서는 요청을 받기 전까지 없다).
+	if run.quest != null:
+		_action.text = run.quest.action_label
+		_action.show()
+	elif run.round > 0:
+		_action.text = "디펜스로"
+		_action.show()
+	else:
+		_action.hide()
+	if _going_to_wall:
+		_hint.text = "성벽으로 가는 중..."
+	elif _notice_left > 0.0:
 		_hint.text = _notice
 	elif run.fog_clears > 0:
 		_hint.text = "방향키·WASD(누르고 있으면 연속) 또는 옆 칸 클릭으로 이동. 노란 테두리 칸은 안개 걷기 1회를 씁니다"
