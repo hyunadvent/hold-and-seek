@@ -1,14 +1,23 @@
 class_name BattleData
 extends Resource
-## 탐색 전투(턴제) 한 판의 구성: 싸우는 영웅과 몬스터.
-## 지금은 시험판이다. 턴 규칙의 수치(스킬 쿨타임을 턴으로 바꾸는 값, 버프·도발·보호막이 이어지는 턴)는
-## 설계에 없어 임시로 정한 값이다.
+## 탐색 전투(실시간 횡스크롤) 한 판의 구성: 싸우는 영웅과 몬스터.
+## 영웅은 화면 왼쪽 1/6 자리에 한 줄로 서고, 몬스터는 오른쪽 5/6 자리에서 다가온다.
 
-## 싸우는 영웅 (위에서부터 화면 왼쪽에 선다).
+## 싸우는 영웅 (위에서부터 줄을 선다. 스킬바도 이 순서).
 @export var heroes: Array[HeroData] = []
-## 싸우는 몬스터 (화면 오른쪽에 선다).
+## 나오는 몬스터 종류와, 같은 번호의 enemy_counts가 그 수.
 @export var enemies: Array[MonsterData] = []
-## [임시] 스킬 쿨타임(초)을 턴으로 바꿀 때 한 턴의 초. 쿨타임 턴 = 올림(초 / 이 값).
-@export var seconds_per_turn: float = 10.0
-## [임시] 버프·도발·보호막이 이어지는 턴 수 (쓴 판의 남은 차례 + 다음 판까지).
-@export var status_turns: int = 2
+@export var enemy_counts: Array[int] = []
+@export var speed_table: MonsterSpeedTable
+## 같은 속성 공격을 받을 때의 피해 비율 (디펜스와 같은 값).
+@export var same_element_rate: float = 0.7
+
+
+## 나오는 몬스터를 한 마리씩 펼친 목록.
+func get_enemy_list() -> Array[MonsterData]:
+	var list: Array[MonsterData] = []
+	for i: int in enemies.size():
+		var count: int = enemy_counts[i] if i < enemy_counts.size() else 1
+		for n: int in count:
+			list.append(enemies[i])
+	return list

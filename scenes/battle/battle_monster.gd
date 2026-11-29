@@ -1,0 +1,123 @@
+class_name BattleMonster
+extends Monster
+## 탐색 전투(횡스크롤)의 몬스터. 디펜스 몬스터(피해, 속성, 도발)를 그대로 쓰고 움직임만 바꾼다.
+## 가장 가까운 살아 있는 영웅(도발당했으면 그 영웅)에게 다가가,
+## 근접 몬스터는 몸이 닿으면, 원거리 몬스터는 사거리에 들어오면 멈추고 공격 간격마다 때린다.
+## 위치의 기준점은 몸의 아래쪽 가운데다 (디펜스와 같다).
+
+## 몬스터끼리 이 거리(px)보다 가까우면 서로 밀어낸다 (몸 크기의 비율).
+const SEPARATION: float = 0.9
+## 원거리 공격 연출 시간(초).
+const SHOT_TIME: float = 0.15
+const COLOR_SHOT: Color = Color(1.0, 0.6, 0.5)
+const COLOR_HP_BACK: Color = Color(0.1, 0.1, 0.12, 0.9)
+const COLOR_HP: Color = Color("e05050")
+
+## 같은 판의 몬스터들 (서로 밀어내기용).
+var others: Array[Monster] = []
+## 움직일 수 있는 영역 (발 위치).
+var bounds: Rect2 = Rect2(0, 0, 640, 300)
+var _shot_left: float = 0.0
+var _shot_to: Vector2 = Vector2.ZERO
+
+
+func setup_battle(data: MonsterData, move_speed: float, squad: HeroSquad, same_element_rate: float) -> void:
+	_data = data
+	_move_speed = move_speed
+	_hp = data.max_hp
+	_squad = squad
+	_same_element_rate = same_element_rate
+	_attack_timer = data.attack_interval * randf()
+
+
+func get_data() -> MonsterData:
+	return _data
+
+
+func _process(delta: float) -> void:
+	_lunge_left = maxf(_lunge_left - delta, 0.0)
+	_shot_left = maxf(_shot_left - delta, 0.0)
+	_attack_timer = maxf(_attack_timer - delta, 0.0)
+	var target: int = _pick_target()
+	if target >= 0:
+		var body: Rect2 = _squad.get_body_rect(target)
+		var hero_center: Vector2 = body.get_center()
+		var center: Vector2 = get_center()
+		var reach: float
+		if _data.attack_kind == MonsterData.AttackKind.RANGED:
+			reach = Units.to_px(_data.attack_range)
+		else:
+			reach = body.size.x * 0.5 + get_radius() + 1.0
+		if center.distance_to(hero_center) > reach:
+			position += center.direction_to(hero_center) * _move_speed * delta
+		elif _attack_timer <= 0.0:
+			_attack_timer = _data.attack_interval
+			_lunge_left = LUNGE_TIME
+			if _data.attack_kind == MonsterData.AttackKind.RANGED:
+				_shot_left = SHOT_TIME
+				_shot_to = hero_center
+			_squad.damage_hero(target, _data.attack_damage)
+	_separate()
+	position = position.clamp(bounds.position, bounds.end)
+	queue_redraw()
+
+
+## 도발한 영웅이 살아 있으면 그 영웅, 아니면 가장 가까운 살아 있는 영웅.
+func _pick_target() -> int:
+	if _squad.is_alive(_taunt_hero):
+		return _taunt_hero
+	_taunt_hero = -1
+	var best: int = -1
+	var best_distance: float = INF
+	for i: int in _squad.count():
+		if not _squad.is_alive(i):
+			continue
+		var distance: float = get_center().distance_to(_squad.get_body_rect(i).get_center())
+		if distance < best_distance:
+			best = i
+			best_distance = distance
+	return best
+
+
+func _separate() -> void:
+	for other: Monster in others:
+		if other == self or not is_instance_valid(other):
+			continue
+		var gap: float = (get_radius() + other.get_radius()) * SEPARATION
+		var offset: Vector2 = position - other.position
+		var distance: float = offset.length()
+		if distance < gap:
+			if distance < 0.01:
+				offset = Vector2(0, 1 if get_instance_id() > other.get_instance_id() else -1)
+				distance = 1.0
+			position += offset / distance * (gap - distance) * 0.5
+
+
+func _draw() -> void:
+	if _data == null:
+		return
+	var size: int = _data.size
+	# 때릴 때 왼쪽(영웅 쪽)으로 내민다.
+	var lunge: int = -LUNGE_DISTANCE if _lunge_left > 0.0 else 0
+	@warning_ignore("integer_division")
+	var left: int = -size / 2 + lunge
+	var top: int = -size
+	if _data.movement == MonsterData.Movement.FLYING:
+		@warning_ignore("integer_division")
+		draw_rect(Rect2(-size / 2 + 2, 1, size - 4, 3), COLOR_SHADOW)
+		top -= FLY_HEIGHT
+	draw_rect(Rect2(left, top, size, size), _data.color)
+	if _taunt_hero >= 0:
+		draw_rect(Rect2(left, top, size, size), COLOR_TAUNTED, false, 1.0)
+	# 왼쪽(영웅 쪽)을 보는 눈.
+	@warning_ignore("integer_division")
+	var eye: int = maxi(size / 8, 1)
+	draw_rect(Rect2(left + eye, top + eye * 2, eye, eye), COLOR_EYE)
+	draw_rect(Rect2(left + eye * 3, top + eye * 2, eye, eye), COLOR_EYE)
+	# 체력 막대 (다쳤을 때만).
+	if _hp < _data.max_hp:
+		var bar: Rect2 = Rect2(-size * 0.5, 2.0, size, 2.0)
+		draw_rect(bar, COLOR_HP_BACK)
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(_hp / _data.max_hp, 0.0, 1.0), bar.size.y)), COLOR_HP)
+	if _shot_left > 0.0:
+		draw_line(get_center() - position, _shot_to - position, Color(COLOR_SHOT, _shot_left / SHOT_TIME), 1.0)
