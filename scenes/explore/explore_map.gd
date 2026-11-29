@@ -56,9 +56,10 @@ const COLOR_LADDER: Color = Color("8a5a2b")
 const COLOR_LADDER_DARK: Color = Color("5c3a17")
 ## 성채 뒤쪽(성 안쪽) 사다리 길이 (성벽 아래끝부터, 디펜스 화면 px).
 const BACK_LADDER_LENGTH: float = 36.0
-## 성벽 위에 섰을 때 일행의 크기 배율: 디펜스 영웅 높이(32) x 성채 배율(2) / 탐색 사람 높이(20).
 ## 탐색 사람 / 디펜스 영웅 = 20 / 32 = 0.625는 디펜스의 성벽 앞 크기(hero_rules.field_scale)와 같은 비율이다.
-const DEFENSE_PERSON_SCALE: float = 3.2
+## 디펜스 영웅 높이(32)와 탐색 사람 높이(20). 성벽 위 일행 크기 배율 = 성채 배율 x 32 / 20 (성채 배율 0.625면 1, 크기가 바뀌지 않는다).
+const DEFENSE_HERO_HEIGHT: float = 32.0
+const EXPLORE_PERSON_HEIGHT: float = 20.0
 ## 함께 걷던 영웅이 흐려지며 사라지는 시간(초).
 const LEAVE_TIME: float = 0.8
 ## 마우스로 끌어 볼 수 있는 범위: 일행에서 상하좌우 각각 이만큼의 칸까지.
@@ -89,7 +90,7 @@ var _trail: Array[Array] = []
 var _time: float = 0.0
 ## 옆 칸 테두리를 보일지 (저절로 걷는 동안에는 숨긴다).
 var show_steps: bool = true
-## 일행의 크기 배율. 성벽에 오르며 디펜스 영웅 크기(DEFENSE_PERSON_SCALE)로 커지고, 성벽에서 내려가며 1로 돌아온다.
+## 일행의 크기 배율. 성벽에 오르며 디펜스 영웅과 같은 크기 비율(_wall_person_scale)로 바뀌고, 성벽에서 내려가며 1로 돌아온다.
 var _person_scale: float = 1.0
 ## 마우스로 끌어 본 만큼 카메라가 일행에서 벗어난 거리 (맵 좌표). 네 방향 모두 VIEW_RANGE_CELLS칸까지.
 var _view_offset: Vector2 = Vector2.ZERO
@@ -140,7 +141,7 @@ func walk_to_current(direction: Vector2i, time: float = STEP_TIME) -> void:
 
 
 ## 첫 성채: 왼쪽 사다리를 타고 성벽 위로 올라간 뒤, 디펜스 화면 크기로 줄어든다.
-## 사다리를 오르는 동안 일행이 성채 그림에 대해 디펜스 영웅과 같은 크기 비율(DEFENSE_PERSON_SCALE)로 커진다.
+## 사다리를 오르는 동안 일행이 성채 그림에 대해 디펜스 영웅과 같은 크기 비율(_wall_person_scale)이 된다.
 ## 그 뒤 화면이 줄어드는 동안에는 크기 비율을 바꾸지 않아, 성채와 영웅이 함께 줄어든다.
 func climb_and_zoom_in(climb_time: float, zoom_time: float) -> void:
 	var s: float = _map.place_scale
@@ -152,7 +153,7 @@ func climb_and_zoom_in(climb_time: float, zoom_time: float) -> void:
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "_hero_feet", ladder_bottom, STEP_TIME)
 	tween.tween_property(self, "_hero_feet", wall_top, climb_time)
-	tween.parallel().tween_property(self, "_person_scale", DEFENSE_PERSON_SCALE, climb_time)
+	tween.parallel().tween_property(self, "_person_scale", _wall_person_scale(), climb_time)
 	tween.tween_callback(func() -> void: _camera_focus = _camera.get_screen_center_position())
 	tween.tween_property(self, "_camera_focus", screen_center, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -171,7 +172,7 @@ func start_retreat(zoom_time: float, climb_time: float) -> void:
 	_hero_feet = wall_top
 	_facing = Vector2i.DOWN  # 성 안쪽(아래)으로 내려간다
 	_camera.zoom = Vector2.ONE / s
-	_person_scale = DEFENSE_PERSON_SCALE
+	_person_scale = _wall_person_scale()
 	_trail.clear()
 	_sync_followers(true)
 	_camera_focus = origin + Vector2(Battlefield.SCREEN_WIDTH * 0.5, 180.0) * s
@@ -213,7 +214,7 @@ func climb_last_wall(climb_time: float) -> void:
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "_hero_feet", ladder_bottom, STEP_TIME)
 	tween.tween_property(self, "_hero_feet", wall_top, climb_time)
-	tween.parallel().tween_property(self, "_person_scale", DEFENSE_PERSON_SCALE, climb_time)
+	tween.parallel().tween_property(self, "_person_scale", _wall_person_scale(), climb_time)
 	tween.tween_callback(func() -> void: climb_finished.emit())
 
 
@@ -565,3 +566,9 @@ func recenter_view() -> void:
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "_view_offset", Vector2.ZERO, RECENTER_TIME) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## 성벽 위에서 일행의 크기 배율: 성채 그림에 대해 디펜스 영웅과 같은 크기 비율이 되게 한다.
+## 성채 배율이 0.625(= 20 / 32)면 1이라 탐색 크기 그대로다.
+func _wall_person_scale() -> float:
+	return _map.place_scale * DEFENSE_HERO_HEIGHT / EXPLORE_PERSON_HEIGHT
