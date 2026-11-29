@@ -55,6 +55,8 @@ var _hero_pick: PanelContainer = null
 var _briefing: PanelContainer = null
 ## 정해진 패배로 끝나 후퇴 대화를 하는 중인지.
 var _retreating: bool = false
+## 이 디펜스에 서는 일행 (영웅 배치 단계의 순서).
+var _party_heroes: Array[HeroData] = []
 
 
 func _ready() -> void:
@@ -109,17 +111,18 @@ func _ready() -> void:
 	mouse_exited.connect(_obstacles.hide_ghost)
 
 	if use_party:
-		# 사다리로 올라온 일행을 성벽 위 자리에 세운다.
-		_phase = Phase.HERO_SETUP
-		_battlefield.set_hero_count(0)
-		# 이 성채를 지키던 영웅(첫 성채: 루이, 클레어, 찰스)은 이미 자기 자리에 서 있다.
-		var garrison: Dictionary = GameState.get_garrison()
-		_hero_setup.setup(config.heroes, Units.to_px(config.hero_rules.run_speed), garrison["heroes"], garrison["slots"])
+		_party_heroes = config.heroes.duplicate()
 		_hero_setup.all_placed.connect(_on_heroes_placed)
-		# 배치가 끝나기 전에는 스킬바를 비워 둔다.
-		_skill_bar.setup([] as Array[HeroData], _caster, config.hero_rules)
-		_placement_info.text = "성벽 위 빛나는 자리를 눌러 영웅을 배치하세요"
-		_start_button.hide()
+		var saved: Dictionary = _saved_slots(_party_heroes)
+		if not saved.is_empty():
+			# 전에 배치한 자리가 있으면 그대로 세우고 바로 몬스터 정보로 넘어간다 (거기서 배치를 바꿀 수 있다).
+			_hero_setup.hide()
+			_apply_slots(saved)
+		else:
+			# 사다리로 올라온 일행을 성벽 위 자리에 세운다.
+			# 이 성채를 지키던 영웅(첫 성채: 루이, 클레어, 찰스)은 이미 자기 자리에 서 있다.
+			var garrison: Dictionary = GameState.get_garrison()
+			_begin_hero_setup(_party_heroes, [] as Array[float], garrison["heroes"], garrison["slots"])
 	else:
 		_hero_setup.hide()
 		_setup_heroes(config.heroes, [] as Array[float], [] as Array[int])
@@ -142,19 +145,78 @@ func _setup_heroes(heroes: Array[HeroData], xs: Array[float], slots: Array[int])
 	_skill_bar.setup(heroes, _caster, config.hero_rules, slots)
 
 
-## 영웅 배치가 끝났다: 자리 왼쪽부터의 순서로 영웅을 세우고, 몬스터 정보와 장애물 고르기를 보인다.
-func _on_heroes_placed() -> void:
-	_close_hero_pick()
-	var result: Dictionary = _hero_setup.get_result()
-	var xs: Array[float] = result["xs"]
+## 영웅 배치를 시작한다: 성벽 위 빈 자리가 반짝이고, 자리를 고르면 영웅 목록이 뜬다.
+## start_xs: 영웅들이 서 있는 곳 (배치 변경: 지금 자리. 비어 있으면 사다리 옆에서 기다린다).
+func _begin_hero_setup(heroes: Array[HeroData], start_xs: Array[float],
+		garrison: Array[HeroData] = [], garrison_slots: Array[int] = []) -> void:
+	_phase = Phase.HERO_SETUP
+	# 배치하는 동안 성벽 위 영웅은 배치 화면이 그린다 (배치 변경이면 세워 둔 영웅을 치운다).
+	var none: Array[HeroData] = []
+	_squad.setup(none, _monsters)
+	_caster.setup(none, _monsters, config.hero_rules, _squad)
+	_battlefield.set_hero_count(0)
+	_hero_setup.setup(heroes, Units.to_px(config.hero_rules.run_speed), garrison, garrison_slots, start_xs)
+	_hero_setup.show()
+	# 배치가 끝나기 전에는 스킬바를 비워 둔다.
+	_skill_bar.setup([] as Array[HeroData], _caster, config.hero_rules)
+	_placement_info.text = "성벽 위 빛나는 자리를 눌러 영웅을 배치하세요"
+	_start_button.hide()
+	_placement_panel.show()
+
+
+## 일행 모두의 전에 고른 자리 (영웅 → 자리). 한 명이라도 없거나 자리가 겹치면 빈 사전.
+func _saved_slots(heroes: Array[HeroData]) -> Dictionary:
+	var saved: Dictionary = {}
+	for hero: HeroData in heroes:
+		if not GameState.run.hero_slots.has(hero):
+			return {}
+		var slot: int = int(GameState.run.hero_slots[hero])
+		if slot < 0 or slot >= Battlefield.SLOT_COUNT or saved.values().has(slot):
+			return {}
+		saved[hero] = slot
+	return saved
+
+
+## 영웅 → 자리로 성벽에 세우고(자리 왼쪽부터의 순서), 몬스터 정보와 장애물 고르기를 보인다.
+func _apply_slots(slot_of: Dictionary) -> void:
+	var heroes: Array[HeroData] = []
+	for hero: Variant in slot_of.keys():
+		heroes.append(hero as HeroData)
+	heroes.sort_custom(func(a: HeroData, b: HeroData) -> bool: return int(slot_of[a]) < int(slot_of[b]))
+	var xs: Array[float] = []
 	var slots: Array[int] = []
-	for x: float in xs:
-		slots.append(roundi((x - Battlefield.slot_x(0)) / Battlefield.HERO_SPACING))
-	_setup_heroes(result["heroes"], xs, slots)
-	_hero_setup.hide()
+	for hero: HeroData in heroes:
+		slots.append(int(slot_of[hero]))
+		xs.append(Battlefield.slot_x(int(slot_of[hero])))
+		GameState.run.hero_slots[hero] = int(slot_of[hero])
+	_setup_heroes(heroes, xs, slots)
 	_phase = Phase.BRIEFING
 	_placement_panel.hide()
 	_show_briefing()
+
+
+## 영웅 배치가 끝났다: 고른 자리를 기억하고(다음 디펜스에서 그대로 쓴다) 자리대로 세운다.
+func _on_heroes_placed() -> void:
+	_close_hero_pick()
+	var result: Dictionary = _hero_setup.get_result()
+	var heroes: Array[HeroData] = result["heroes"]
+	var xs: Array[float] = result["xs"]
+	var slot_of: Dictionary = {}
+	for k: int in heroes.size():
+		slot_of[heroes[k]] = roundi((xs[k] - Battlefield.slot_x(0)) / Battlefield.HERO_SPACING)
+	_hero_setup.hide()
+	_apply_slots(slot_of)
+
+
+## 몬스터 정보 화면의 "영웅 배치 변경": 영웅들이 지금 자리에 선 채로 배치를 다시 한다.
+func _change_hero_placement() -> void:
+	if _briefing != null:
+		_briefing.queue_free()
+		_briefing = null
+	var start_xs: Array[float] = []
+	for hero: HeroData in _party_heroes:
+		start_xs.append(Battlefield.slot_x(int(GameState.run.hero_slots.get(hero, 0))))
+	_begin_hero_setup(_party_heroes, start_xs)
 
 
 ## 영웅 배치: 빈 자리를 누르면 그 자리 위에 아직 자리가 없는 영웅 목록이 뜬다.
@@ -255,6 +317,14 @@ func _show_briefing() -> void:
 	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	done.pressed.connect(func() -> void: _finish_briefing(plank.button_pressed))
 	pick.add_child(done)
+	if not _party_heroes.is_empty():
+		# 게임 흐름의 디펜스: 성벽 위 영웅 자리를 다시 정할 수 있다.
+		var change: Button = Button.new()
+		change.text = "영웅 배치 변경"
+		change.focus_mode = Control.FOCUS_NONE
+		change.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		change.pressed.connect(_change_hero_placement)
+		pick.add_child(change)
 
 	add_child(_briefing)
 	_briefing.reset_size()

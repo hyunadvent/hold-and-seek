@@ -63,6 +63,9 @@ var _effect_time: float = 0.0
 func setup(heroes: Array[HeroData], monsters: Array[Monster], rules: HeroRules, squad: HeroSquad) -> void:
 	_monsters = monsters
 	_squad = squad
+	# 다시 부르면(영웅 배치 변경) 전의 스킬 칸을 지우고 새로 만든다.
+	_slots.clear()
+	_aiming = null
 	for hero_index: int in heroes.size():
 		var hero: HeroData = heroes[hero_index]
 		if hero.skill == null:

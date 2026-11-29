@@ -26,18 +26,22 @@ var _run_speed: float = 100.0
 ## 지금 고른 자리 (영웅 목록이 떠 있는 자리). 없으면 -1.
 var selected_slot: int = -1
 var _time: float = 0.0
-var _finished: bool = false
+## 배치가 끝났는지. setup을 부르기 전(배치를 하지 않는 디펜스)에는 끝난 것으로 두어 아무 일도 하지 않는다.
+var _finished: bool = true
 
 
 ## heroes: 배치할 일행. garrison: 이미 성벽 위 자리에 서 있는 영웅들, garrison_slots: 그 자리(0~4).
+## start_xs: 일행이 서 있는 곳 (배치 변경: 지금 자리). 비어 있으면 사다리 옆에서 기다린다.
 func setup(heroes: Array[HeroData], run_speed: float,
-		garrison: Array[HeroData] = [], garrison_slots: Array[int] = []) -> void:
+		garrison: Array[HeroData] = [], garrison_slots: Array[int] = [], start_xs: Array[float] = []) -> void:
 	_heroes = heroes.duplicate()
 	_run_speed = run_speed * WALK_SPEED_MULTIPLIER
 	_feet.clear()
 	_slot_of.clear()
+	selected_slot = -1
 	for k: int in heroes.size():
-		_feet.append(Vector2(WAIT_START_X + WAIT_SPACING * k, Battlefield.WALL_FEET_Y))
+		var x: float = start_xs[k] if k < start_xs.size() else WAIT_START_X + WAIT_SPACING * k
+		_feet.append(Vector2(x, Battlefield.WALL_FEET_Y))
 		_slot_of.append(-1)
 	for g: int in mini(garrison.size(), garrison_slots.size()):
 		_heroes.append(garrison[g])

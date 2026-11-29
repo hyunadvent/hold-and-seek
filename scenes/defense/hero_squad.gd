@@ -57,8 +57,11 @@ var _melee_flashes: Array[Array] = []
 var _time: float = 0.0
 
 
+## 영웅들을 세운다. 다시 부르면(영웅 배치 변경) 전에 세운 영웅과 버프를 지우고 새로 세운다.
 func setup(heroes: Array[HeroData], monsters: Array[Monster]) -> void:
 	_monsters = monsters
+	_heroes.clear()
+	_buffs.clear()
 	for data: HeroData in heroes:
 		var state: HeroState = HeroState.new()
 		state.data = data
