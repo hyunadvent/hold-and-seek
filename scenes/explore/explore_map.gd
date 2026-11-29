@@ -135,11 +135,13 @@ func climb_and_zoom_in(climb_time: float, zoom_time: float) -> void:
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "_hero_feet", ladder_bottom, STEP_TIME)
 	tween.tween_property(self, "_hero_feet", wall_top, climb_time)
-	tween.parallel().tween_property(self, "_person_scale", DEFENSE_PERSON_SCALE, climb_time)
 	tween.tween_callback(func() -> void: _camera_focus = _camera.get_screen_center_position())
 	tween.tween_property(self, "_camera_focus", screen_center, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.parallel().tween_property(_camera, "zoom", Vector2.ONE / s, zoom_time) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# 화면이 줄어드는 동안 함께 커져서, 화면에 보이는 크기가 탐색 크기에서 디펜스 영웅 크기로 자연스럽게 바뀐다.
+	tween.parallel().tween_property(self, "_person_scale", DEFENSE_PERSON_SCALE, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void: zoom_in_finished.emit())
 
@@ -164,9 +166,11 @@ func start_retreat(zoom_time: float, climb_time: float) -> void:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.parallel().tween_property(_camera, "zoom", Vector2.ONE, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# 화면이 커지는 동안 함께 작아져서, 화면에 보이는 크기가 디펜스 영웅 크기에서 탐색 크기로 돌아온다.
+	tween.parallel().tween_property(self, "_person_scale", 1.0, zoom_time) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void: _camera_focus = Vector2(NAN, NAN))
 	tween.tween_property(self, "_hero_feet", cell_feet(GameState.run.explore_cell), climb_time)
-	tween.parallel().tween_property(self, "_person_scale", 1.0, climb_time)
 	tween.tween_callback(func() -> void: back_ladder_finished.emit())
 
 
@@ -181,6 +185,8 @@ func zoom_to_wall(wall: Vector2i, zoom_time: float) -> void:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.parallel().tween_property(_camera, "zoom", Vector2.ONE / s, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.parallel().tween_property(self, "_person_scale", DEFENSE_PERSON_SCALE, zoom_time) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void: zoom_in_finished.emit())
 
 
@@ -194,7 +200,6 @@ func climb_last_wall(climb_time: float) -> void:
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "_hero_feet", ladder_bottom, STEP_TIME)
 	tween.tween_property(self, "_hero_feet", wall_top, climb_time)
-	tween.parallel().tween_property(self, "_person_scale", DEFENSE_PERSON_SCALE, climb_time)
 	tween.tween_callback(func() -> void: climb_finished.emit())
 
 
