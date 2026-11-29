@@ -7,5 +7,5 @@ script = ExtResource("1_rules")
 special_level = 10
 evolve_level = 20
 climb_time = 2.0
-field_scale = 0.5
+field_scale = 0.625
 run_speed = 30.0

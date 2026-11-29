@@ -57,6 +57,7 @@ const COLOR_LADDER_DARK: Color = Color("5c3a17")
 ## 성채 뒤쪽(성 안쪽) 사다리 길이 (성벽 아래끝부터, 디펜스 화면 px).
 const BACK_LADDER_LENGTH: float = 36.0
 ## 성벽 위에 섰을 때 일행의 크기 배율: 디펜스 영웅 높이(32) x 성채 배율(2) / 탐색 사람 높이(20).
+## 탐색 사람 / 디펜스 영웅 = 20 / 32 = 0.625는 디펜스의 성벽 앞 크기(hero_rules.field_scale)와 같은 비율이다.
 const DEFENSE_PERSON_SCALE: float = 3.2
 ## 성벽에 오르는 동안 커지는 몫: 화면에 보이는 크기 변화(탐색 → 디펜스) 중 사다리를 오르는 동안 이만큼, 나머지는 화면이 줄어드는 동안.
 const LADDER_GROWTH_SHARE: float = 0.5
