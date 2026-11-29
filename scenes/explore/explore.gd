@@ -126,6 +126,8 @@ func _process(delta: float) -> void:
 		if _notice_left <= 0.0:
 			_refresh()
 	if _going_to_wall:
+		if _retreating:
+			_check_dropoff()
 		_update_auto_walk(delta)
 		return
 	if _held_key == KEY_NONE:
@@ -252,10 +254,6 @@ func _update_auto_walk(delta: float) -> void:
 	_map_view.walk_to_current(GameState.run.explore_cell - from, AUTO_STEP_TIME)
 	_refresh()
 	if _retreating:
-		if GameState.map.retreat_dropoffs.has(GameState.run.explore_cell) and not GameState.run.retreat_companions.is_empty():
-			# 함께 후퇴하던 영웅(루이, 클레어, 찰스 순서) 하나가 사라진다.
-			_map_view.drop_walker(GameState.run.party.size())
-			GameState.run.retreat_companions.pop_front()
 		var quest: QuestData = GameState.run.defense_quest
 		if GameState.run.explore_cell == GameState.map.retreat_stop and quest != null and quest.discovery_dialogue != "":
 			# 근원지 옆에서 멈춰 대화한다. 대화가 끝나면 다시 걷는다 (대화 중에는 걷지 않는다).
@@ -319,3 +317,19 @@ func _show_notice(text: String) -> void:
 	_notice = text
 	_notice_left = NOTICE_TIME
 	_refresh()
+
+
+## 후퇴 중: 함께 가던 영웅(루이, 클레어, 찰스 순서)이 사라지는 칸(구멍, 몬스터, 다른 영웅이 있는 칸)에
+## 들어서면 그 영웅이 그 자리에서 흐려지며 사라진다.
+func _check_dropoff() -> void:
+	var run: RunData = GameState.run
+	var dropoffs: Array[Vector2i] = GameState.map.retreat_dropoffs
+	if run.retreat_companions.is_empty():
+		return
+	var dropped: int = GameState.map.retreat_dropoffs.size() - run.retreat_companions.size()
+	if dropped < 0 or dropped >= dropoffs.size():
+		return
+	var index: int = run.party.size()
+	if _map_view.walker_cell(index) == dropoffs[dropped]:
+		_map_view.drop_walker(index)
+		run.retreat_companions.pop_front()

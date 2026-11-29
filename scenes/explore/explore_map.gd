@@ -60,6 +60,11 @@ const BACK_LADDER_LENGTH: float = 36.0
 const DEFENSE_PERSON_SCALE: float = 3.2
 ## 함께 걷던 영웅이 흐려지며 사라지는 시간(초).
 const LEAVE_TIME: float = 0.8
+const COLOR_HOLE: Color = Color("0b0a0d")
+const COLOR_HOLE_EDGE: Color = Color("5a3f28")
+const COLOR_MARK_MONSTER: Color = Color("b8323a")
+const COLOR_MARK_MONSTER_EYE: Color = Color("f6e27a")
+const COLOR_MARK_STRANGER: Color = Color("6e6e78")
 const COLOR_SOURCE: Color = Color("3a0f2a")
 const COLOR_SOURCE_OUTER: Color = Color(0.55, 0.1, 0.35, 0.55)
 const COLOR_SOURCE_LIGHT: Color = Color("d05a9a")
@@ -275,6 +280,7 @@ func _draw() -> void:
 				draw_rect(rect, COLOR_GRID, false, 1.0)
 	for wall: Vector2i in [_map.first_wall, _map.last_wall]:
 		_draw_defense_place(_map.get_wall_origin(wall), _map.place_scale)
+	_draw_dropoff_marks()
 	for entity: ExploreEntity in _map.entities:
 		if GameState.entity_at(entity.cell) != entity:
 			continue  # 합류해서 사라진 영웅
@@ -480,3 +486,46 @@ func drop_walker(index: int) -> void:
 	var hero: HeroData = _walkers()[index]
 	_leaving.append([hero, _follower_feet[index - 1], _facing, LEAVE_TIME])
 	_follower_feet.remove_at(index - 1)
+
+
+## 함께 걷는 사람(index, 주인공 = 0)이 지금 서 있는 칸.
+func walker_cell(index: int) -> Vector2i:
+	if index == 0:
+		return cell_at(_hero_feet - Vector2(0.0, 2.0))
+	if index > _follower_feet.size():
+		return Vector2i(-1, -1)
+	return cell_at(_follower_feet[index - 1] - Vector2(0.0, 2.0))
+
+
+## 후퇴 중 영웅이 사라지는 칸의 표시: 첫째 칸은 바닥의 구멍, 둘째 칸은 몬스터, 셋째 칸은 다른 영웅.
+## 밝혀진 칸에만 보이고, 영웅이 사라진 뒤에도 그대로 남는다.
+func _draw_dropoff_marks() -> void:
+	var dropoffs: Array[Vector2i] = _map.retreat_dropoffs
+	for i: int in dropoffs.size():
+		var cell: Vector2i = dropoffs[i]
+		if not GameState.is_revealed(cell):
+			continue
+		var center: Vector2 = cell_center(cell)
+		match i:
+			0:
+				# 바닥의 구멍: 가장자리가 흙빛인 검은 구멍.
+				_draw_ellipse(center + Vector2(0.0, 4.0), Vector2(13.0, 8.0), COLOR_HOLE_EDGE)
+				_draw_ellipse(center + Vector2(0.0, 5.0), Vector2(10.0, 6.0), COLOR_HOLE)
+			1:
+				# 몬스터: 디펜스의 시험용 몬스터와 같은 붉은 몸에 노란 눈.
+				var body: Rect2 = Rect2(center + Vector2(-8.0, -6.0), Vector2(16.0, 16.0))
+				draw_rect(Rect2(body.position + Vector2(-1.0, 15.0), Vector2(18.0, 2.0)), Color(0.0, 0.0, 0.0, 0.25))
+				draw_rect(body, COLOR_MARK_MONSTER)
+				draw_rect(Rect2(body.position + Vector2(4.0, 5.0), Vector2(2.0, 2.0)), COLOR_MARK_MONSTER_EYE)
+				draw_rect(Rect2(body.position + Vector2(10.0, 5.0), Vector2(2.0, 2.0)), COLOR_MARK_MONSTER_EYE)
+			_:
+				# 다른 영웅 (아직 정해지지 않은 영웅: 회색 옷).
+				_draw_person(cell_feet(cell), COLOR_MARK_STRANGER, Vector2i.DOWN, 0.7)
+
+
+func _draw_ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
+	var points: PackedVector2Array = PackedVector2Array()
+	for k: int in 20:
+		var angle: float = TAU * k / 20.0
+		points.append(center + Vector2(cos(angle) * radius.x, sin(angle) * radius.y))
+	draw_colored_polygon(points, color)
