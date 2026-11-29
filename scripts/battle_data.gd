@@ -8,9 +8,9 @@ extends Resource
 ## 나오는 몬스터 종류와, 같은 번호의 enemy_counts가 그 수.
 @export var enemies: Array[MonsterData] = []
 @export var enemy_counts: Array[int] = []
-@export var speed_table: MonsterSpeedTable
-## 탐색 전투에서 몬스터 이동 속도에 곱하는 배율 (디펜스 속도표 기준).
-@export var monster_speed_scale: float = 1.5
+## 탐색 전투의 기본 이동 속도(단위/초). 영웅과 몬스터가 같다 (영웅 move_speed 15와 같은 값).
+## 몬스터는 여기에 MonsterData.battle_speed_rate를 곱한다 (특수 몬스터만 1.5, 0.5 같은 값).
+@export var base_move_speed: float = 15.0
 ## 같은 속성 공격을 받을 때의 피해 비율 (디펜스와 같은 값).
 @export var same_element_rate: float = 0.7
 

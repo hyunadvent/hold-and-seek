@@ -19,6 +19,8 @@ enum Movement { GROUND, FLYING }
 @export var size: int = 16
 ## 내려오는 속도 단계. 단계별 실제 속도는 `data/monsters/speed_table.tres`에 있다.
 @export var speed_tier: MonsterSpeedTable.Tier = MonsterSpeedTable.Tier.NORMAL
+## 탐색 전투의 이동 속도 배율. 기본 이동 속도(영웅과 같음)에 곱한다. 특수 몬스터만 1.5(+50%), 0.5(-50%)처럼 바꾼다.
+@export var battle_speed_rate: float = 1.0
 ## 최대 체력.
 @export var max_hp: float = 50.0
 ## 시야(단위). 성벽 앞에 내려간 영웅이 이 거리 안에 들어오면 그 영웅을 먼저 공격한다.

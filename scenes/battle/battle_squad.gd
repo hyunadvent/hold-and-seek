@@ -23,6 +23,8 @@ var _feet: Array[Vector2] = []
 var bounds: Rect2 = Rect2(0, 0, 640, 300)
 ## 기본 공격·이동을 하는지 (스킬의 쿨타임은 SkillCaster.active).
 var fighting: bool = false
+## 탐색 전투의 이동 속도(px/초). 영웅 모두 같고, 몬스터의 기본 속도와도 같다 (BattleData.base_move_speed).
+var move_speed_px: float = 54.0
 ## 근접 공격 연출 (오른쪽 반원): [중심, 반지름, 남은 시간]
 var _side_flashes: Array[Array] = []
 
@@ -98,7 +100,7 @@ func _process(delta: float) -> void:
 		var front: Vector2 = get_front_point(i)
 		var center: Vector2 = target.get_center()
 		if front.distance_to(center) > reach * (RANGED_STOP if attack.kind == BasicAttackData.Kind.RANGED else 0.95):
-			var speed: float = Units.to_px(state.data.move_speed)
+			var speed: float = move_speed_px
 			if attack.kind == BasicAttackData.Kind.RANGED:
 				# 원거리는 줄을 지키며 앞으로만 가고, 근접 영웅보다 앞서지 않는다 (뒤에서 쏜다).
 				var step: float = minf(speed * delta, maxf(front.distance_to(center) - reach * RANGED_STOP, 0.0))

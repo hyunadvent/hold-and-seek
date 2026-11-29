@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="BattleData" load_steps=13 format=3]
+[gd_resource type="Resource" script_class="BattleData" load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/battle_data.gd" id="1_data"]
 [ext_resource type="Resource" path="res://data/heroes/chris.tres" id="2_chris"]
@@ -11,11 +11,9 @@
 [ext_resource type="Resource" path="res://data/monsters/battle_temp_ogre.tres" id="9_ogre"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="10_hero_script"]
 [ext_resource type="Script" path="res://scripts/monster_data.gd" id="11_monster_script"]
-[ext_resource type="Resource" path="res://data/monsters/speed_table.tres" id="12_speed"]
 
 [resource]
 script = ExtResource("1_data")
 heroes = Array[ExtResource("10_hero_script")]([ExtResource("2_chris"), ExtResource("3_louis"), ExtResource("4_merlin"), ExtResource("5_claire"), ExtResource("6_charles")])
 enemies = Array[ExtResource("11_monster_script")]([ExtResource("7_goblin"), ExtResource("8_archer"), ExtResource("9_ogre")])
 enemy_counts = Array[int]([14, 4, 2])
-speed_table = ExtResource("12_speed")
