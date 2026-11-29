@@ -67,6 +67,9 @@ const COLOR_HOLE_EDGE: Color = Color("5a3f28")
 const COLOR_MARK_MONSTER: Color = Color("b8323a")
 const COLOR_MARK_MONSTER_EYE: Color = Color("f6e27a")
 const COLOR_MARK_STRANGER: Color = Color("6e6e78")
+const COLOR_STATUE: Color = Color("8c8c94")
+const COLOR_STATUE_DARK: Color = Color("4a4a52")
+const COLOR_STATUE_BASE: Color = Color("6a6a72")
 const COLOR_SOURCE: Color = Color("3a0f2a")
 const COLOR_SOURCE_OUTER: Color = Color(0.55, 0.1, 0.35, 0.55)
 const COLOR_SOURCE_LIGHT: Color = Color("d05a9a")
@@ -396,6 +399,13 @@ func _draw_source(cell: Vector2i) -> void:
 func _draw_entity(entity: ExploreEntity) -> void:
 	if entity.kind == ExploreEntity.Kind.SOURCE:
 		_draw_source(entity.cell)
+		if entity.statue_monster != null:
+			# 그 근원에서 나오는 몬스터의 동상: 돌 받침 위에 회색 돌로 된 몬스터 모양.
+			var feet: Vector2 = cell_feet(entity.cell)
+			draw_rect(Rect2(feet + Vector2(-9.0, -4.0), Vector2(18.0, 4.0)), COLOR_STATUE_BASE)
+			draw_rect(Rect2(feet + Vector2(-7.0, -18.0), Vector2(14.0, 14.0)), COLOR_STATUE)
+			draw_rect(Rect2(feet + Vector2(-4.0, -14.0), Vector2(2.0, 2.0)), COLOR_STATUE_DARK)
+			draw_rect(Rect2(feet + Vector2(2.0, -14.0), Vector2(2.0, 2.0)), COLOR_STATUE_DARK)
 		return
 	var body: Color = COLOR_NPC_BODY
 	if entity.kind == ExploreEntity.Kind.HERO and entity.hero != null:

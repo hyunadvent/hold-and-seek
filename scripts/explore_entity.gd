@@ -19,6 +19,12 @@ enum Kind { HERO, NPC, SOURCE }
 @export var quest: QuestData
 ## kind가 HERO일 때, 대화가 끝나면 일행에 합류하고 맵에서 사라지는지.
 @export var joins_party: bool = false
+## kind가 SOURCE일 때: 그 근원에서 나오는 몬스터 (근원지에 그 몬스터의 동상이 서 있다)와,
+## 근원을 없애지 않으면 다음 디펜스에 더해지는 수. active_after_round 판이 지난 디펜스부터 더해지고,
+## 그 판이 지난 뒤(첫 디펜스를 마친 뒤)부터 대화(dialogue)로 동상을 부숴 근원을 없앨 수 있다.
+@export var statue_monster: MonsterData
+@export var reinforcement_count: int = 0
+@export var active_after_round: int = 0
 
 
 func get_display_name() -> String:

@@ -9,6 +9,9 @@ const DEFENSE_SCENE: String = "res://scenes/defense/defense.tscn"
 const RETREAT_FOG_CLEARS: int = 10
 ## 최후의 성채에서 하는 디펜스 (프롤로그 스테이지 1). 스테이지가 늘어나는 방식은 아직 정하지 않았다.
 const STAGE1_DEFENSE: DefenseConfig = preload("res://data/defense/stage1_defense.tres")
+## 첫 성채의 디펜스: 첫 디펜스(막을 수 있다)와 근원을 찾은 뒤의 보스전(정해진 패배). 수치는 임시.
+const FIRST_DEFENSE: DefenseConfig = preload("res://data/defense/first_defense.tres")
+const BOSS_DEFENSE: DefenseConfig = preload("res://data/defense/test_defense.tres")
 
 ## 탐색 맵 (프롤로그).
 var map: ExploreMapData = preload("res://data/explore/prologue_map.tres")
@@ -62,6 +65,15 @@ func start_defense() -> void:
 ## 패배: 직전 탐색부터 다시 한다. 첫 판은 디펜스부터 다시 한다.
 func finish_defense(won: bool, cells: int) -> void:
 	if won:
+		var quest: QuestData = run.defense_quest
+		if quest != null:
+			# 성벽을 지키던 영웅이 일행에 들어오고(첫 성채: 루이, 클레어, 찰스), 다음 요청을 받는다.
+			if quest.garrison_join_after_win:
+				for hero: HeroData in quest.garrison_heroes:
+					if not run.party.has(hero):
+						run.party.append(hero)
+			if quest.next_quest != null:
+				run.quest = quest.next_quest
 		run.defense_quest = null
 		run.fog_clears = cells
 		run.explore_cell = home_wall()
@@ -205,8 +217,13 @@ func defense_ends_in_retreat() -> bool:
 ## 탐색 화면으로 가서 첫 성채 뒤쪽 사다리로 내려가 최후의 성채까지 걸어간다.
 func start_retreat() -> void:
 	run.pending_retreat = true
-	# 첫 성채를 지키던 영웅들도 함께 후퇴한다 (도중에 한 명씩 사라진다).
-	run.retreat_companions = run.defense_quest.garrison_heroes.duplicate() if run.defense_quest != null else [] as Array[HeroData]
+	# 요청에 정한 영웅들(첫 성채: 루이, 클레어, 찰스)은 일행에서 빠져 함께 걷다가 도중에 한 명씩 사라진다.
+	run.retreat_companions.clear()
+	if run.defense_quest != null:
+		for hero: HeroData in run.defense_quest.retreat_leavers:
+			if run.party.has(hero):
+				run.party.erase(hero)
+				run.retreat_companions.append(hero)
 	run.explore_cell = map.first_wall_back
 	_reveal_around(run.explore_cell)
 	get_tree().change_scene_to_file(EXPLORE_SCENE)
@@ -226,8 +243,21 @@ func finish_retreat() -> void:
 
 ## 지금 칸에서 첫 성채(왼쪽 사다리 아래)까지 걸어가는 길. 강과 영웅·NPC 칸은 돌아간다.
 ## 가장 짧은 길 중에서 가로로 먼저 가는 길을 고른다 (멀린 칸에서는 왼쪽 10칸, 아래 20칸).
+## 튜토리얼 "성벽으로 가"에서 아직 근원지를 발견하지 않았으면, 멈추는 칸(travel_stop)을 거쳐 간다.
 func path_to_first_wall() -> Array[Vector2i]:
-	var target: Vector2i = map.first_wall
+	var quest: QuestData = run.quest
+	var stop: Vector2i = map.travel_stop
+	if quest != null and quest.travel_discovery_dialogue != "" and not run.saw_travel_discovery \
+			and map.has_cell(stop) and stop != run.explore_cell:
+		var first_leg: Array[Vector2i] = path_between(run.explore_cell, stop)
+		if not first_leg.is_empty():
+			first_leg.append_array(path_between(stop, map.first_wall))
+			return first_leg
+	return path_between(run.explore_cell, map.first_wall)
+
+
+## from에서 target까지 걸어가는 길 (from 다음 칸부터 target까지). 길이 없으면 빈 목록.
+func path_between(from: Vector2i, target: Vector2i) -> Array[Vector2i]:
 	# 도착 칸에서부터 거리를 잰다.
 	var distance: Dictionary = {target: 0}
 	var queue: Array[Vector2i] = [target]
@@ -240,7 +270,7 @@ func path_to_first_wall() -> Array[Vector2i]:
 			distance[next] = int(distance[cell]) + 1
 			queue.append(next)
 	var path: Array[Vector2i] = []
-	var here: Vector2i = run.explore_cell
+	var here: Vector2i = from
 	if not distance.has(here):
 		return path
 	while here != target:
@@ -261,9 +291,39 @@ func _is_walkable(cell: Vector2i) -> bool:
 	return map.has_cell(cell) and not map.is_water(cell) and entity_at(cell) == null
 
 
-## 이번 디펜스의 설정. null이면 디펜스 씬에 넣어 둔 설정(첫 성채, 시험용)을 쓴다.
+## 이번 디펜스의 설정 (게임 흐름으로 들어온 디펜스).
+## 첫 성채: 첫 판은 첫 디펜스(막을 수 있다), 그 뒤는 보스전(정해진 패배). 최후의 성채: 스테이지 1.
 func get_defense_config() -> DefenseConfig:
-	return STAGE1_DEFENSE if run.at_last_wall else null
+	if run.at_last_wall:
+		return STAGE1_DEFENSE
+	return FIRST_DEFENSE if run.round <= 1 else BOSS_DEFENSE
+
+
+## 없애지 않은 근원에서 이번 디펜스에 더해지는 몬스터: [[몬스터, 수], ...].
+## 근원마다 active_after_round 판이 지난 디펜스부터 더해진다 (첫 웨이브의 근원: 첫 디펜스 다음부터).
+func get_source_reinforcements() -> Array[Array]:
+	var list: Array[Array] = []
+	for i: int in map.entities.size():
+		var entity: ExploreEntity = map.entities[i]
+		if entity.kind != ExploreEntity.Kind.SOURCE or run.gone_entities.has(i):
+			continue
+		if entity.statue_monster == null or entity.reinforcement_count <= 0 or run.round <= entity.active_after_round:
+			continue
+		list.append([entity.statue_monster, entity.reinforcement_count])
+	return list
+
+
+## 근원지에서 동상을 부술 수 있는지 (그 근원이 깨어난 뒤: 첫 웨이브의 근원은 첫 디펜스를 마친 뒤).
+func can_destroy_source(entity: ExploreEntity) -> bool:
+	return entity.kind == ExploreEntity.Kind.SOURCE and entity.dialogue != "" \
+			and entity.statue_monster != null and run.round >= entity.active_after_round
+
+
+## 근원지의 동상을 부쉈다: 근원이 사라진다 (맵에서 지우고, 다음 디펜스에 몬스터가 더해지지 않는다).
+func destroy_source(entity: ExploreEntity) -> void:
+	var index: int = map.entities.find(entity)
+	if index >= 0 and not run.gone_entities.has(index):
+		run.gone_entities.append(index)
 
 
 ## 이 디펜스에서 일행이 도착하기 전부터 성벽 위에 서 있는 영웅들과 자리 (요청으로 정한다).

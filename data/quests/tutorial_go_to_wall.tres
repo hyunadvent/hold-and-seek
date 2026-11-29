@@ -1,10 +1,11 @@
-[gd_resource type="Resource" script_class="QuestData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="QuestData" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/quest_data.gd" id="1_quest"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="2_hero_script"]
 [ext_resource type="Resource" path="res://data/heroes/louis.tres" id="3_louis"]
 [ext_resource type="Resource" path="res://data/heroes/claire.tres" id="4_claire"]
 [ext_resource type="Resource" path="res://data/heroes/charles.tres" id="5_charles"]
+[ext_resource type="Resource" path="res://data/quests/return_to_wall.tres" id="6_return"]
 
 [resource]
 script = ExtResource("1_quest")
@@ -14,9 +15,8 @@ prompt = "바로 성벽으로 이동할까요, 좀 더 돌아볼까요?"
 go_now_label = "바로 성벽으로"
 stay_label = "좀 더 돌아본다"
 defense_start_dialogue = "res://data/dialogue/first_defense_start.json"
-retreat_after_defense = true
-retreat_dialogue = "res://data/dialogue/first_defense_retreat.json"
-discovery_dialogue = "res://data/dialogue/retreat_discovery.json"
-arrival_dialogue = "res://data/dialogue/last_wall_arrival.json"
 garrison_heroes = Array[ExtResource("2_hero_script")]([ExtResource("3_louis"), ExtResource("4_claire"), ExtResource("5_charles")])
 garrison_slots = Array[int]([1, 3, 4])
+travel_discovery_dialogue = "res://data/dialogue/source_first_sight.json"
+garrison_join_after_win = true
+next_quest = ExtResource("6_return")

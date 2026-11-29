@@ -1,10 +1,10 @@
 class_name QuestData
 extends Resource
 ## 탐색 중의 요청(퀘스트). 받으면 탐색 화면 오른쪽 아래 버튼이 이 퀘스트의 동작 이름이 된다.
-## (퀘스트 내용과 문구는 내가 정한다. 지금은 튜토리얼의 "성벽으로 가"만 있다.)
+## (퀘스트 내용과 문구는 내가 정한다. 지금은 튜토리얼의 "성벽으로 가"와 근원을 찾은 뒤의 "성벽으로 돌아가"가 있다.)
 
 enum Kind {
-	## 첫 성채로 걸어가 사다리로 성벽에 올라가고 디펜스를 시작한다.
+	## 첫 성채로 걸어가 사다리로 성벽에 올라가고 디펜스를 시작한다 (성벽으로 가, 성벽으로 돌아가).
 	GO_TO_WALL,
 }
 
@@ -29,3 +29,12 @@ enum Kind {
 ## 그 디펜스에서 함께 싸우고, 후퇴할 때 함께 가다가 도중에 한 명씩 사라진다 (일행에는 들어오지 않는다).
 @export var garrison_heroes: Array[HeroData] = []
 @export var garrison_slots: Array[int] = []
+## 이 요청으로 성벽에 가는 길에 멈춰 하는 대화 (멈추는 칸은 맵 데이터의 travel_stop). 처음 근원지를 발견하는 장면.
+@export_file("*.json") var travel_discovery_dialogue: String = ""
+## 이 요청으로 시작한 디펜스에서 이기면: 성벽을 지키던 영웅(garrison)이 일행에 들어오고, 다음 요청을 받는다.
+@export var garrison_join_after_win: bool = false
+@export var next_quest: QuestData
+## 이 요청을 받고 탐색하다 안개 걷기 횟수를 다 쓰면 나오는 대화 (몬스터가 몰려오는 기운). 끝나면 저절로 이 요청을 한다.
+@export_file("*.json") var warning_dialogue: String = ""
+## 이 요청으로 시작한 디펜스 뒤 후퇴할 때, 일행에서 빠져 함께 걷다가 도중에 한 명씩 사라지는 영웅들.
+@export var retreat_leavers: Array[HeroData] = []

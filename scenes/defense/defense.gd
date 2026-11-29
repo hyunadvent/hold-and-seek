@@ -66,6 +66,14 @@ func _ready() -> void:
 	if use_party:
 		config = config.duplicate()
 		config.heroes = GameState.run.party.duplicate()
+		# 없애지 않은 근원의 몬스터가 이번 웨이브에 더해진다 (첫 웨이브의 근원: 그 몬스터 50마리).
+		var reinforcements: Array[Array] = GameState.get_source_reinforcements()
+		if not reinforcements.is_empty():
+			config.monsters = config.monsters.duplicate()
+			config.monster_counts = config.monster_counts.duplicate()
+			for pair: Array in reinforcements:
+				config.monsters.append(pair[0])
+				config.monster_counts.append(int(pair[1]))
 	_wall_hp = config.wall_max_hp
 	_spawn_order = config.build_spawn_order()
 	_hud.set_wall_hp(_wall_hp, config.wall_max_hp)
