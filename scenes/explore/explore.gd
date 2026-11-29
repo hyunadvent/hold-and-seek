@@ -1,8 +1,7 @@
 extends Control
 ## 탐색 화면: 바둑판 맵을 상하좌우로 한 칸씩 돌아다닌다.
 ## 새 칸이 밝혀지는 이동에만 안개 걷기 횟수를 쓴다. 밝혀진 곳 안에서는 계속 돌아다닐 수 있다.
-## 방향키·WASD를 누르고 있으면 밝혀진 곳 안에서 연속으로 움직인다. 안개를 걷는 칸(횟수를 쓰는 칸)에서는
-## 멈추고, 그 칸으로는 키를 다시 눌러야 간다 (모르는 사이에 횟수를 쓰지 않도록).
+## 방향키·WASD를 누르고 있으면 안개 속에서도 그대로 연속으로 움직인다 (안개를 걷는 칸마다 횟수를 쓴다).
 ## 영웅·NPC가 있는 칸으로 가려고 하면 들어가지 않고 대화가 나온다.
 ## 오른쪽 아래 버튼: 받은 요청(퀘스트)이 있으면 그 동작(예: "성벽으로 가"), 없으면 "디펜스로".
 
@@ -194,7 +193,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## 한 칸 움직이거나 이벤트를 일으킨다. fresh가 false(키를 누르고 있어 연속 이동 중)이면
-## 안개를 걷는 칸과 이벤트 칸 앞에서 멈춘다. 움직였으면 true.
+## 이벤트 칸 앞에서 멈춘다 (안개 속에서는 멈추지 않는다). 움직였으면 true.
 func _step(direction: Vector2i, fresh: bool) -> bool:
 	if _encountering:
 		return false
@@ -208,8 +207,6 @@ func _step(direction: Vector2i, fresh: bool) -> bool:
 		# 지나갈 수 없는 곳: 그 칸으로 가지 않고 알린다.
 		if fresh:
 			_show_notice("강이 있어 지나갈 수 없습니다")
-		return false
-	if not fresh and GameState.run.fog_clears > 0 and GameState.would_clear_fog(next):
 		return false
 	var from: Vector2i = GameState.run.explore_cell
 	var moved: bool = GameState.move_explore(direction)
