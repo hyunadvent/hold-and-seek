@@ -59,8 +59,6 @@ const BACK_LADDER_LENGTH: float = 36.0
 ## 성벽 위에 섰을 때 일행의 크기 배율: 디펜스 영웅 높이(32) x 성채 배율(2) / 탐색 사람 높이(20).
 ## 탐색 사람 / 디펜스 영웅 = 20 / 32 = 0.625는 디펜스의 성벽 앞 크기(hero_rules.field_scale)와 같은 비율이다.
 const DEFENSE_PERSON_SCALE: float = 3.2
-## 성벽에 오르는 동안 커지는 몫: 화면에 보이는 크기 변화(탐색 → 디펜스) 중 사다리를 오르는 동안 이만큼, 나머지는 화면이 줄어드는 동안.
-const LADDER_GROWTH_SHARE: float = 0.5
 ## 함께 걷던 영웅이 흐려지며 사라지는 시간(초).
 const LEAVE_TIME: float = 0.8
 ## 마우스로 끌어 볼 수 있는 범위: 일행에서 상하좌우 각각 이만큼의 칸까지.
@@ -93,8 +91,6 @@ var _time: float = 0.0
 var show_steps: bool = true
 ## 일행의 크기 배율. 성벽에 오르며 디펜스 영웅 크기(DEFENSE_PERSON_SCALE)로 커지고, 성벽에서 내려가며 1로 돌아온다.
 var _person_scale: float = 1.0
-## 화면에 보이는 일행 크기 (탐색 크기 = 1). _person_scale은 매 프레임 이 값 / 카메라 배율로 정한다.
-var _screen_scale: float = 1.0
 ## 마우스로 끌어 본 만큼 카메라가 일행에서 벗어난 거리 (맵 좌표). 네 방향 모두 VIEW_RANGE_CELLS칸까지.
 var _view_offset: Vector2 = Vector2.ZERO
 ## 지금 그리는 사람의 투명도 (사라지는 영웅을 그릴 때만 1보다 작다).
@@ -144,7 +140,8 @@ func walk_to_current(direction: Vector2i, time: float = STEP_TIME) -> void:
 
 
 ## 첫 성채: 왼쪽 사다리를 타고 성벽 위로 올라간 뒤, 디펜스 화면 크기로 줄어든다.
-## 화면에 보이는 일행 크기는 사다리를 오르는 동안(1 → 중간), 화면이 줄어드는 동안(중간 → 디펜스 크기) 고르게 커진다.
+## 사다리를 오르는 동안 일행이 성채 그림에 대해 디펜스 영웅과 같은 크기 비율(DEFENSE_PERSON_SCALE)로 커진다.
+## 그 뒤 화면이 줄어드는 동안에는 크기 비율을 바꾸지 않아, 성채와 영웅이 함께 줄어든다.
 func climb_and_zoom_in(climb_time: float, zoom_time: float) -> void:
 	var s: float = _map.place_scale
 	var origin: Vector2 = _map.get_first_wall_origin()
@@ -155,19 +152,18 @@ func climb_and_zoom_in(climb_time: float, zoom_time: float) -> void:
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "_hero_feet", ladder_bottom, STEP_TIME)
 	tween.tween_property(self, "_hero_feet", wall_top, climb_time)
-	tween.parallel().tween_property(self, "_screen_scale", _ladder_screen_scale(), climb_time)
+	tween.parallel().tween_property(self, "_person_scale", DEFENSE_PERSON_SCALE, climb_time)
 	tween.tween_callback(func() -> void: _camera_focus = _camera.get_screen_center_position())
 	tween.tween_property(self, "_camera_focus", screen_center, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.parallel().tween_property(_camera, "zoom", Vector2.ONE / s, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.parallel().tween_property(self, "_screen_scale", _defense_screen_scale(), zoom_time)
 	tween.tween_callback(func() -> void: zoom_in_finished.emit())
 
 
 ## 후퇴 시작: 디펜스 화면과 같은 크기(첫 성채를 화면 가득)로 보이는 데서 시작해 탐색 화면 크기로 돌아오고,
 ## 일행이 첫 성채 뒤쪽(성 안쪽) 사다리로 내려간다. 끝나면 back_ladder_finished를 보낸다.
-## 화면에 보이는 일행 크기는 올라올 때의 거꾸로: 화면이 커지는 동안(디펜스 크기 → 중간), 사다리를 내려가는 동안(중간 → 1) 작아진다.
+## 화면이 커지는 동안에는 성채와 영웅이 함께 커지고(크기 비율 그대로), 뒤쪽 사다리를 내려가는 동안 탐색 크기로 작아진다.
 func start_retreat(zoom_time: float, climb_time: float) -> void:
 	var s: float = _map.place_scale
 	var origin: Vector2 = _map.get_first_wall_origin()
@@ -175,8 +171,7 @@ func start_retreat(zoom_time: float, climb_time: float) -> void:
 	_hero_feet = wall_top
 	_facing = Vector2i.DOWN  # 성 안쪽(아래)으로 내려간다
 	_camera.zoom = Vector2.ONE / s
-	_screen_scale = _defense_screen_scale()
-	_person_scale = _screen_scale / _camera.zoom.x
+	_person_scale = DEFENSE_PERSON_SCALE
 	_trail.clear()
 	_sync_followers(true)
 	_camera_focus = origin + Vector2(Battlefield.SCREEN_WIDTH * 0.5, 180.0) * s
@@ -187,10 +182,9 @@ func start_retreat(zoom_time: float, climb_time: float) -> void:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.parallel().tween_property(_camera, "zoom", Vector2.ONE, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.parallel().tween_property(self, "_screen_scale", _ladder_screen_scale(), zoom_time)
 	tween.tween_callback(func() -> void: _camera_focus = Vector2(NAN, NAN))
 	tween.tween_property(self, "_hero_feet", cell_feet(GameState.run.explore_cell), climb_time)
-	tween.parallel().tween_property(self, "_screen_scale", 1.0, climb_time)
+	tween.parallel().tween_property(self, "_person_scale", 1.0, climb_time)
 	tween.tween_callback(func() -> void: back_ladder_finished.emit())
 
 
@@ -205,11 +199,10 @@ func zoom_to_wall(wall: Vector2i, zoom_time: float) -> void:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.parallel().tween_property(_camera, "zoom", Vector2.ONE / s, zoom_time) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.parallel().tween_property(self, "_screen_scale", _defense_screen_scale(), zoom_time)
 	tween.tween_callback(func() -> void: zoom_in_finished.emit())
 
 
-## 최후의 성채: 왼쪽 사다리를 타고 성벽 위로 올라간다 (오르는 동안 화면에 보이는 크기가 중간까지 커진다).
+## 최후의 성채: 왼쪽 사다리를 타고 성벽 위로 올라간다 (오르는 동안 디펜스 영웅과 같은 크기 비율로 커진다).
 ## 끝나면 climb_finished를 보낸다.
 func climb_last_wall(climb_time: float) -> void:
 	var s: float = _map.place_scale
@@ -220,26 +213,15 @@ func climb_last_wall(climb_time: float) -> void:
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "_hero_feet", ladder_bottom, STEP_TIME)
 	tween.tween_property(self, "_hero_feet", wall_top, climb_time)
-	tween.parallel().tween_property(self, "_screen_scale", _ladder_screen_scale(), climb_time)
+	tween.parallel().tween_property(self, "_person_scale", DEFENSE_PERSON_SCALE, climb_time)
 	tween.tween_callback(func() -> void: climb_finished.emit())
 
-
-## 디펜스 화면에서 보이는 영웅 크기를 탐색 화면 크기(1)에 대한 배율로 (= 3.2 / 성채 배율 2 = 1.6).
-func _defense_screen_scale() -> float:
-	return DEFENSE_PERSON_SCALE / _map.place_scale
-
-
-## 사다리를 다 올랐을 때(화면이 줄어들기 전) 화면에 보이는 크기: 탐색 크기와 디펜스 크기의 가운데쯤.
-func _ladder_screen_scale() -> float:
-	return lerpf(1.0, _defense_screen_scale(), LADDER_GROWTH_SHARE)
 
 
 func _process(delta: float) -> void:
 	if _map == null:
 		return
 	_time += delta
-	# 화면에 보이는 크기를 지키도록 카메라 배율에 맞춰 그리는 크기를 정한다.
-	_person_scale = _screen_scale / _camera.zoom.x
 	_sync_followers(false, delta)
 	for leaving: Array in _leaving:
 		leaving[3] = float(leaving[3]) - delta
