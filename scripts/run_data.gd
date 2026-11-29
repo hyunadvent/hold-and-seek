@@ -25,6 +25,8 @@ extends Resource
 @export var gone_entities: PackedInt32Array = PackedInt32Array()
 ## 후퇴하는 동안 일행 뒤를 함께 걷는 영웅들 (첫 성채를 지키던 영웅). 도중에 한 명씩 사라진다.
 @export var retreat_companions: Array[HeroData] = []
+## 후퇴하는 동안 새로 밝힌 칸 (맵 칸 번호). 스테이지 1이 끝나면 근원지와 최후의 성채를 빼고 다시 가린다.
+@export var retreat_revealed: PackedInt32Array = PackedInt32Array()
 ## 튜토리얼 길에서 근원지를 발견하는 장면을 봤는지, 몬스터가 몰려오는 기운 대화를 봤는지.
 ## 디펜스에서 영웅마다 고른 성벽 위 자리 (영웅 데이터 → 자리 0~4). 다음 디펜스에서 그대로 쓴다.
 @export var hero_slots: Dictionary = {}
@@ -41,6 +43,7 @@ func copy() -> RunData:
 	other.party = party.duplicate()
 	other.gone_entities = gone_entities.duplicate()
 	other.retreat_companions = retreat_companions.duplicate()
+	other.retreat_revealed = retreat_revealed.duplicate()
 	other.hero_slots = hero_slots.duplicate()
 	other.saw_travel_discovery = saw_travel_discovery
 	other.warned = warned

@@ -79,6 +79,8 @@ func finish_defense(won: bool, cells: int) -> void:
 		run.explore_cell = home_wall()
 		# 성채 둘레는 안개 걷기를 쓰지 않고 밝혀진다 (일행이 서 있는 곳).
 		_reveal_around(run.explore_cell)
+		# 스테이지 1이 끝났다: 후퇴하며 밝힌 칸을 다시 가린다 (근원지와 최후의 성채는 그대로).
+		_cover_retreat_fog()
 		go_to_explore()
 		return
 	if run.round <= 1:
@@ -88,6 +90,8 @@ func finish_defense(won: bool, cells: int) -> void:
 		return
 	run = _checkpoint.copy()
 	persistent.revealed = _checkpoint_revealed.duplicate()
+	# 스테이지 1에서 져서 최후의 성채 탐색부터 다시 해도, 후퇴하며 밝힌 칸은 가린다.
+	_cover_retreat_fog()
 	go_to_explore()
 
 
@@ -150,9 +154,36 @@ func _reveal_around(center: Vector2i) -> void:
 	var r: int = map.reveal_radius
 	for dy: int in range(-r, r + 1):
 		for dx: int in range(-r, r + 1):
-			var cell: Vector2i = center + Vector2i(dx, dy)
-			if map.has_cell(cell):
-				persistent.revealed[map.cell_index(cell)] = 1
+			_reveal_cell(center + Vector2i(dx, dy))
+
+
+## 칸 하나를 밝힌다. 후퇴하는 동안 새로 밝힌 칸은 기억해 둔다 (스테이지 1이 끝나면 다시 가린다).
+func _reveal_cell(cell: Vector2i) -> void:
+	if not map.has_cell(cell):
+		return
+	var index: int = map.cell_index(cell)
+	if persistent.revealed[index] == 0 and run.pending_retreat:
+		run.retreat_revealed.append(index)
+	persistent.revealed[index] = 1
+
+
+## 후퇴하며 밝힌 칸을 다시 가린다 (스테이지 1이 끝났을 때). 근원지 칸과 최후의 성채(디펜스 장소)는 밝혀진 채로 둔다.
+func _cover_retreat_fog() -> void:
+	if run.retreat_revealed.is_empty():
+		return
+	var keep: Dictionary = {}
+	for entity: ExploreEntity in map.entities:
+		if entity.kind == ExploreEntity.Kind.SOURCE and map.has_cell(entity.cell):
+			keep[map.cell_index(entity.cell)] = true
+	var place: Rect2i = map.get_wall_cells(map.last_wall)
+	for index: int in run.retreat_revealed:
+		var cell: Vector2i = Vector2i(index % map.width, index / map.width)
+		if keep.has(index) or place.has_point(cell):
+			continue
+		persistent.revealed[index] = 0
+	run.retreat_revealed.clear()
+	# 일행이 서 있는 성채 둘레는 밝혀 둔다.
+	_reveal_around(run.explore_cell)
 
 
 ## 이 방향 옆 칸에 보이는(밝혀진) 영웅·NPC가 있으면 그것. 그 칸으로 가려고 하면 이벤트(대화)가 일어난다.
@@ -197,9 +228,7 @@ func walk_step(cell: Vector2i) -> void:
 			continue
 		for y: int in range(place.position.y, place.end.y):
 			for x: int in range(place.position.x, place.end.x):
-				var c: Vector2i = Vector2i(x, y)
-				if map.has_cell(c):
-					persistent.revealed[map.cell_index(c)] = 1
+				_reveal_cell(Vector2i(x, y))
 
 
 ## 일행이 지키는 성채(왼쪽 사다리 아래 칸): 처음에는 첫 성채, 후퇴한 뒤에는 최후의 성채.
