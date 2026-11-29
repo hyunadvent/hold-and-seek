@@ -9,7 +9,7 @@
 [sub_resource type="Resource" id="Entity_merlin"]
 script = ExtResource("2_entity")
 kind = 0
-cell = Vector2i(65, 4)
+cell = Vector2i(79, 4)
 hero = ExtResource("3_merlin")
 dialogue = "res://data/dialogue/merlin_first_meet.json"
 quest = ExtResource("4_quest")
@@ -18,7 +18,7 @@ joins_party = true
 [sub_resource type="Resource" id="Entity_source_first"]
 script = ExtResource("2_entity")
 kind = 2
-cell = Vector2i(54, 8)
+cell = Vector2i(68, 8)
 npc_name = "첫 웨이브 몬스터의 근원지"
 dialogue = "res://data/dialogue/source1_statue.json"
 statue_monster = ExtResource("5_monster_a")
@@ -28,7 +28,7 @@ active_after_round = 1
 [sub_resource type="Resource" id="Entity_source_retreat"]
 script = ExtResource("2_entity")
 kind = 2
-cell = Vector2i(91, 105)
+cell = Vector2i(105, 105)
 npc_name = "최후의 성채 근처의 근원지"
 
 [resource]
@@ -37,15 +37,15 @@ width = 220
 height = 124
 cell_size = 32
 place_scale = 0.625
-water = Array[Rect2i]([Rect2i(64, 5, 1, 5), Rect2i(66, 5, 1, 5), Rect2i(65, 9, 1, 1)])
+water = Array[Rect2i]([Rect2i(78, 5, 1, 5), Rect2i(80, 5, 1, 5), Rect2i(79, 9, 1, 1)])
 reveal_radius = 1
-tutorial_start = Vector2i(65, 8)
+tutorial_start = Vector2i(79, 8)
 tutorial_fog_clears = 10
-first_wall = Vector2i(55, 24)
-last_wall = Vector2i(90, 119)
-first_wall_back = Vector2i(55, 26)
-retreat_waypoints = Array[Vector2i]([Vector2i(55, 26), Vector2i(55, 40), Vector2i(64, 40), Vector2i(64, 55), Vector2i(73, 55), Vector2i(73, 70), Vector2i(82, 70), Vector2i(82, 85), Vector2i(90, 85), Vector2i(90, 119)])
-retreat_stop = Vector2i(90, 105)
-travel_stop = Vector2i(55, 8)
-retreat_dropoffs = Array[Vector2i]([Vector2i(64, 40), Vector2i(73, 55), Vector2i(82, 70)])
+first_wall = Vector2i(69, 24)
+last_wall = Vector2i(104, 119)
+first_wall_back = Vector2i(69, 26)
+retreat_waypoints = Array[Vector2i]([Vector2i(69, 26), Vector2i(69, 40), Vector2i(78, 40), Vector2i(78, 55), Vector2i(87, 55), Vector2i(87, 70), Vector2i(96, 70), Vector2i(96, 85), Vector2i(104, 85), Vector2i(104, 119)])
+retreat_stop = Vector2i(104, 105)
+travel_stop = Vector2i(69, 8)
+retreat_dropoffs = Array[Vector2i]([Vector2i(78, 40), Vector2i(87, 55), Vector2i(96, 70)])
 entities = Array[ExtResource("2_entity")]([SubResource("Entity_merlin"), SubResource("Entity_source_first"), SubResource("Entity_source_retreat")])
