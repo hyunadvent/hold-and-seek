@@ -58,6 +58,8 @@ const COLOR_LADDER_DARK: Color = Color("5c3a17")
 const BACK_LADDER_LENGTH: float = 36.0
 ## 성벽 위에 섰을 때 일행의 크기 배율: 디펜스 영웅 높이(32) x 성채 배율(2) / 탐색 사람 높이(20).
 const DEFENSE_PERSON_SCALE: float = 3.2
+## 함께 걷던 영웅이 흐려지며 사라지는 시간(초).
+const LEAVE_TIME: float = 0.8
 const COLOR_SOURCE: Color = Color("3a0f2a")
 const COLOR_SOURCE_OUTER: Color = Color(0.55, 0.1, 0.35, 0.55)
 const COLOR_SOURCE_LIGHT: Color = Color("d05a9a")
@@ -76,6 +78,10 @@ var _time: float = 0.0
 var show_steps: bool = true
 ## 일행의 크기 배율. 성벽에 오르며 디펜스 영웅 크기(DEFENSE_PERSON_SCALE)로 커지고, 성벽에서 내려가며 1로 돌아온다.
 var _person_scale: float = 1.0
+## 지금 그리는 사람의 투명도 (사라지는 영웅을 그릴 때만 1보다 작다).
+var _person_alpha: float = 1.0
+## 사라지는 중인 영웅: [영웅, 발 위치, 바라보는 방향, 남은 시간].
+var _leaving: Array[Array] = []
 ## 연출 중에는 카메라가 일행 대신 이 곳을 본다 (NAN이면 일행).
 var _camera_focus: Vector2 = Vector2(NAN, NAN)
 
@@ -197,6 +203,9 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_sync_followers(false, delta)
+	for leaving: Array in _leaving:
+		leaving[3] = float(leaving[3]) - delta
+	_leaving = _leaving.filter(func(leaving: Array) -> bool: return float(leaving[3]) > 0.0)
 	_camera.position = (_hero_feet if is_nan(_camera_focus.x) else _camera_focus).round()
 	queue_redraw()
 
@@ -205,7 +214,7 @@ func _process(delta: float) -> void:
 ## 한 명씩 PARTY_SPACING만큼 뒤. 그래서 일행 순서대로 시간차를 두고 주인공이 지나간 길을 따라온다.
 ## snap이면 바로 그 자리에 둔다.
 func _sync_followers(snap: bool, delta: float = 0.0) -> void:
-	var count: int = maxi(GameState.run.party.size() - 1, 0)
+	var count: int = maxi(_walkers().size() - 1, 0)
 	while _follower_feet.size() < count:
 		# 새로 합류한 영웅은 주인공 바로 뒤에서 나타난다.
 		_follower_feet.append(_hero_feet)
@@ -394,7 +403,7 @@ func _draw_steps() -> void:
 ## 일행: 위에 있는 사람(화면 안쪽)부터 그려서 아래(앞쪽) 사람이 겹쳐 보이게 한다.
 ## 아래를 보고 걸으면 뒤의 영웅이 위쪽(뒤)에 가려지고, 위를 보고 걸으면 뒤의 영웅이 아래쪽(앞)에서 뒷모습으로 보인다.
 func _draw_party() -> void:
-	var party: Array[HeroData] = GameState.run.party
+	var party: Array[HeroData] = _walkers()
 	var order: Array[int] = []
 	for k: int in party.size():
 		order.append(k)
@@ -406,6 +415,11 @@ func _draw_party() -> void:
 		if absf(ya - yb) > 0.5:
 			return ya < yb
 		return a > b)
+	# 사라지는 중인 영웅: 그 자리에서 흐려진다.
+	for leaving: Array in _leaving:
+		_person_alpha = float(leaving[3]) / LEAVE_TIME
+		_draw_person(leaving[1], (leaving[0] as HeroData).color, leaving[2], 0.0, _person_scale)
+	_person_alpha = 1.0
 	for k: int in order:
 		if k > _follower_feet.size():
 			continue
@@ -419,23 +433,45 @@ func _draw_person(feet: Vector2, body: Color, facing: Vector2i, phase: float, sc
 	# 크기 배율: 발 위치를 기준으로 키운다 (성벽에 오르며 디펜스 영웅 크기로 커질 때).
 	draw_set_transform(feet.round(), 0.0, Vector2(scale, scale))
 	var base: Vector2 = Vector2.ZERO
-	draw_rect(Rect2(base + Vector2(-6.0, -1.0), Vector2(12.0, 2.0)), Color(0.0, 0.0, 0.0, 0.25))
-	draw_rect(Rect2(base + Vector2(-5.0, -12.0 + bob), Vector2(10.0, 12.0 - bob)), body)
+	draw_rect(Rect2(base + Vector2(-6.0, -1.0), Vector2(12.0, 2.0)), _fade(Color(0.0, 0.0, 0.0, 0.25)))
+	draw_rect(Rect2(base + Vector2(-5.0, -12.0 + bob), Vector2(10.0, 12.0 - bob)), _fade(body))
 	var head: Rect2 = Rect2(base + Vector2(-4.0, -20.0 + bob), Vector2(8.0, 8.0))
 	match facing:
 		Vector2i.UP:
 			# 뒷모습: 머리카락만 보인다.
-			draw_rect(head, COLOR_HAIR)
+			draw_rect(head, _fade(COLOR_HAIR))
 		Vector2i.DOWN:
-			draw_rect(head, COLOR_SKIN)
-			draw_rect(Rect2(head.position, Vector2(8.0, 2.0)), COLOR_HAIR)
-			draw_rect(Rect2(head.position + Vector2(1.0, 4.0), Vector2(2.0, 2.0)), COLOR_EYE)
-			draw_rect(Rect2(head.position + Vector2(5.0, 4.0), Vector2(2.0, 2.0)), COLOR_EYE)
+			draw_rect(head, _fade(COLOR_SKIN))
+			draw_rect(Rect2(head.position, Vector2(8.0, 2.0)), _fade(COLOR_HAIR))
+			draw_rect(Rect2(head.position + Vector2(1.0, 4.0), Vector2(2.0, 2.0)), _fade(COLOR_EYE))
+			draw_rect(Rect2(head.position + Vector2(5.0, 4.0), Vector2(2.0, 2.0)), _fade(COLOR_EYE))
 		_:
 			# 옆모습: 바라보는 쪽에 얼굴과 눈, 반대쪽은 머리카락.
-			draw_rect(head, COLOR_SKIN)
+			draw_rect(head, _fade(COLOR_SKIN))
 			var toward_left: bool = facing == Vector2i.LEFT
-			draw_rect(Rect2(head.position + Vector2(4.0 if toward_left else 0.0, 0.0), Vector2(4.0, 8.0)), COLOR_HAIR)
-			draw_rect(Rect2(head.position, Vector2(8.0, 2.0)), COLOR_HAIR)
-			draw_rect(Rect2(head.position + Vector2(1.0 if toward_left else 5.0, 4.0), Vector2(2.0, 2.0)), COLOR_EYE)
+			draw_rect(Rect2(head.position + Vector2(4.0 if toward_left else 0.0, 0.0), Vector2(4.0, 8.0)), _fade(COLOR_HAIR))
+			draw_rect(Rect2(head.position, Vector2(8.0, 2.0)), _fade(COLOR_HAIR))
+			draw_rect(Rect2(head.position + Vector2(1.0 if toward_left else 5.0, 4.0), Vector2(2.0, 2.0)), _fade(COLOR_EYE))
 	draw_set_transform(Vector2.ZERO)
+
+
+## 지금 그리는 사람의 투명도를 색에 곱한다 (사라지는 영웅).
+func _fade(color: Color) -> Color:
+	return Color(color, color.a * _person_alpha)
+
+
+## 함께 걷는 사람들: 일행 + 후퇴하는 동안 함께 가는 영웅(첫 성채를 지키던 영웅).
+func _walkers() -> Array[HeroData]:
+	var list: Array[HeroData] = GameState.run.party.duplicate()
+	list.append_array(GameState.run.retreat_companions)
+	return list
+
+
+## 함께 걷던 영웅 하나가 사라진다: 그 자리에서 천천히 흐려진다. index는 함께 걷는 사람 목록에서의 번호(주인공 = 0).
+## 이 함수를 부른 뒤 GameState에서 그 영웅을 빼야 한다.
+func drop_walker(index: int) -> void:
+	if index < 1 or index > _follower_feet.size():
+		return
+	var hero: HeroData = _walkers()[index]
+	_leaving.append([hero, _follower_feet[index - 1], _facing, LEAVE_TIME])
+	_follower_feet.remove_at(index - 1)

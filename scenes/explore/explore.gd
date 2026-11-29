@@ -252,6 +252,10 @@ func _update_auto_walk(delta: float) -> void:
 	_map_view.walk_to_current(GameState.run.explore_cell - from, AUTO_STEP_TIME)
 	_refresh()
 	if _retreating:
+		if GameState.map.retreat_dropoffs.has(GameState.run.explore_cell) and not GameState.run.retreat_companions.is_empty():
+			# 함께 후퇴하던 영웅(루이, 클레어, 찰스 순서) 하나가 사라진다.
+			_map_view.drop_walker(GameState.run.party.size())
+			GameState.run.retreat_companions.pop_front()
 		var quest: QuestData = GameState.run.defense_quest
 		if GameState.run.explore_cell == GameState.map.retreat_stop and quest != null and quest.discovery_dialogue != "":
 			# 근원지 옆에서 멈춰 대화한다. 대화가 끝나면 다시 걷는다 (대화 중에는 걷지 않는다).
@@ -277,7 +281,10 @@ func _refresh() -> void:
 	_clears.text = "남은 안개 걷기 %d회" % run.fog_clears
 	_party.text = "일행: " + ", ".join(run.party.map(func(hero: HeroData) -> String: return hero.display_name))
 	# 오른쪽 아래 버튼: 받은 요청의 동작. 요청이 없으면 "디펜스로" (튜토리얼에서는 요청을 받기 전까지 없다).
-	if run.quest != null:
+	if _going_to_wall:
+		# 저절로 걷는 동안(성벽으로 가는 중, 후퇴 중)에는 버튼을 숨긴다.
+		_action.hide()
+	elif run.quest != null:
 		_action.text = run.quest.action_label
 		_action.show()
 	elif run.round > 0:

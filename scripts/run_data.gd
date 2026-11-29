@@ -23,6 +23,8 @@ extends Resource
 @export var at_last_wall: bool = false
 ## 맵에서 사라진 칸 이벤트 (맵 데이터 `entities`의 번호). 합류한 영웅 등.
 @export var gone_entities: PackedInt32Array = PackedInt32Array()
+## 후퇴하는 동안 일행 뒤를 함께 걷는 영웅들 (첫 성채를 지키던 영웅). 도중에 한 명씩 사라진다.
+@export var retreat_companions: Array[HeroData] = []
 
 
 ## 되돌리기용 복사본. 목록은 따로 복사해서 원본과 공유하지 않는다 (영웅 데이터 자체는 공유).
@@ -33,6 +35,7 @@ func copy() -> RunData:
 	other.explore_cell = explore_cell
 	other.party = party.duplicate()
 	other.gone_entities = gone_entities.duplicate()
+	other.retreat_companions = retreat_companions.duplicate()
 	other.quest = quest
 	other.defense_quest = defense_quest
 	other.pending_retreat = pending_retreat

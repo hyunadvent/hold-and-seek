@@ -205,6 +205,8 @@ func defense_ends_in_retreat() -> bool:
 ## 탐색 화면으로 가서 첫 성채 뒤쪽 사다리로 내려가 최후의 성채까지 걸어간다.
 func start_retreat() -> void:
 	run.pending_retreat = true
+	# 첫 성채를 지키던 영웅들도 함께 후퇴한다 (도중에 한 명씩 사라진다).
+	run.retreat_companions = run.defense_quest.garrison_heroes.duplicate() if run.defense_quest != null else [] as Array[HeroData]
 	run.explore_cell = map.first_wall_back
 	_reveal_around(run.explore_cell)
 	get_tree().change_scene_to_file(EXPLORE_SCENE)
@@ -213,6 +215,7 @@ func start_retreat() -> void:
 ## 후퇴가 끝났다 (최후의 성채 성벽에 올라왔다). 그 뒤의 탐색과 디펜스는 최후의 성채에서 한다.
 func finish_retreat() -> void:
 	run.pending_retreat = false
+	run.retreat_companions.clear()
 	run.at_last_wall = true
 	run.defense_quest = null
 	run.explore_cell = map.last_wall
@@ -261,3 +264,11 @@ func _is_walkable(cell: Vector2i) -> bool:
 ## 이번 디펜스의 설정. null이면 디펜스 씬에 넣어 둔 설정(첫 성채, 시험용)을 쓴다.
 func get_defense_config() -> DefenseConfig:
 	return STAGE1_DEFENSE if run.at_last_wall else null
+
+
+## 이 디펜스에서 일행이 도착하기 전부터 성벽 위에 서 있는 영웅들과 자리 (요청으로 정한다).
+func get_garrison() -> Dictionary:
+	var quest: QuestData = run.defense_quest if in_game else null
+	if quest == null:
+		return {"heroes": [] as Array[HeroData], "slots": [] as Array[int]}
+	return {"heroes": quest.garrison_heroes, "slots": quest.garrison_slots}

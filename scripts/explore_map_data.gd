@@ -31,6 +31,8 @@ extends Resource
 @export var retreat_waypoints: Array[Vector2i] = []
 ## 후퇴 중 잠깐 멈추는 칸 (첫 웨이브 몬스터의 근원지 옆). 여기서 대화가 나온다.
 @export var retreat_stop: Vector2i = Vector2i.ZERO
+## 후퇴 중 함께 가던 영웅(첫 성채를 지키던 영웅)이 한 명씩 사라지는 칸들. 순서대로 한 명씩.
+@export var retreat_dropoffs: Array[Vector2i] = []
 ## 칸에 있는 영웅과 NPC. 그 칸으로 들어가려고 하면 대화가 나온다. 지금 남아 있는지는 GameState.entity_at으로 본다.
 @export var entities: Array[ExploreEntity] = []
 

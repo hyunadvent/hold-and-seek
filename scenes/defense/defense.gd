@@ -104,7 +104,9 @@ func _ready() -> void:
 		# 사다리로 올라온 일행을 성벽 위 자리에 세운다.
 		_phase = Phase.HERO_SETUP
 		_battlefield.set_hero_count(0)
-		_hero_setup.setup(config.heroes, Units.to_px(config.hero_rules.run_speed))
+		# 이 성채를 지키던 영웅(첫 성채: 루이, 클레어, 찰스)은 이미 자기 자리에 서 있다.
+		var garrison: Dictionary = GameState.get_garrison()
+		_hero_setup.setup(config.heroes, Units.to_px(config.hero_rules.run_speed), garrison["heroes"], garrison["slots"])
 		_hero_setup.all_placed.connect(_on_heroes_placed)
 		# 배치가 끝나기 전에는 스킬바를 비워 둔다.
 		_skill_bar.setup([] as Array[HeroData], _caster, config.hero_rules)

@@ -29,14 +29,20 @@ var _time: float = 0.0
 var _finished: bool = false
 
 
-func setup(heroes: Array[HeroData], run_speed: float) -> void:
-	_heroes = heroes
+## heroes: 배치할 일행. garrison: 이미 성벽 위 자리에 서 있는 영웅들, garrison_slots: 그 자리(0~4).
+func setup(heroes: Array[HeroData], run_speed: float,
+		garrison: Array[HeroData] = [], garrison_slots: Array[int] = []) -> void:
+	_heroes = heroes.duplicate()
 	_run_speed = run_speed * WALK_SPEED_MULTIPLIER
 	_feet.clear()
 	_slot_of.clear()
 	for k: int in heroes.size():
 		_feet.append(Vector2(WAIT_START_X + WAIT_SPACING * k, Battlefield.WALL_FEET_Y))
 		_slot_of.append(-1)
+	for g: int in mini(garrison.size(), garrison_slots.size()):
+		_heroes.append(garrison[g])
+		_feet.append(Vector2(Battlefield.slot_x(garrison_slots[g]), Battlefield.WALL_FEET_Y))
+		_slot_of.append(garrison_slots[g])
 	_finished = false
 	queue_redraw()
 

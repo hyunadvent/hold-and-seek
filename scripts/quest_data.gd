@@ -25,3 +25,7 @@ enum Kind {
 @export_file("*.json") var discovery_dialogue: String = ""
 ## 최후의 성채 성벽 위에 올라온 뒤 대화. 대화가 끝나면 최후의 성채에서 디펜스(스테이지 1)를 준비한다.
 @export_file("*.json") var arrival_dialogue: String = ""
+## 이 요청으로 시작한 디펜스에서 일행이 성벽에 도착했을 때 이미 성벽 위에 서 있는 영웅들과 그 자리(0~4).
+## 그 디펜스에서 함께 싸우고, 후퇴할 때 함께 가다가 도중에 한 명씩 사라진다 (일행에는 들어오지 않는다).
+@export var garrison_heroes: Array[HeroData] = []
+@export var garrison_slots: Array[int] = []
