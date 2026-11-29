@@ -25,6 +25,8 @@ enum Kind { HERO, NPC, SOURCE }
 @export var statue_monster: MonsterData
 @export var reinforcement_count: int = 0
 @export var active_after_round: int = 0
+## 최후의 성채로 옮긴 뒤의 디펜스에도 몬스터가 더해지는지. 첫 성채 근처의 근원(첫 웨이브)은 닿지 않는다.
+@export var reaches_last_wall: bool = false
 
 
 func get_display_name() -> String:

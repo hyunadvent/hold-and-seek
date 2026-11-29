@@ -307,6 +307,8 @@ func get_source_reinforcements() -> Array[Array]:
 		var entity: ExploreEntity = map.entities[i]
 		if entity.kind != ExploreEntity.Kind.SOURCE or run.gone_entities.has(i):
 			continue
+		if run.at_last_wall and not entity.reaches_last_wall:
+			continue  # 첫 성채 근처의 근원은 최후의 성채 디펜스에는 몬스터를 보태지 않는다
 		if entity.statue_monster == null or entity.reinforcement_count <= 0 or run.round <= entity.active_after_round:
 			continue
 		list.append([entity.statue_monster, entity.reinforcement_count, entity.get_display_name()])
