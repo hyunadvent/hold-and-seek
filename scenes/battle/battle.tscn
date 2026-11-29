@@ -1,0 +1,24 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scenes/battle/battle.gd" id="1_battle"]
+[ext_resource type="Resource" path="res://data/battle/test_battle.tres" id="2_data"]
+[ext_resource type="Resource" path="res://data/heroes/hero_rules.tres" id="3_rules"]
+[ext_resource type="Script" path="res://scenes/defense/damage_numbers.gd" id="4_numbers"]
+
+[node name="Battle" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_battle")
+battle = ExtResource("2_data")
+rules = ExtResource("3_rules")
+
+[node name="DamageNumbers" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 640.0
+offset_bottom = 360.0
+script = ExtResource("4_numbers")
