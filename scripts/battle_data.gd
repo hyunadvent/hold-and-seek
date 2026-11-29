@@ -9,6 +9,8 @@ extends Resource
 @export var enemies: Array[MonsterData] = []
 @export var enemy_counts: Array[int] = []
 @export var speed_table: MonsterSpeedTable
+## 탐색 전투에서 몬스터 이동 속도에 곱하는 배율 (디펜스 속도표 기준).
+@export var monster_speed_scale: float = 1.5
 ## 같은 속성 공격을 받을 때의 피해 비율 (디펜스와 같은 값).
 @export var same_element_rate: float = 0.7
 

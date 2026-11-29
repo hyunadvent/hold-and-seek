@@ -17,6 +17,8 @@ const FIELD_TOP: float = 118.0
 const FIELD_BOTTOM: float = 296.0
 ## [임시] 몬스터가 처음 흩어져 서는 가로 폭(px).
 const ENEMY_SPREAD_X: float = 60.0
+## [임시] 몬스터가 처음 모여 서는 세로 폭(px). 들판 가운데를 중심으로 이만큼 퍼진다.
+const ENEMY_SPREAD_Y: float = 70.0
 
 var ended: bool = false
 var won: bool = false
@@ -86,13 +88,16 @@ func start() -> void:
 	for i: int in list.size():
 		var data: MonsterData = list[i]
 		var monster: BattleMonster = BattleMonster.new()
-		monster.setup_battle(data, battle.speed_table.get_speed(data.speed_tier), _squad, battle.same_element_rate)
+		monster.setup_battle(data, battle.speed_table.get_speed(data.speed_tier) * battle.monster_speed_scale,
+				_squad, battle.same_element_rate)
 		monster.others = monsters
 		monster.bounds = bounds
 		# 원거리 몬스터는 뒤쪽, 근접 몬스터는 앞쪽에 흩어져 선다.
 		var back: float = ENEMY_SPREAD_X * 0.5 if data.attack_kind == MonsterData.AttackKind.RANGED else 0.0
+		# 들판 위아래의 가운데에 모여서 나타난다.
+		var middle: float = (FIELD_TOP + FIELD_BOTTOM) * 0.5
 		monster.position = Vector2(ENEMY_START_X + back + randf() * ENEMY_SPREAD_X * 0.5,
-				lerpf(FIELD_TOP + 6.0, FIELD_BOTTOM, randf()))
+				middle + randf_range(-ENEMY_SPREAD_Y, ENEMY_SPREAD_Y) * 0.5)
 		monster.died.connect(_on_monster_died)
 		_monster_layer.add_child(monster)
 		monsters.append(monster)
