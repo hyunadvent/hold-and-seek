@@ -1,10 +1,12 @@
-[gd_resource type="Resource" script_class="ExploreMapData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="ExploreMapData" load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/explore_map_data.gd" id="1_map"]
 [ext_resource type="Script" path="res://scripts/explore_entity.gd" id="2_entity"]
 [ext_resource type="Resource" path="res://data/heroes/merlin.tres" id="3_merlin"]
 [ext_resource type="Resource" path="res://data/quests/tutorial_go_to_wall.tres" id="4_quest"]
 [ext_resource type="Resource" path="res://data/monsters/test_monster_a.tres" id="5_monster_a"]
+[ext_resource type="Script" path="res://scripts/explore_encounter.gd" id="6_encounter"]
+[ext_resource type="Resource" path="res://data/battle/stage1_source_encounter.tres" id="7_stage1_battle"]
 
 [sub_resource type="Resource" id="Entity_merlin"]
 script = ExtResource("2_entity")
@@ -31,6 +33,11 @@ kind = 2
 cell = Vector2i(105, 105)
 npc_name = "최후의 성채 근처의 근원지"
 
+[sub_resource type="Resource" id="Encounter_stage1_source"]
+script = ExtResource("6_encounter")
+area = Rect2i(102, 108, 8, 4)
+battle = ExtResource("7_stage1_battle")
+
 [resource]
 script = ExtResource("1_map")
 width = 220
@@ -49,3 +56,4 @@ retreat_stop = Vector2i(104, 105)
 travel_stop = Vector2i(69, 8)
 retreat_dropoffs = Array[Vector2i]([Vector2i(78, 40), Vector2i(87, 55), Vector2i(96, 70)])
 entities = Array[ExtResource("2_entity")]([SubResource("Entity_merlin"), SubResource("Entity_source_first"), SubResource("Entity_source_retreat")])
+encounters = Array[ExtResource("6_encounter")]([SubResource("Encounter_stage1_source")])

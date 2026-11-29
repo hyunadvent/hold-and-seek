@@ -32,6 +32,11 @@ extends Resource
 @export var hero_slots: Dictionary = {}
 @export var saw_travel_discovery: bool = false
 @export var warned: bool = false
+## 이겨서 사라진 숨은 몬스터 무리 (맵 데이터 `encounters`의 번호).
+@export var cleared_encounters: PackedInt32Array = PackedInt32Array()
+## 지금 하는 탐색 전투의 무리 번호 (없으면 -1)와, 지면 돌아갈 칸 (들어오기 직전 칸).
+@export var battle_encounter: int = -1
+@export var battle_return_cell: Vector2i = Vector2i.ZERO
 
 
 ## 되돌리기용 복사본. 목록은 따로 복사해서 원본과 공유하지 않는다 (영웅 데이터 자체는 공유).
@@ -47,6 +52,7 @@ func copy() -> RunData:
 	other.hero_slots = hero_slots.duplicate()
 	other.saw_travel_discovery = saw_travel_discovery
 	other.warned = warned
+	other.cleared_encounters = cleared_encounters.duplicate()
 	other.quest = quest
 	other.defense_quest = defense_quest
 	other.pending_retreat = pending_retreat

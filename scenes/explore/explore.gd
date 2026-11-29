@@ -23,6 +23,8 @@ const ZOOM_TIME: float = 1.2
 const RETREAT_STOP_TIME: float = 0.4
 ## 잠깐 보이는 알림이 남는 시간(초).
 const NOTICE_TIME: float = 3.0
+## 숨은 몬스터와 마주쳤을 때 화면이 번쩍인 뒤 전투로 넘어가기까지의 시간(초).
+const ENCOUNTER_TIME: float = 0.8
 
 ## 누르고 있는 방향 키 (연속 이동용). 없으면 KEY_NONE.
 var _held_key: Key = KEY_NONE
@@ -42,6 +44,8 @@ var _retreating: bool = false
 var _arrival_talk: bool = false
 ## 몬스터가 몰려오는 기운 대화 중인지 (끝나면 성벽으로 돌아간다).
 var _warning_talk: bool = false
+## 숨은 몬스터와 마주쳐 전투로 넘어가는 중인지.
+var _encountering: bool = false
 ## 마우스로 끌어 맵 보기: 누르고 있는지, 끄는 중인지, 누른 곳. 이만큼(px) 넘게 움직여야 끄는 것으로 본다.
 var _press_active: bool = false
 var _dragging: bool = false
@@ -124,7 +128,7 @@ func _start_stage_defense() -> void:
 
 ## 대화창, 고르기 창이 떠 있거나 성벽으로 가는 중이면 직접 조작하지 않는다.
 func _is_busy() -> bool:
-	return _dialogue.is_open() or _choice.visible or _going_to_wall
+	return _dialogue.is_open() or _choice.visible or _going_to_wall or _encountering
 
 
 func _process(delta: float) -> void:
@@ -192,6 +196,8 @@ func _unhandled_input(event: InputEvent) -> void:
 ## 한 칸 움직이거나 이벤트를 일으킨다. fresh가 false(키를 누르고 있어 연속 이동 중)이면
 ## 안개를 걷는 칸과 이벤트 칸 앞에서 멈춘다. 움직였으면 true.
 func _step(direction: Vector2i, fresh: bool) -> bool:
+	if _encountering:
+		return false
 	var entity: ExploreEntity = GameState.entity_toward(direction)
 	if entity != null:
 		if fresh:
@@ -205,10 +211,15 @@ func _step(direction: Vector2i, fresh: bool) -> bool:
 		return false
 	if not fresh and GameState.run.fog_clears > 0 and GameState.would_clear_fog(next):
 		return false
+	var from: Vector2i = GameState.run.explore_cell
 	var moved: bool = GameState.move_explore(direction)
 	if moved:
 		_map_view.walk_to_current(direction)
 		_map_view.recenter_view()
+		var encounter: int = GameState.encounter_at(GameState.run.explore_cell)
+		if encounter >= 0:
+			_start_encounter(encounter, from)
+			return true
 	_refresh()
 	_check_warning()
 	return moved
@@ -411,3 +422,22 @@ func _check_dropoff() -> void:
 	if _map_view.walker_cell(index) == dropoffs[dropped]:
 		_map_view.drop_walker(index)
 		run.retreat_companions.pop_front()
+
+
+## 숨은 몬스터와 마주쳤다: 화면이 붉게 번쩍이고 알림이 뜬 뒤 탐색 전투로 넘어간다.
+## from은 들어오기 직전 칸 ([임시] 지면 여기로 돌아온다).
+func _start_encounter(encounter: int, from: Vector2i) -> void:
+	_encountering = true
+	_held_key = KEY_NONE
+	_refresh()
+	_show_notice("몬스터가 나타났다!")
+	var flash: ColorRect = ColorRect.new()
+	flash.color = Color(0.85, 0.1, 0.1, 0.0)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(flash)
+	var tween: Tween = create_tween()
+	tween.tween_property(flash, "color:a", 0.45, ENCOUNTER_TIME * 0.2)
+	tween.tween_property(flash, "color:a", 0.1, ENCOUNTER_TIME * 0.3)
+	tween.tween_property(flash, "color:a", 0.6, ENCOUNTER_TIME * 0.5)
+	tween.tween_callback(GameState.start_battle.bind(encounter, from))

@@ -5,6 +5,7 @@ extends Node
 const TITLE_SCENE: String = "res://scenes/title/title.tscn"
 const EXPLORE_SCENE: String = "res://scenes/explore/explore.tscn"
 const DEFENSE_SCENE: String = "res://scenes/defense/defense.tscn"
+const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 ## 최후의 성채에 도착한 뒤 탐색의 안개 걷기 횟수 (설계에 없어 임시로 정한 값).
 const RETREAT_FOG_CLEARS: int = 10
 ## 최후의 성채에서 하는 디펜스 (프롤로그 스테이지 1). 스테이지가 늘어나는 방식은 아직 정하지 않았다.
@@ -363,3 +364,71 @@ func get_garrison() -> Dictionary:
 	if quest == null:
 		return {"heroes": [] as Array[HeroData], "slots": [] as Array[int]}
 	return {"heroes": quest.garrison_heroes, "slots": quest.garrison_slots}
+
+
+# --- 숨은 몬스터와 탐색 전투 -------------------------------------------
+
+## 이 칸에 숨어 있는 (아직 이기지 않은) 몬스터 무리의 번호. 없으면 -1.
+func encounter_at(cell: Vector2i) -> int:
+	for i: int in map.encounters.size():
+		if map.encounters[i].area.has_point(cell) and not run.cleared_encounters.has(i):
+			return i
+	return -1
+
+
+## 숨은 몬스터와 마주쳤다: 탐색 전투 화면으로 간다. return_cell은 지면 돌아갈 칸 (들어오기 직전 칸).
+func start_battle(encounter: int, return_cell: Vector2i) -> void:
+	run.battle_encounter = encounter
+	run.battle_return_cell = return_cell
+	get_tree().change_scene_to_file(BATTLE_SCENE)
+
+
+## 지금 하는 탐색 전투의 구성. 탐색에서 만난 전투가 아니면(전투 씬만 따로 실행) null.
+func get_current_battle() -> BattleData:
+	if run.battle_encounter < 0 or run.battle_encounter >= map.encounters.size():
+		return null
+	return map.encounters[run.battle_encounter].battle
+
+
+## 탐색 전투가 끝났다: 탐색으로 돌아간다. 이기면 그 무리는 사라진다.
+## [임시] 지면 들어오기 직전 칸으로 돌아가고 무리는 남는다.
+## 되돌릴 곳(checkpoint)은 바꾸지 않는다 (디펜스에서 지면 돌아가는 곳은 그대로).
+func finish_battle(won: bool) -> void:
+	if won:
+		run.cleared_encounters.append(run.battle_encounter)
+	else:
+		run.explore_cell = run.battle_return_cell
+	run.battle_encounter = -1
+	get_tree().change_scene_to_file(EXPLORE_SCENE)
+
+
+## 시험용 시작: 최후의 성벽에서 스테이지 1을 마친 상태 (일행은 크리스와 멀린).
+## 실행할 때 `-- --start=after-stage1`을 붙이면 타이틀에서 바로 여기로 간다.
+## 밝혀진 칸은 실제로 플레이한 것과 비슷하게 맞춘다: 튜토리얼 길, 첫 성채, 근원지, 최후의 성채.
+## [임시] 안개 걷기 횟수는 AFTER_STAGE1_FOG_CLEARS.
+const AFTER_STAGE1_FOG_CLEARS: int = 30
+const MERLIN: HeroData = preload("res://data/heroes/merlin.tres")
+
+func start_after_stage1() -> void:
+	in_game = true
+	persistent = PersistentData.new()
+	_reset_run()
+	run.round = 3
+	run.party = [protagonist, MERLIN] as Array[HeroData]
+	for i: int in map.entities.size():
+		if map.entities[i].kind == ExploreEntity.Kind.HERO and map.entities[i].joins_party:
+			run.gone_entities.append(i)
+	run.saw_travel_discovery = true
+	run.warned = true
+	run.at_last_wall = true
+	for cell: Vector2i in path_between(map.tutorial_start, map.first_wall):
+		_reveal_around(cell)
+	for wall: Vector2i in [map.first_wall, map.last_wall]:
+		walk_step(wall)
+	for entity: ExploreEntity in map.entities:
+		if entity.kind == ExploreEntity.Kind.SOURCE:
+			_reveal_cell(entity.cell)
+	run.explore_cell = map.last_wall
+	run.fog_clears = AFTER_STAGE1_FOG_CLEARS
+	_reveal_around(run.explore_cell)
+	go_to_explore()

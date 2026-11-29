@@ -30,9 +30,19 @@ var monsters: Array[Monster] = []
 @onready var _numbers: DamageNumbers = $DamageNumbers
 var _result_label: Label
 var _retry_button: Button
+## 탐색에서 마주쳐 온 전투인지 (아니면 전투 씬만 따로 실행한 시험).
+var _from_explore: bool = false
+## 싸우는 영웅: 전투 구성에 영웅이 없으면 지금 일행.
+var _heroes: Array[HeroData] = []
 
 
 func _ready() -> void:
+	# 탐색에서 숨은 몬스터와 마주쳐 온 전투면 그 구성으로 싸우고, 끝나면 탐색으로 돌아간다.
+	var from_explore: BattleData = GameState.get_current_battle()
+	if from_explore != null:
+		battle = from_explore
+		_from_explore = true
+	_heroes = battle.heroes if not battle.heroes.is_empty() else GameState.run.party
 	_build_result_ui()
 	_caster.damage_dealt.connect(_numbers.add_monster_damage)
 	_squad.hero_number.connect(_numbers.add_hero_number)
@@ -55,7 +65,7 @@ func _build_result_ui() -> void:
 	_retry_button.add_theme_font_size_override("font_size", 10)
 	_retry_button.position = Vector2(290, 160)
 	_retry_button.size = Vector2(60, 20)
-	_retry_button.pressed.connect(start)
+	_retry_button.pressed.connect(_on_result_pressed)
 	add_child(_retry_button)
 
 
@@ -74,14 +84,14 @@ func start() -> void:
 
 	var bounds: Rect2 = Rect2(8.0, FIELD_TOP, 624.0, FIELD_BOTTOM - FIELD_TOP)
 	var starts: Array[Vector2] = []
-	var count: int = battle.heroes.size()
+	var count: int = _heroes.size()
 	for i: int in count:
 		starts.append(Vector2(HERO_START_X, _lane_y(i, count)))
 	_squad.bounds = bounds
 	_squad.move_speed_px = Units.to_px(battle.base_move_speed)
-	_squad.setup_battle(battle.heroes, monsters, starts)
-	_caster.setup(battle.heroes, monsters, rules, _squad)
-	_skill_bar.setup(battle.heroes, _caster, rules)
+	_squad.setup_battle(_heroes, monsters, starts)
+	_caster.setup(_heroes, monsters, rules, _squad)
+	_skill_bar.setup(_heroes, _caster, rules)
 
 	var list: Array[MonsterData] = battle.get_enemy_list()
 	for i: int in list.size():
@@ -142,7 +152,17 @@ func _finish(victory: bool) -> void:
 	for monster: Monster in monsters:
 		monster.set_process(false)
 	_result_label.text = "승리!" if victory else "패배..."
+	if _from_explore:
+		_retry_button.text = "탐색으로"
 	_retry_button.visible = true
+
+
+## 결과 버튼: 탐색에서 온 전투면 탐색으로 돌아가고, 따로 실행한 시험이면 다시 한다.
+func _on_result_pressed() -> void:
+	if _from_explore:
+		GameState.finish_battle(won)
+	else:
+		start()
 
 
 # --- 입력 (디펜스와 같다) ------------------------------------------------
@@ -174,7 +194,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		hero_index = key.keycode - KEY_1
 	elif key.keycode >= KEY_KP_1 and key.keycode <= KEY_KP_5:
 		hero_index = key.keycode - KEY_KP_1
-	if hero_index >= 0 and hero_index < battle.heroes.size():
+	if hero_index >= 0 and hero_index < _heroes.size():
 		_caster.request_aim(hero_index)
 		_caster.update_aim(get_local_mouse_position())
 		get_viewport().set_input_as_handled()

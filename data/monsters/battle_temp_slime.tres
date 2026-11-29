@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MonsterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/monster_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "임시 슬라임"
+size = 14
+grade = 1
+max_hp = 100.0
+attack_damage = 8
+attack_interval = 1.0
+color = Color(0.45, 0.75, 0.55, 1)

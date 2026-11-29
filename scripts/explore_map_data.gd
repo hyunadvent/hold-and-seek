@@ -37,6 +37,8 @@ extends Resource
 @export var retreat_dropoffs: Array[Vector2i] = []
 ## 칸에 있는 영웅과 NPC. 그 칸으로 들어가려고 하면 대화가 나온다. 지금 남아 있는지는 GameState.entity_at으로 본다.
 @export var entities: Array[ExploreEntity] = []
+## 숨어 있는 몬스터 무리 (맵에 보이지 않는다). 그 범위에 들어서면 탐색 전투가 시작된다.
+@export var encounters: Array[ExploreEncounter] = []
 
 
 func has_cell(cell: Vector2i) -> bool:

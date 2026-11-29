@@ -12,3 +12,6 @@ func _ready() -> void:
 	_subtitle.text = localized.get("ko", "")
 	_new_game.pressed.connect(GameState.start_new_game)
 	_new_game.grab_focus()
+	# 시험용: 실행할 때 `-- --start=after-stage1`을 붙이면 스테이지 1을 마친 상태에서 시작한다.
+	if OS.get_cmdline_user_args().has("--start=after-stage1"):
+		GameState.start_after_stage1.call_deferred()
