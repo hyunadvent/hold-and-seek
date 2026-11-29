@@ -57,6 +57,8 @@ var _briefing: PanelContainer = null
 var _retreating: bool = false
 ## 이 디펜스에 서는 일행 (영웅 배치 단계의 순서).
 var _party_heroes: Array[HeroData] = []
+## 배치 변경 중에만 보이는 "취소" 버튼 (처음 필요할 때 만든다).
+var _cancel_button: Button = null
 
 
 func _ready() -> void:
@@ -198,6 +200,7 @@ func _apply_slots(slot_of: Dictionary) -> void:
 ## 영웅 배치가 끝났다: 고른 자리를 기억하고(다음 디펜스에서 그대로 쓴다) 자리대로 세운다.
 func _on_heroes_placed() -> void:
 	_close_hero_pick()
+	_show_cancel_button(false)
 	var result: Dictionary = _hero_setup.get_result()
 	var heroes: Array[HeroData] = result["heroes"]
 	var xs: Array[float] = result["xs"]
@@ -217,6 +220,33 @@ func _change_hero_placement() -> void:
 	for hero: HeroData in _party_heroes:
 		start_xs.append(Battlefield.slot_x(int(GameState.run.hero_slots.get(hero, 0))))
 	_begin_hero_setup(_party_heroes, start_xs)
+	_show_cancel_button(true)
+
+
+## 배치 변경의 "취소": 배치를 시작하기 전의 자리(기억해 둔 자리)로 되돌리고 몬스터 정보로 돌아간다.
+func _cancel_hero_placement() -> void:
+	if _phase != Phase.HERO_SETUP:
+		return
+	var saved: Dictionary = _saved_slots(_party_heroes)
+	if saved.is_empty():
+		return
+	_close_hero_pick()
+	_show_cancel_button(false)
+	_hero_setup.stop()
+	_hero_setup.hide()
+	_apply_slots(saved)
+
+
+## 배치 변경 중에만 배치 안내 아래에 "취소" 버튼을 보인다.
+func _show_cancel_button(visible_now: bool) -> void:
+	if _cancel_button == null:
+		_cancel_button = Button.new()
+		_cancel_button.text = "취소"
+		_cancel_button.focus_mode = Control.FOCUS_NONE
+		_cancel_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_cancel_button.pressed.connect(_cancel_hero_placement)
+		_start_button.get_parent().add_child(_cancel_button)
+	_cancel_button.visible = visible_now
 
 
 ## 영웅 배치: 빈 자리를 누르면 그 자리 위에 아직 자리가 없는 영웅 목록이 뜬다.

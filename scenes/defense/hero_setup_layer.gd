@@ -137,3 +137,10 @@ func _draw() -> void:
 		var feet: Vector2 = _feet[k].round()
 		draw_rect(Rect2(feet + Vector2(-6.0, -32.0), Vector2(12.0, 12.0)), COLOR_HEAD)
 		draw_rect(Rect2(feet + Vector2(-10.0, -20.0), Vector2(20.0, 20.0)), _heroes[k].color)
+
+
+## 배치를 끝내지 않고 멈춘다 (배치 변경 취소). 배치가 끝났다고 알리지 않는다.
+func stop() -> void:
+	_finished = true
+	selected_slot = -1
+	queue_redraw()
