@@ -10,7 +10,7 @@ extends Resource
 @export var enemy_counts: Array[int] = []
 ## 탐색 전투의 기본 이동 속도(단위/초). 영웅과 몬스터가 같다 (영웅 데이터의 move_speed는 쓰지 않는다).
 ## 몬스터는 여기에 MonsterData.battle_speed_rate를 곱한다 (특수 몬스터만 1.5, 0.5 같은 값).
-@export var base_move_speed: float = 10.0
+@export var base_move_speed: float = 11.0
 ## 같은 속성 공격을 받을 때의 피해 비율 (디펜스와 같은 값).
 @export var same_element_rate: float = 0.7
 

@@ -19,6 +19,8 @@ const FIELD_BOTTOM: float = 296.0
 const ENEMY_SPREAD_X: float = 60.0
 ## 영웅 줄 사이의 간격(px). 5명이 들판 위아래를 채우는 간격이다.
 const HERO_LANE_GAP: float = 39.0
+## 영웅 수에 따라 서는 자리 (위에서부터 1~5). 1명일 때 가운데(3)는 임시로 정했다.
+const HERO_SLOTS: Dictionary = {1: [3], 2: [2, 4], 3: [1, 3, 5], 4: [1, 2, 3, 5], 5: [1, 2, 3, 4, 5]}
 
 var ended: bool = false
 var won: bool = false
@@ -115,10 +117,12 @@ func start() -> void:
 	_caster.state_changed.emit()
 
 
-## 영웅이 서는 줄: 간격은 영웅 수와 상관없이 같고(5명이면 들판을 꽉 채운다), 줄 전체가 들판 가운데에 온다.
+## 영웅이 서는 줄: 위에서부터 자리 1~5 (5명이면 들판을 꽉 채운다). 영웅 수에 따라 서는 자리는 HERO_SLOTS.
 func _lane_y(index: int, count: int) -> float:
+	var slots: Array = HERO_SLOTS.get(count, [1, 2, 3, 4, 5])
+	var slot: int = int(slots[index]) if index < slots.size() else index + 1
 	var middle: float = (FIELD_TOP + 18.0 + FIELD_BOTTOM - 4.0) * 0.5
-	return middle + (index - (count - 1) * 0.5) * HERO_LANE_GAP
+	return middle + (slot - 3) * HERO_LANE_GAP
 
 
 func _on_monster_died(monster: Monster) -> void:
