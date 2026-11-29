@@ -17,6 +17,8 @@ const FIELD_TOP: float = 118.0
 const FIELD_BOTTOM: float = 296.0
 ## [임시] 몬스터가 처음 흩어져 서는 가로 폭(px).
 const ENEMY_SPREAD_X: float = 60.0
+## 영웅 줄 사이의 간격(px). 5명이 들판 위아래를 채우는 간격이다.
+const HERO_LANE_GAP: float = 39.0
 
 var ended: bool = false
 var won: bool = false
@@ -113,10 +115,10 @@ func start() -> void:
 	_caster.state_changed.emit()
 
 
+## 영웅이 서는 줄: 간격은 영웅 수와 상관없이 같고(5명이면 들판을 꽉 채운다), 줄 전체가 들판 가운데에 온다.
 func _lane_y(index: int, count: int) -> float:
-	if count <= 1:
-		return (FIELD_TOP + FIELD_BOTTOM) * 0.5
-	return lerpf(FIELD_TOP + 18.0, FIELD_BOTTOM - 4.0, float(index) / float(count - 1))
+	var middle: float = (FIELD_TOP + 18.0 + FIELD_BOTTOM - 4.0) * 0.5
+	return middle + (index - (count - 1) * 0.5) * HERO_LANE_GAP
 
 
 func _on_monster_died(monster: Monster) -> void:
