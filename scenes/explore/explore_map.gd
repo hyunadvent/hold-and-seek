@@ -64,7 +64,7 @@ const LADDER_GROWTH_SHARE: float = 0.5
 ## 함께 걷던 영웅이 흐려지며 사라지는 시간(초).
 const LEAVE_TIME: float = 0.8
 ## 마우스로 끌어 볼 수 있는 범위: 일행에서 상하좌우 각각 이만큼의 칸까지.
-const VIEW_RANGE_CELLS: int = 30
+const VIEW_RANGE_CELLS: int = 20
 ## 일행이 움직일 때 카메라가 일행에게 돌아오는 시간(초).
 const RECENTER_TIME: float = 0.25
 const COLOR_HOLE: Color = Color("0b0a0d")
