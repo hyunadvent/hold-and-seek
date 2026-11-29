@@ -299,7 +299,7 @@ func get_defense_config() -> DefenseConfig:
 	return FIRST_DEFENSE if run.round <= 1 else BOSS_DEFENSE
 
 
-## 없애지 않은 근원에서 이번 디펜스에 더해지는 몬스터: [[몬스터, 수], ...].
+## 없애지 않은 근원에서 이번 디펜스에 더해지는 몬스터: [[몬스터, 수, 근원 이름], ...].
 ## 근원마다 active_after_round 판이 지난 디펜스부터 더해진다 (첫 웨이브의 근원: 첫 디펜스 다음부터).
 func get_source_reinforcements() -> Array[Array]:
 	var list: Array[Array] = []
@@ -309,7 +309,7 @@ func get_source_reinforcements() -> Array[Array]:
 			continue
 		if entity.statue_monster == null or entity.reinforcement_count <= 0 or run.round <= entity.active_after_round:
 			continue
-		list.append([entity.statue_monster, entity.reinforcement_count])
+		list.append([entity.statue_monster, entity.reinforcement_count, entity.get_display_name()])
 	return list
 
 

@@ -14,6 +14,8 @@ const ARCHER_SPACING: int = 16
 const ARCHER_RANGE_CENTER_Y: int = Battlefield.WALL_TOP + 28
 ## 화살이 보이기 시작하는 높이. 멀리서 날아오므로 성벽보다 높은 곳으로 들어온다.
 const ARROW_ORIGIN_Y: int = Battlefield.WALL_TOP - 40
+## 몬스터 정보 화면에서 남은 근원 때문에 또 나오는 몬스터 줄의 색.
+const COLOR_REINFORCEMENT: Color = Color(1.0, 0.55, 0.45)
 
 @export var config: DefenseConfig
 
@@ -59,6 +61,9 @@ var _retreating: bool = false
 var _party_heroes: Array[HeroData] = []
 ## 배치 변경 중에만 보이는 "취소" 버튼 (처음 필요할 때 만든다).
 var _cancel_button: Button = null
+## 남은 근원 때문에 더해진 몬스터: config.monsters에서 이 번호부터 (없으면 -1)와, 그 근원 이름들.
+var _reinforcement_from: int = -1
+var _reinforcement_sources: Array[String] = []
 
 
 func _ready() -> void:
@@ -75,9 +80,11 @@ func _ready() -> void:
 		if not reinforcements.is_empty():
 			config.monsters = config.monsters.duplicate()
 			config.monster_counts = config.monster_counts.duplicate()
+			_reinforcement_from = config.monsters.size()
 			for pair: Array in reinforcements:
 				config.monsters.append(pair[0])
 				config.monster_counts.append(int(pair[1]))
+				_reinforcement_sources.append(str(pair[2]))
 	_wall_hp = config.wall_max_hp
 	_spawn_order = config.build_spawn_order()
 	_hud.set_wall_hp(_wall_hp, config.wall_max_hp)
@@ -324,8 +331,21 @@ func _show_briefing() -> void:
 	info_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
 	info.add_child(info_title)
 	for i: int in mini(config.monsters.size(), config.monster_counts.size()):
-		if config.monster_counts[i] > 0:
-			info.add_child(_monster_line(config.monsters[i], "%d마리" % config.monster_counts[i]))
+		if config.monster_counts[i] <= 0:
+			continue
+		var line: Label = _monster_line(config.monsters[i], "%d마리" % config.monster_counts[i])
+		if _reinforcement_from >= 0 and i >= _reinforcement_from:
+			# 없애지 않은 근원 때문에 지난 웨이브의 몬스터가 또 나온다.
+			line.text = "[또 나옴] " + line.text
+			line.add_theme_color_override("font_color", COLOR_REINFORCEMENT)
+		info.add_child(line)
+	if _reinforcement_from >= 0:
+		var note: Label = Label.new()
+		var names: String = ", ".join(_reinforcement_sources)
+		note.text = "%s를 없애지 않아 지난 웨이브의 몬스터가 또 나옵니다" % names
+		note.add_theme_color_override("font_color", COLOR_REINFORCEMENT)
+		note.add_theme_font_size_override("font_size", 9)
+		info.add_child(note)
 	if config.boss != null:
 		info.add_child(_monster_line(config.boss, "보스"))
 
