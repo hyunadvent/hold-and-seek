@@ -42,6 +42,11 @@ var _retreating: bool = false
 var _arrival_talk: bool = false
 ## 몬스터가 몰려오는 기운 대화 중인지 (끝나면 성벽으로 돌아간다).
 var _warning_talk: bool = false
+## 마우스로 끌어 맵 보기: 누르고 있는지, 끄는 중인지, 누른 곳. 이만큼(px) 넘게 움직여야 끄는 것으로 본다.
+var _press_active: bool = false
+var _dragging: bool = false
+var _press_position: Vector2 = Vector2.ZERO
+const DRAG_THRESHOLD: float = 4.0
 
 @onready var _map_view: ExploreMap = $MapView/MapViewport/ExploreMap
 @onready var _viewport: SubViewport = $MapView/MapViewport
@@ -154,14 +159,34 @@ func _unhandled_input(event: InputEvent) -> void:
 		_hold_timer = HOLD_DELAY
 		_step(KEY_DIRECTIONS[key.keycode], true)
 		return
-	var button: InputEventMouseButton = event as InputEventMouseButton
-	if button != null and button.pressed and button.button_index == MOUSE_BUTTON_LEFT:
-		# 상하좌우 옆 칸을 누르면 그 칸으로 간다.
-		var world: Vector2 = _viewport.get_canvas_transform().affine_inverse() * button.position
-		var offset: Vector2i = _map_view.cell_at(world) - GameState.run.explore_cell
-		if absi(offset.x) + absi(offset.y) == 1:
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null and _press_active and (motion.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		# 마우스를 누른 채 끌면 끈 방향으로 맵을 본다 (일행은 그 자리에 있다).
+		if _dragging or motion.position.distance_to(_press_position) > DRAG_THRESHOLD:
+			_dragging = true
+			_map_view.pan_view(-motion.relative)
 			get_viewport().set_input_as_handled()
-			_step(offset, true)
+		return
+	var button: InputEventMouseButton = event as InputEventMouseButton
+	if button == null or button.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if button.pressed:
+		_press_active = true
+		_dragging = false
+		_press_position = button.position
+		return
+	# 뗄 때: 끌지 않았으면 클릭이다. 상하좌우 옆 칸을 누르면 그 칸으로 간다.
+	var was_drag: bool = _dragging
+	_press_active = false
+	_dragging = false
+	if was_drag:
+		get_viewport().set_input_as_handled()
+		return
+	var world: Vector2 = _viewport.get_canvas_transform().affine_inverse() * button.position
+	var offset: Vector2i = _map_view.cell_at(world) - GameState.run.explore_cell
+	if absi(offset.x) + absi(offset.y) == 1:
+		get_viewport().set_input_as_handled()
+		_step(offset, true)
 
 
 ## 한 칸 움직이거나 이벤트를 일으킨다. fresh가 false(키를 누르고 있어 연속 이동 중)이면
@@ -183,6 +208,7 @@ func _step(direction: Vector2i, fresh: bool) -> bool:
 	var moved: bool = GameState.move_explore(direction)
 	if moved:
 		_map_view.walk_to_current(direction)
+		_map_view.recenter_view()
 	_refresh()
 	_check_warning()
 	return moved
@@ -271,6 +297,7 @@ func _start_quest() -> void:
 	_held_key = KEY_NONE
 	_going_to_wall = true
 	_auto_path = GameState.path_to_first_wall()
+	_map_view.recenter_view()
 	_map_view.show_steps = false
 	_auto_timer = 0.0
 	_refresh()
@@ -348,7 +375,7 @@ func _refresh() -> void:
 	elif _going_to_wall:
 		_hint.text = "성벽으로 가는 중..."
 	elif run.fog_clears > 0:
-		_hint.text = "방향키·WASD(누르고 있으면 연속) 또는 옆 칸 클릭으로 이동. 노란 테두리 칸은 안개 걷기 1회를 씁니다"
+		_hint.text = "방향키·WASD(누르고 있으면 연속) 또는 옆 칸 클릭으로 이동, 마우스로 끌어 둘러보기. 노란 테두리 칸은 안개 걷기 1회"
 	else:
 		_hint.text = "안개 걷기를 다 썼습니다. 밝혀진 곳은 계속 돌아다닐 수 있습니다"
 

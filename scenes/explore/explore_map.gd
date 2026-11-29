@@ -63,6 +63,10 @@ const DEFENSE_PERSON_SCALE: float = 3.2
 const LADDER_GROWTH_SHARE: float = 0.5
 ## 함께 걷던 영웅이 흐려지며 사라지는 시간(초).
 const LEAVE_TIME: float = 0.8
+## 마우스로 끌어 볼 수 있는 범위: 일행에서 상하좌우 각각 이만큼의 칸까지.
+const VIEW_RANGE_CELLS: int = 30
+## 일행이 움직일 때 카메라가 일행에게 돌아오는 시간(초).
+const RECENTER_TIME: float = 0.25
 const COLOR_HOLE: Color = Color("0b0a0d")
 const COLOR_HOLE_EDGE: Color = Color("5a3f28")
 const COLOR_MARK_MONSTER: Color = Color("b8323a")
@@ -91,6 +95,8 @@ var show_steps: bool = true
 var _person_scale: float = 1.0
 ## 화면에 보이는 일행 크기 (탐색 크기 = 1). _person_scale은 매 프레임 이 값 / 카메라 배율로 정한다.
 var _screen_scale: float = 1.0
+## 마우스로 끌어 본 만큼 카메라가 일행에서 벗어난 거리 (맵 좌표). 네 방향 모두 VIEW_RANGE_CELLS칸까지.
+var _view_offset: Vector2 = Vector2.ZERO
 ## 지금 그리는 사람의 투명도 (사라지는 영웅을 그릴 때만 1보다 작다).
 var _person_alpha: float = 1.0
 ## 사라지는 중인 영웅: [영웅, 발 위치, 바라보는 방향, 남은 시간].
@@ -238,7 +244,7 @@ func _process(delta: float) -> void:
 	for leaving: Array in _leaving:
 		leaving[3] = float(leaving[3]) - delta
 	_leaving = _leaving.filter(func(leaving: Array) -> bool: return float(leaving[3]) > 0.0)
-	_camera.position = (_hero_feet if is_nan(_camera_focus.x) else _camera_focus).round()
+	_camera.position = (_hero_feet + _view_offset if is_nan(_camera_focus.x) else _camera_focus).round()
 	queue_redraw()
 
 
@@ -558,3 +564,22 @@ func _draw_ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
 		var angle: float = TAU * k / 20.0
 		points.append(center + Vector2(cos(angle) * radius.x, sin(angle) * radius.y))
 	draw_colored_polygon(points, color)
+
+
+## 마우스로 끈 만큼 맵을 본다 (screen_delta: 화면에서 움직인 양, 끈 반대쪽으로 화면이 따라간다).
+## 일행에서 상하좌우 각각 VIEW_RANGE_CELLS칸까지 볼 수 있다.
+func pan_view(screen_delta: Vector2) -> void:
+	if not is_nan(_camera_focus.x):
+		return
+	var limit: float = VIEW_RANGE_CELLS * _map.cell_size
+	_view_offset += screen_delta / _camera.zoom
+	_view_offset = _view_offset.clamp(Vector2(-limit, -limit), Vector2(limit, limit))
+
+
+## 카메라를 일행에게 되돌린다 (일행이 움직일 때).
+func recenter_view() -> void:
+	if _view_offset == Vector2.ZERO:
+		return
+	var tween: Tween = create_tween()
+	tween.tween_property(self, "_view_offset", Vector2.ZERO, RECENTER_TIME) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
