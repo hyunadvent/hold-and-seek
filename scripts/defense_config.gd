@@ -72,3 +72,8 @@ func build_spawn_order() -> Array[MonsterData]:
 			order.append(monsters[i])
 	order.shuffle()
 	return order
+## 몬스터를 잡을 때 아이템이 떨어지는 확률 (0이면 떨어지지 않는다). 떨어진 아이템은 몬스터가 죽은 자리에 남고,
+## 디펜스가 끝난 뒤 탐색에서 그 칸으로 가면 줍는다.
+@export var item_drop_rate: float = 0.0
+## 떨어지는 아이템 (이 중에서 하나를 고른다).
+@export var item_drop_pool: Array[ItemData] = []

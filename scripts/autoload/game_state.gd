@@ -565,3 +565,40 @@ func get_item_stats(hero: HeroData) -> Dictionary:
 ## 장비까지 더한 최대 체력.
 func get_hero_max_hp(hero: HeroData) -> float:
 	return hero.max_hp + float(get_item_stats(hero)["max_hp"])
+
+
+# --- 떨어진 아이템 -------------------------------------------------------
+
+## 디펜스에서 몬스터가 아이템을 떨어뜨렸다. field_point는 디펜스 화면(640x360) 좌표의 죽은 자리.
+## 그 자리를 탐색 맵의 칸으로 바꿔 놓아 둔다 (디펜스 장소는 탐색 맵 위에 place_scale배로 그려져 있다).
+## 디펜스에서 지면 되돌릴 곳(checkpoint)으로 돌아가므로 떨어진 아이템도 사라진다.
+func drop_item(field_point: Vector2, item: ItemData) -> Vector2i:
+	var world: Vector2 = map.get_wall_origin(home_wall()) + field_point * map.place_scale
+	var cell: Vector2i = Vector2i(floori(world.x / map.cell_size), floori(world.y / map.cell_size))
+	cell = cell.clamp(Vector2i.ZERO, Vector2i(map.width - 1, map.height - 1))
+	run.dropped_items.append(item)
+	run.dropped_cells.append(cell)
+	return cell
+
+
+## 이 칸에 떨어져 있는 아이템들.
+func items_at(cell: Vector2i) -> Array[ItemData]:
+	var found: Array[ItemData] = []
+	for i: int in run.dropped_cells.size():
+		if run.dropped_cells[i] == cell:
+			found.append(run.dropped_items[i])
+	return found
+
+
+## 이 칸에 떨어진 아이템을 모두 주워 가방에 넣는다. 주운 아이템 이름들을 돌려준다.
+func pick_up_items(cell: Vector2i) -> Array[String]:
+	var names: Array[String] = []
+	for i: int in range(run.dropped_cells.size() - 1, -1, -1):
+		if run.dropped_cells[i] != cell:
+			continue
+		var item: ItemData = run.dropped_items[i]
+		add_item(item)
+		names.push_front(item.display_name)
+		run.dropped_cells.remove_at(i)
+		run.dropped_items.remove_at(i)
+	return names

@@ -52,6 +52,8 @@ var _archer_timer: Array[float] = []
 @onready var _result_panel: ResultPanel = $ResultPanel
 @onready var _hero_setup: HeroSetupLayer = $GameView/GameViewport/Battlefield/HeroSetupLayer
 @onready var _dialogue: DialogueBox = $DialogueBox
+## 떨어진 아이템 표시 (전장 위, 몬스터보다 아래에 그린다).
+var _item_drops: ItemDropLayer
 ## 영웅 배치 단계에서 자리를 고르면 뜨는 영웅 목록, 몬스터 정보와 장애물 고르기 창.
 var _hero_pick: PanelContainer = null
 var _briefing: PanelContainer = null
@@ -67,6 +69,9 @@ var _reinforcement_sources: Array[String] = []
 
 
 func _ready() -> void:
+	_item_drops = ItemDropLayer.new()
+	_battlefield.add_child(_item_drops)
+	_battlefield.move_child(_item_drops, _obstacles.get_index() + 1)
 	# 게임 흐름으로 들어왔으면 일행(보유 영웅)이 성벽에 선다.
 	var use_party: bool = GameState.in_game and not GameState.run.party.is_empty()
 	if GameState.in_game and GameState.get_defense_config() != null:
@@ -705,6 +710,7 @@ func _on_monster_attacked(damage: int) -> void:
 
 func _on_monster_died(monster: Monster) -> void:
 	_monsters.erase(monster)
+	_try_drop_item(monster.position)
 	_kills += 1
 	_hud.set_kills(_kills)
 	_hud.set_wave(1, config.get_total_count() - _kills)
@@ -757,3 +763,14 @@ func _end_wave(won: bool, reason: String) -> void:
 			GameState.start_retreat()
 		return
 	_result_panel.show_result(won, reason, details, cells, GameState.is_first_round())
+
+
+## 몬스터가 죽을 때 낮은 확률(config.item_drop_rate)로 아이템이 그 자리에 떨어진다 (게임 중일 때만).
+## 전장에는 주머니가 남고, 탐색 맵의 그 칸에 놓여 끝난 뒤 탐색에서 줍는다.
+func _try_drop_item(point: Vector2) -> void:
+	if not GameState.in_game or config.item_drop_rate <= 0.0 or config.item_drop_pool.is_empty():
+		return
+	if randf() >= config.item_drop_rate:
+		return
+	GameState.drop_item(point, config.item_drop_pool.pick_random())
+	_item_drops.add_drop(point)

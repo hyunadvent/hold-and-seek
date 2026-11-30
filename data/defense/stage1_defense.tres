@@ -10,6 +10,15 @@
 [ext_resource type="Resource" path="res://data/heroes/hero_rules.tres" id="11_rules"]
 [ext_resource type="Resource" path="res://data/defense/score_rules.tres" id="12_score"]
 [ext_resource type="Script" path="res://scripts/monster_data.gd" id="13_monster_script"]
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="20_item_script"]
+[ext_resource type="Resource" path="res://data/items/old_dagger.tres" id="21_i"]
+[ext_resource type="Resource" path="res://data/items/wooden_shield.tres" id="22_i"]
+[ext_resource type="Resource" path="res://data/items/apprentice_longsword.tres" id="23_i"]
+[ext_resource type="Resource" path="res://data/items/short_bow.tres" id="24_i"]
+[ext_resource type="Resource" path="res://data/items/apprentice_staff.tres" id="25_i"]
+[ext_resource type="Resource" path="res://data/items/leather_armor.tres" id="26_i"]
+[ext_resource type="Resource" path="res://data/items/mana_ring.tres" id="27_i"]
+[ext_resource type="Resource" path="res://data/items/guardian_necklace.tres" id="28_i"]
 
 [resource]
 script = ExtResource("1_config")
@@ -26,3 +35,5 @@ spawn_interval = 0.42
 obstacle_count = 1
 obstacle_max_hp = 100.0
 wall_max_hp = 1000
+item_drop_rate = 0.04
+item_drop_pool = Array[ExtResource("20_item_script")]([ExtResource("21_i"), ExtResource("22_i"), ExtResource("23_i"), ExtResource("24_i"), ExtResource("25_i"), ExtResource("26_i"), ExtResource("27_i"), ExtResource("28_i")])

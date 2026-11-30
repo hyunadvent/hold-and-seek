@@ -292,6 +292,10 @@ func _draw() -> void:
 	for wall: Vector2i in [_map.first_wall, _map.last_wall]:
 		_draw_defense_place(_map.get_wall_origin(wall), _map.place_scale)
 	_draw_dropoff_marks()
+	# 디펜스에서 몬스터가 떨어뜨린 아이템 (밝혀진 칸에만 보인다).
+	for cell: Vector2i in GameState.run.dropped_cells:
+		if GameState.is_revealed(cell):
+			ItemDropLayer.draw_item_bag(self, cell_center(cell) + Vector2(0, 7), _time, 1.6)
 	for entity: ExploreEntity in _map.entities:
 		if GameState.entity_at(entity.cell) != entity:
 			continue  # 합류해서 사라진 영웅

@@ -88,6 +88,7 @@ func _ready() -> void:
 	_refresh()
 	if GameState.run.pending_retreat:
 		_start_retreat()
+	_pick_up_here()
 	if GameState.pending_notice != "":
 		_show_notice(GameState.pending_notice)
 		GameState.pending_notice = ""
@@ -224,6 +225,7 @@ func _step(direction: Vector2i, fresh: bool) -> bool:
 	if moved:
 		_map_view.walk_to_current(direction)
 		_map_view.recenter_view()
+		_pick_up_here()
 		var encounter: int = GameState.encounter_at(GameState.run.explore_cell)
 		if encounter >= 0:
 			_start_encounter(encounter, from)
@@ -489,3 +491,10 @@ func open_equipment() -> void:
 		return
 	_held_key = KEY_NONE
 	_equipment.open()
+
+
+## 지금 칸에 떨어진 아이템(디펜스에서 몬스터가 떨어뜨린 것)을 줍는다.
+func _pick_up_here() -> void:
+	var names: Array[String] = GameState.pick_up_items(GameState.run.explore_cell)
+	if not names.is_empty():
+		_show_notice("획득: " + ", ".join(names))

@@ -46,6 +46,9 @@ extends Resource
 ## 영웅마다 낀 장비 (영웅 데이터 → 칸 5개의 배열, EquipSlot 순서. 빈 칸은 null).
 ## 양손 무기는 왼손과 오른손 칸에 같은 아이템이 들어 있다.
 @export var equipment: Dictionary = {}
+## 탐색 맵에 떨어져 있는 아이템과 그 칸 (같은 번호끼리 짝). 디펜스에서 몬스터가 떨어뜨린 것. 그 칸에 가면 줍는다.
+@export var dropped_items: Array[ItemData] = []
+@export var dropped_cells: Array[Vector2i] = []
 
 
 ## 되돌리기용 복사본. 목록은 따로 복사해서 원본과 공유하지 않는다 (영웅 데이터 자체는 공유).
@@ -64,6 +67,8 @@ func copy() -> RunData:
 	other.cleared_encounters = cleared_encounters.duplicate()
 	other.hero_hp = hero_hp.duplicate()
 	other.inventory = inventory.duplicate()
+	other.dropped_items = dropped_items.duplicate()
+	other.dropped_cells = dropped_cells.duplicate()
 	other.equipment = {}
 	for hero: Variant in equipment:
 		other.equipment[hero] = (equipment[hero] as Array).duplicate()
