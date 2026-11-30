@@ -207,7 +207,7 @@ func _cast(slot: Slot, point: Vector2, direction: Vector2, target_hero: int) -> 
 	context.squad = _squad
 	context.fx = self
 	context.damage_multiplier = _squad.get_skill_multiplier(slot.hero_index)
-	context.damage_bonus = _squad.get_state(slot.hero_index).data.get_skill_damage_bonus()
+	context.damage_bonus = _squad.get_skill_damage_bonus(slot.hero_index)
 	slot.skill.cast(context)
 
 	if slot.skill.charges > 1:

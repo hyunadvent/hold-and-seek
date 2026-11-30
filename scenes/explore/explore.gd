@@ -45,6 +45,9 @@ var _arrival_talk: bool = false
 var _warning_talk: bool = false
 ## 숨은 몬스터와 마주쳐 전투로 넘어가는 중인지.
 var _encountering: bool = false
+## 장비 화면과, 아래 띠의 장비 버튼.
+var _equipment: EquipmentScreen
+var _equipment_button: Button
 ## 마우스로 끌어 맵 보기: 누르고 있는지, 끄는 중인지, 누른 곳. 이만큼(px) 넘게 움직여야 끄는 것으로 본다.
 var _press_active: bool = false
 var _dragging: bool = false
@@ -68,6 +71,7 @@ const DRAG_THRESHOLD: float = 4.0
 
 
 func _ready() -> void:
+	_build_equipment()
 	_map_view.setup(GameState.map)
 	_map_view.zoom_in_finished.connect(GameState.start_defense)
 	_action.pressed.connect(_on_action_pressed)
@@ -84,6 +88,9 @@ func _ready() -> void:
 	_refresh()
 	if GameState.run.pending_retreat:
 		_start_retreat()
+	if GameState.pending_notice != "":
+		_show_notice(GameState.pending_notice)
+		GameState.pending_notice = ""
 
 
 ## 정해진 패배 뒤 후퇴: 첫 성채 뒤쪽 사다리로 내려가 지그재그로 최후의 성채까지 걸어간다.
@@ -127,7 +134,7 @@ func _start_stage_defense() -> void:
 
 ## 대화창, 고르기 창이 떠 있거나 성벽으로 가는 중이면 직접 조작하지 않는다.
 func _is_busy() -> bool:
-	return _dialogue.is_open() or _choice.visible or _going_to_wall or _encountering
+	return _dialogue.is_open() or _choice.visible or _going_to_wall or _encountering or _equipment.visible
 
 
 func _process(delta: float) -> void:
@@ -156,6 +163,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _is_busy():
 		return
 	var key: InputEventKey = event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_I:
+		get_viewport().set_input_as_handled()
+		open_equipment()
+		return
 	if key != null and key.pressed and not key.echo and KEY_DIRECTIONS.has(key.keycode):
 		get_viewport().set_input_as_handled()
 		_held_key = key.keycode
@@ -226,6 +237,11 @@ func _step(direction: Vector2i, fresh: bool) -> bool:
 func _start_event(entity: ExploreEntity) -> void:
 	_held_key = KEY_NONE
 	_event_entity = entity
+	if entity.kind == ExploreEntity.Kind.SOURCE and entity.guard_battle != null:
+		# 전투로 없애는 근원지: 지키는 몬스터가 나타난다.
+		_event_entity = null
+		_start_source_battle(entity)
+		return
 	if entity.kind == ExploreEntity.Kind.SOURCE and not GameState.can_destroy_source(entity):
 		_event_entity = null
 		_show_notice(entity.get_display_name())
@@ -363,7 +379,11 @@ func _refresh() -> void:
 	var run: RunData = GameState.run
 	_round.text = "첫 탐색 (튜토리얼)" if run.round == 0 else "판 %d 탐색" % run.round
 	_clears.text = "남은 안개 걷기 %d회" % run.fog_clears
-	_party.text = "일행: " + ", ".join(run.party.map(func(hero: HeroData) -> String: return hero.display_name))
+	# 탐색 전투에서 다친 영웅은 이름 뒤에 남은 체력 비율이 붙는다 (디펜스가 시작되면 회복).
+	_party.text = "일행: " + ", ".join(run.party.map(func(hero: HeroData) -> String:
+		var rate: float = GameState.get_hero_hp_rate(hero)
+		return hero.display_name if rate >= 1.0 else "%s(체력 %d%%)" % [hero.display_name, ceili(rate * 100.0)]))
+	_equipment_button.visible = not _going_to_wall
 	# 오른쪽 아래 버튼: 받은 요청의 동작. 요청이 없으면 "디펜스로" (튜토리얼에서는 요청을 받기 전까지 없다).
 	if _going_to_wall:
 		# 저절로 걷는 동안(성벽으로 가는 중, 후퇴 중)에는 버튼을 숨긴다.
@@ -422,19 +442,50 @@ func _check_dropoff() -> void:
 
 
 ## 숨은 몬스터와 마주쳤다: 화면이 붉게 번쩍이고 알림이 뜬 뒤 탐색 전투로 넘어간다.
-## from은 들어오기 직전 칸 ([임시] 지면 여기로 돌아온다).
+## from은 들어오기 직전 칸 (지면 여기로 돌아온다).
 func _start_encounter(encounter: int, from: Vector2i) -> void:
+	_flash_into_battle("몬스터가 나타났다!", GameState.start_battle.bind(encounter, from))
+
+
+## 전투로 없애는 근원지에 다가갔다: 지키는 몬스터가 나타나 탐색 전투로 넘어간다.
+func _start_source_battle(entity: ExploreEntity) -> void:
+	var source_name: String = entity.get_display_name()
+	var particle: String = "을" if _has_final_consonant(source_name) else "를"
+	_flash_into_battle("%s%s 지키는 몬스터가 나타났다!" % [source_name, particle], GameState.start_source_battle.bind(entity))
+
+
+func _flash_into_battle(notice: String, go: Callable) -> void:
 	_encountering = true
 	_held_key = KEY_NONE
 	_refresh()
-	_show_notice("몬스터가 나타났다!")
+	_show_notice(notice)
 	var flash: ColorRect = ColorRect.new()
 	flash.color = Color(0.85, 0.1, 0.1, 0.0)
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(flash)
 	var tween: Tween = create_tween()
 	tween.tween_property(flash, "color:a", 0.45, ENCOUNTER_TIME * 0.2)
 	tween.tween_property(flash, "color:a", 0.1, ENCOUNTER_TIME * 0.3)
 	tween.tween_property(flash, "color:a", 0.6, ENCOUNTER_TIME * 0.5)
-	tween.tween_callback(GameState.start_battle.bind(encounter, from))
+	tween.tween_callback(go)
+
+
+## 장비 화면: 아래 띠의 "장비" 버튼이나 I 키로 연다 (탐색 중, 다른 창이 없을 때).
+func _build_equipment() -> void:
+	_equipment = EquipmentScreen.new()
+	add_child(_equipment)
+	_equipment.closed.connect(_refresh)
+	_equipment_button = Button.new()
+	_equipment_button.text = "장비 (I)"
+	_equipment_button.focus_mode = Control.FOCUS_NONE
+	_bottom.get_node("Items").add_child(_equipment_button)
+	_bottom.get_node("Items").move_child(_equipment_button, _action.get_index())
+	_equipment_button.pressed.connect(open_equipment)
+
+
+func open_equipment() -> void:
+	if _is_busy():
+		return
+	_held_key = KEY_NONE
+	_equipment.open()

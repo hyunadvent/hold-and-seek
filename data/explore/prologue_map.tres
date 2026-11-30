@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ExploreMapData" load_steps=12 format=3]
+[gd_resource type="Resource" script_class="ExploreMapData" load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/explore_map_data.gd" id="1_map"]
 [ext_resource type="Script" path="res://scripts/explore_entity.gd" id="2_entity"]
@@ -7,6 +7,7 @@
 [ext_resource type="Resource" path="res://data/monsters/test_monster_a.tres" id="5_monster_a"]
 [ext_resource type="Script" path="res://scripts/explore_encounter.gd" id="6_encounter"]
 [ext_resource type="Resource" path="res://data/battle/stage1_source_encounter.tres" id="7_stage1_battle"]
+[ext_resource type="Resource" path="res://data/battle/stage1_source_guard.tres" id="8_stage1_guard"]
 
 [sub_resource type="Resource" id="Entity_merlin"]
 script = ExtResource("2_entity")
@@ -32,6 +33,7 @@ script = ExtResource("2_entity")
 kind = 2
 cell = Vector2i(105, 105)
 npc_name = "최후의 성채 근처의 근원지"
+guard_battle = ExtResource("8_stage1_guard")
 
 [sub_resource type="Resource" id="Encounter_stage1_source"]
 script = ExtResource("6_encounter")

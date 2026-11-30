@@ -148,7 +148,7 @@ func _closest_monster(hero_index: int) -> Monster:
 
 func _attack(hero_index: int, attack: BasicAttackData) -> bool:
 	var front: Vector2 = get_front_point(hero_index)
-	var damage: float = _heroes[hero_index].data.get_basic_damage() * get_attack_multiplier(hero_index)
+	var damage: float = get_basic_damage(hero_index) * get_attack_multiplier(hero_index)
 	if attack.kind == BasicAttackData.Kind.MELEE:
 		# 앞쪽 범위(지름 = area) 안의 몬스터를 모두 친다.
 		var reach: float = _reach(attack)

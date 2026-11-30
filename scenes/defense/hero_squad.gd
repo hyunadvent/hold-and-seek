@@ -26,6 +26,10 @@ const HERO_FLASH_TIME: float = 0.4
 class HeroState:
 	var data: HeroData
 	var hp: float = 0.0
+	## 장비까지 더한 최대 체력과, 장비가 더하는 기본 공격·스킬 피해.
+	var max_hp: float = 0.0
+	var item_attack: float = 0.0
+	var item_skill_damage: float = 0.0
 	var shield: float = 0.0
 	var shield_left: float = 0.0
 	var attack_timer: float = 0.0
@@ -65,7 +69,11 @@ func setup(heroes: Array[HeroData], monsters: Array[Monster]) -> void:
 	for data: HeroData in heroes:
 		var state: HeroState = HeroState.new()
 		state.data = data
-		state.hp = data.max_hp
+		var stats: Dictionary = _item_stats(data)
+		state.max_hp = data.max_hp + float(stats["max_hp"])
+		state.item_attack = float(stats["attack"])
+		state.item_skill_damage = float(stats["skill_damage"])
+		state.hp = state.max_hp
 		_heroes.append(state)
 
 
@@ -137,7 +145,7 @@ func most_injured() -> int:
 		var state: HeroState = _heroes[i]
 		if not state.alive:
 			continue
-		var ratio: float = state.hp / state.data.max_hp
+		var ratio: float = state.hp / state.max_hp
 		if ratio < best_ratio:
 			best = i
 			best_ratio = ratio
@@ -214,7 +222,7 @@ func heal(hero_index: int, amount: float) -> void:
 		return
 	var state: HeroState = _heroes[hero_index]
 	var before: float = state.hp
-	state.hp = minf(state.hp + amount, state.data.max_hp)
+	state.hp = minf(state.hp + amount, state.max_hp)
 	_flash(hero_index, COLOR_HEAL)
 	# 실제로 회복된 양만 보인다 (체력이 가득 차 있으면 숫자가 뜨지 않는다).
 	hero_number.emit(_number_point(hero_index), state.hp - before, true)
@@ -355,7 +363,7 @@ func _update_attacks(delta: float) -> void:
 func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 	var origin: Vector2 = get_front_point(hero_index)
 	var reach: float = Units.to_px(attack.attack_range)
-	var damage: float = _heroes[hero_index].data.get_basic_damage() * get_attack_multiplier(hero_index)
+	var damage: float = get_basic_damage(hero_index) * get_attack_multiplier(hero_index)
 	if attack.kind == BasicAttackData.Kind.MELEE:
 		# 앞쪽 반원(지름 = 범위) 안의 몬스터를 모두 친다.
 		# 전장에 내려가 있으면 몬스터가 옆에서도 붙으므로 몸 가운데를 기준으로 한다.
@@ -409,11 +417,11 @@ func _draw() -> void:
 		# 체력 막대: 발밑. 보호막은 체력 위에 흰색으로 이어서 그린다.
 		var bar: Rect2 = Rect2(body.position.x, body.end.y + 2.0, body.size.x, HP_BAR_HEIGHT)
 		draw_rect(bar, COLOR_HP_BACK)
-		var ratio: float = clampf(state.hp / state.data.max_hp, 0.0, 1.0)
+		var ratio: float = clampf(state.hp / state.max_hp, 0.0, 1.0)
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)),
 				COLOR_HP_LOW if ratio < 0.3 else COLOR_HP)
 		if state.shield > 0.0:
-			var shield_ratio: float = clampf(state.shield / state.data.max_hp, 0.0, 1.0)
+			var shield_ratio: float = clampf(state.shield / state.max_hp, 0.0, 1.0)
 			draw_rect(Rect2(bar.position + Vector2(0.0, -HP_BAR_HEIGHT - 1.0),
 					Vector2(bar.size.x * shield_ratio, HP_BAR_HEIGHT)), COLOR_SHIELD)
 	for flash: Array in _melee_flashes:
@@ -432,3 +440,24 @@ func _is_buffed(hero_index: int) -> bool:
 func _number_point(hero_index: int) -> Vector2:
 	var body: Rect2 = get_body_rect(hero_index)
 	return Vector2(body.get_center().x, body.position.y)
+
+
+## 장비까지 더한 기본 공격 피해 (버프 배율 적용 전).
+func get_basic_damage(hero_index: int) -> float:
+	var state: HeroState = _heroes[hero_index]
+	return state.data.get_basic_damage() + state.item_attack
+
+
+## 장비까지 더한, 액티브 스킬 데미지 효과에 더해지는 피해 (레벨 보너스 + 장비).
+func get_skill_damage_bonus(hero_index: int) -> float:
+	var state: HeroState = _heroes[hero_index]
+	return state.data.get_skill_damage_bonus() + state.item_skill_damage
+
+
+## 이 영웅이 낀 장비가 더하는 수치 (GameState). GameState 스크립트가 이 스크립트를 거쳐 불러와지므로
+## 이름으로 직접 부르지 않고 노드로 찾는다 (서로 불러오는 고리를 피한다).
+func _item_stats(data: HeroData) -> Dictionary:
+	var game_state: Node = get_node_or_null("/root/GameState")
+	if game_state == null:
+		return {"max_hp": 0.0, "attack": 0.0, "skill_damage": 0.0}
+	return game_state.call("get_item_stats", data)

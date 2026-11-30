@@ -37,6 +37,15 @@ extends Resource
 ## 지금 하는 탐색 전투의 무리 번호 (없으면 -1)와, 지면 돌아갈 칸 (들어오기 직전 칸).
 @export var battle_encounter: int = -1
 @export var battle_return_cell: Vector2i = Vector2i.ZERO
+## 지금 하는 탐색 전투가 근원지 전투면 그 근원지 (맵 데이터 `entities`의 번호). 아니면 -1.
+@export var battle_source: int = -1
+## 탐색에서 다친 영웅의 남은 체력 (영웅 데이터 → 체력). 없으면 체력이 가득하다. 디펜스가 시작되면 비운다 (모두 회복).
+@export var hero_hp: Dictionary = {}
+## 가진 아이템 (아무도 끼지 않은 것). 회차가 바뀌면 사라진다.
+@export var inventory: Array[ItemData] = []
+## 영웅마다 낀 장비 (영웅 데이터 → 칸 5개의 배열, EquipSlot 순서. 빈 칸은 null).
+## 양손 무기는 왼손과 오른손 칸에 같은 아이템이 들어 있다.
+@export var equipment: Dictionary = {}
 
 
 ## 되돌리기용 복사본. 목록은 따로 복사해서 원본과 공유하지 않는다 (영웅 데이터 자체는 공유).
@@ -53,6 +62,11 @@ func copy() -> RunData:
 	other.saw_travel_discovery = saw_travel_discovery
 	other.warned = warned
 	other.cleared_encounters = cleared_encounters.duplicate()
+	other.hero_hp = hero_hp.duplicate()
+	other.inventory = inventory.duplicate()
+	other.equipment = {}
+	for hero: Variant in equipment:
+		other.equipment[hero] = (equipment[hero] as Array).duplicate()
 	other.quest = quest
 	other.defense_quest = defense_quest
 	other.pending_retreat = pending_retreat

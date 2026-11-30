@@ -27,6 +27,9 @@ enum Kind { HERO, NPC, SOURCE }
 @export var active_after_round: int = 0
 ## 최후의 성채로 옮긴 뒤의 디펜스에도 몬스터가 더해지는지. 첫 성채 근처의 근원(첫 웨이브)은 닿지 않는다.
 @export var reaches_last_wall: bool = false
+## kind가 SOURCE일 때: 이 근원지를 지키는 몬스터와의 전투. 있으면 다가갔을 때 대화 대신 이 전투가 시작되고,
+## 이기면 근원이 사라진다 (전투로 없애는 근원지). 없으면 대화로 동상을 부순다.
+@export var guard_battle: BattleData
 
 
 func get_display_name() -> String:

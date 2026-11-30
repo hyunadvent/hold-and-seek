@@ -94,6 +94,12 @@ func start() -> void:
 	_squad.bounds = bounds
 	_squad.move_speed_px = Units.to_px(battle.base_move_speed)
 	_squad.setup_battle(_heroes, monsters, starts)
+	if _from_explore:
+		# 탐색에서 다친 영웅은 남은 체력으로 싸운다 (디펜스가 시작되어야 회복된다).
+		for i: int in _heroes.size():
+			if GameState.run.hero_hp.has(_heroes[i]):
+				var state: HeroSquad.HeroState = _squad.get_state(i)
+				state.hp = clampf(float(GameState.run.hero_hp[_heroes[i]]), 1.0, state.max_hp)
 	_caster.setup(_heroes, monsters, rules, _squad)
 	_skill_bar.setup(_heroes, _caster, rules)
 
@@ -166,7 +172,13 @@ func _finish(victory: bool) -> void:
 ## 결과 버튼: 탐색에서 온 전투면 탐색으로 돌아가고, 따로 실행한 시험이면 다시 한다.
 func _on_result_pressed() -> void:
 	if _from_explore:
-		GameState.finish_battle(won)
+		var hp: Dictionary = {}
+		var max_hp: Dictionary = {}
+		for i: int in _squad.count():
+			var state: HeroSquad.HeroState = _squad.get_state(i)
+			hp[state.data] = state.hp
+			max_hp[state.data] = state.max_hp
+		GameState.finish_battle(won, hp, max_hp)
 	else:
 		start()
 

@@ -28,6 +28,8 @@ var _checkpoint: RunData = RunData.new()
 ## (그때 디펜스는 시험용 설정의 영웅 5명을 그대로 쓴다).
 var in_game: bool = false
 var _checkpoint_revealed: PackedByteArray = PackedByteArray()
+## 탐색 화면으로 돌아갔을 때 한 번 띄울 알림 (예: 근원지를 전투로 없앴을 때). 띄우면 비운다.
+var pending_notice: String = ""
 
 
 func _ready() -> void:
@@ -53,6 +55,8 @@ func go_to_explore() -> void:
 ## 탐색을 마치고 디펜스를 시작한다. 새 판이 시작된다.
 func start_defense() -> void:
 	run.round += 1
+	# 탐색에서 다친 영웅은 디펜스가 시작되면 모두 회복된다.
+	run.hero_hp.clear()
 	# 요청으로 시작한 디펜스면 그 요청을 남겨 둔다 (웨이브 전 대화, 끝난 뒤 후퇴. 첫 판에서 져서 다시 해도 같다).
 	if run.quest != null:
 		run.defense_quest = run.quest
@@ -379,27 +383,68 @@ func encounter_at(cell: Vector2i) -> int:
 ## 숨은 몬스터와 마주쳤다: 탐색 전투 화면으로 간다. return_cell은 지면 돌아갈 칸 (들어오기 직전 칸).
 func start_battle(encounter: int, return_cell: Vector2i) -> void:
 	run.battle_encounter = encounter
+	run.battle_source = -1
 	run.battle_return_cell = return_cell
+	get_tree().change_scene_to_file(BATTLE_SCENE)
+
+
+## 근원지를 지키는 몬스터와 싸운다 (전투로 없애는 근원지). 이기면 근원이 사라진다.
+func start_source_battle(entity: ExploreEntity) -> void:
+	run.battle_encounter = -1
+	run.battle_source = map.entities.find(entity)
+	run.battle_return_cell = run.explore_cell
 	get_tree().change_scene_to_file(BATTLE_SCENE)
 
 
 ## 지금 하는 탐색 전투의 구성. 탐색에서 만난 전투가 아니면(전투 씬만 따로 실행) null.
 func get_current_battle() -> BattleData:
+	if run.battle_source >= 0 and run.battle_source < map.entities.size():
+		return map.entities[run.battle_source].guard_battle
 	if run.battle_encounter < 0 or run.battle_encounter >= map.encounters.size():
 		return null
 	return map.encounters[run.battle_encounter].battle
 
 
-## 탐색 전투가 끝났다: 탐색으로 돌아간다. 이기면 그 무리는 사라진다.
-## [임시] 지면 들어오기 직전 칸으로 돌아가고 무리는 남는다.
+## 탐색 전투가 끝났다: 탐색으로 돌아간다. hero_hp는 전투가 끝났을 때 영웅마다 남은 체력 (영웅 데이터 → 체력).
+## - 이기면: 그 무리(또는 근원지)가 사라진다. 남은 체력은 그대로 이어진다.
+##   [임시] 쓰러진 영웅은 체력 10%로 일어난다.
+## - 지면: 안개 걷기 횟수가 0이 되고 들어오기 직전 칸으로 돌아간다. 무리는 남는다.
+##   모든 영웅의 체력이 최대 체력의 10% 이하가 된다 (이미 그보다 낮으면 그대로, 쓰러졌으면 10%).
+## 체력은 다음 디펜스가 시작될 때 모두 회복된다 (start_defense).
 ## 되돌릴 곳(checkpoint)은 바꾸지 않는다 (디펜스에서 지면 돌아가는 곳은 그대로).
-func finish_battle(won: bool) -> void:
+func finish_battle(won: bool, hero_hp: Dictionary = {}, hero_max_hp: Dictionary = {}) -> void:
+	for hero: Variant in hero_hp:
+		var max_hp: float = float(hero_max_hp.get(hero, (hero as HeroData).max_hp))
+		var floor_hp: float = max_hp * LOW_HP_RATE
+		var hp: float = float(hero_hp[hero])
+		if not won:
+			hp = minf(hp, floor_hp)
+		if hp <= 0.0:
+			hp = floor_hp
+		run.hero_hp[hero] = hp
 	if won:
-		run.cleared_encounters.append(run.battle_encounter)
+		if run.battle_source >= 0:
+			destroy_source(map.entities[run.battle_source])
+			pending_notice = "%s가 사라졌습니다" % map.entities[run.battle_source].get_display_name()
+		elif run.battle_encounter >= 0:
+			run.cleared_encounters.append(run.battle_encounter)
 	else:
+		run.fog_clears = 0
 		run.explore_cell = run.battle_return_cell
 	run.battle_encounter = -1
+	run.battle_source = -1
 	get_tree().change_scene_to_file(EXPLORE_SCENE)
+
+
+## 탐색 전투에서 진 뒤의 체력 비율 (최대 체력의 10%).
+const LOW_HP_RATE: float = 0.1
+
+
+## 탐색에서 지금 이 영웅의 체력 비율 (0~1). 다친 적이 없으면 1.
+func get_hero_hp_rate(hero: HeroData) -> float:
+	if not run.hero_hp.has(hero):
+		return 1.0
+	return clampf(float(run.hero_hp[hero]) / maxf(get_hero_max_hp(hero), 1.0), 0.0, 1.0)
 
 
 ## 시험용 시작: 최후의 성벽에서 스테이지 1을 마친 상태 (일행은 크리스와 멀린).
@@ -432,3 +477,74 @@ func start_after_stage1() -> void:
 	run.fog_clears = AFTER_STAGE1_FOG_CLEARS
 	_reveal_around(run.explore_cell)
 	go_to_explore()
+
+
+# --- 아이템과 장비 -------------------------------------------------------
+
+## 아이템을 얻는다 (가방에 들어간다).
+func add_item(item: ItemData) -> void:
+	run.inventory.append(item)
+
+
+## 이 영웅이 낀 장비 (칸 5개, 빈 칸은 null). 돌려받은 배열을 고쳐도 원본은 바뀌지 않는다.
+func get_equipment(hero: HeroData) -> Array:
+	if not run.equipment.has(hero):
+		var empty: Array = []
+		empty.resize(EquipSlot.COUNT)
+		return empty
+	return (run.equipment[hero] as Array).duplicate()
+
+
+## 가방의 아이템을 그 영웅의 그 칸에 낀다. 그 칸(양손 무기면 두 손)에 있던 것은 가방으로 돌아간다.
+## 한손 무기를 끼는데 양손 무기를 들고 있으면 양손 무기를 뺀다. 끼었으면 true.
+func equip(hero: HeroData, slot: EquipSlot.Type, item: ItemData) -> bool:
+	if not run.inventory.has(item) or not item.fits(slot):
+		return false
+	var slots: Array = get_equipment(hero)
+	if item.kind == ItemData.Kind.TWO_HAND:
+		_take_off(slots, EquipSlot.Type.LEFT_HAND)
+		_take_off(slots, EquipSlot.Type.RIGHT_HAND)
+		slots[EquipSlot.Type.LEFT_HAND] = item
+		slots[EquipSlot.Type.RIGHT_HAND] = item
+	else:
+		_take_off(slots, slot)
+		slots[slot] = item
+	run.inventory.erase(item)
+	run.equipment[hero] = slots
+	return true
+
+
+## 그 칸의 장비를 빼서 가방에 넣는다. 양손 무기면 두 손이 모두 빈다.
+func unequip(hero: HeroData, slot: EquipSlot.Type) -> void:
+	var slots: Array = get_equipment(hero)
+	_take_off(slots, slot)
+	run.equipment[hero] = slots
+
+
+func _take_off(slots: Array, slot: EquipSlot.Type) -> void:
+	var item: ItemData = slots[slot]
+	if item == null:
+		return
+	for i: int in slots.size():
+		if slots[i] == item:
+			slots[i] = null
+	run.inventory.append(item)
+
+
+## 이 영웅이 낀 장비가 더하는 수치: {"max_hp", "attack", "skill_damage"}. 양손 무기는 한 번만 센다.
+func get_item_stats(hero: HeroData) -> Dictionary:
+	var stats: Dictionary = {"max_hp": 0.0, "attack": 0.0, "skill_damage": 0.0}
+	var counted: Array[ItemData] = []
+	for item: Variant in get_equipment(hero):
+		if item == null or counted.has(item):
+			continue
+		counted.append(item)
+		stats["max_hp"] += (item as ItemData).max_hp
+		stats["attack"] += (item as ItemData).attack
+		stats["skill_damage"] += (item as ItemData).skill_damage
+	return stats
+
+
+## 장비까지 더한 최대 체력.
+func get_hero_max_hp(hero: HeroData) -> float:
+	return hero.max_hp + float(get_item_stats(hero)["max_hp"])
