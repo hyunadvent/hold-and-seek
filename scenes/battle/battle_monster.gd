@@ -7,6 +7,9 @@ extends Monster
 
 ## 몬스터끼리 이 거리(px)보다 가까우면 서로 밀어낸다 (몸 크기의 비율).
 const SEPARATION: float = 0.9
+## 영웅과 가로로 이만큼(px)보다 멀면 처음 선 높이를 지킨 채 곧장 다가온다 (위아래로 넓게 퍼진 채 몰려온다).
+## 가까워질수록 영웅 쪽으로 높이를 맞춘다.
+const KEEP_LANE_X: float = 160.0
 ## 원거리 공격 연출 시간(초).
 const SHOT_TIME: float = 0.15
 const COLOR_SHOT: Color = Color(1.0, 0.6, 0.5)
@@ -49,7 +52,7 @@ func _process(delta: float) -> void:
 		else:
 			reach = body.size.x * 0.5 + get_radius() + 1.0
 		if center.distance_to(hero_center) > reach:
-			position += center.direction_to(hero_center) * _move_speed * delta
+			position += _approach_direction(center, hero_center) * _move_speed * delta
 		elif _attack_timer <= 0.0:
 			_attack_timer = _data.attack_interval
 			_lunge_left = LUNGE_TIME
@@ -121,3 +124,13 @@ func _draw() -> void:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(_hp / _data.max_hp, 0.0, 1.0), bar.size.y)), COLOR_HP)
 	if _shot_left > 0.0:
 		draw_line(get_center() - position, _shot_to - position, Color(COLOR_SHOT, _shot_left / SHOT_TIME), 1.0)
+
+
+## 다가가는 방향: 멀리 있을 때는 가로로만 오고, 가까워질수록(KEEP_LANE_X 안) 영웅의 높이로 꺾는다.
+func _approach_direction(from: Vector2, to: Vector2) -> Vector2:
+	var offset: Vector2 = to - from
+	var turn: float = clampf(1.0 - absf(offset.x) / KEEP_LANE_X, 0.0, 1.0)
+	var direction: Vector2 = Vector2(offset.x, offset.y * turn)
+	if direction.length() < 0.01:
+		return from.direction_to(to)
+	return direction.normalized()

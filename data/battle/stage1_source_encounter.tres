@@ -10,5 +10,5 @@
 [resource]
 script = ExtResource("1_data")
 enemies = Array[ExtResource("3_monster_script")]([ExtResource("2_slime")])
-enemy_counts = Array[int]([10])
+enemy_counts = Array[int]([20])
 reward_items = Array[ExtResource("4_item_script")]([ExtResource("5_dagger"), ExtResource("6_shield")])

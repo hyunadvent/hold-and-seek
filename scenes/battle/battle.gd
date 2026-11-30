@@ -104,6 +104,9 @@ func start() -> void:
 	_skill_bar.setup(_heroes, _caster, rules)
 
 	var list: Array[MonsterData] = battle.get_enemy_list()
+	# 들판 위에서 아래까지 고르게 퍼져 선다: 높이를 몬스터 수만큼 나눈 칸에 한 마리씩 (종류가 섞이도록 순서를 섞는다).
+	var rows: Array = range(list.size())
+	rows.shuffle()
 	for i: int in list.size():
 		var data: MonsterData = list[i]
 		var monster: BattleMonster = BattleMonster.new()
@@ -114,7 +117,7 @@ func start() -> void:
 		# 원거리 몬스터는 뒤쪽, 근접 몬스터는 앞쪽에 흩어져 선다.
 		var back: float = ENEMY_SPREAD_X * 0.5 if data.attack_kind == MonsterData.AttackKind.RANGED else 0.0
 		monster.position = Vector2(ENEMY_START_X + back + randf() * ENEMY_SPREAD_X * 0.5,
-				lerpf(FIELD_TOP + 6.0, FIELD_BOTTOM, randf()))
+				lerpf(FIELD_TOP + 6.0, FIELD_BOTTOM, (float(rows[i]) + randf()) / float(list.size())))
 		monster.died.connect(_on_monster_died)
 		_monster_layer.add_child(monster)
 		monsters.append(monster)
