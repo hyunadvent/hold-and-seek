@@ -56,8 +56,8 @@ func _ready() -> void:
 
 func _build_result_ui() -> void:
 	_result_label = Label.new()
-	_result_label.position = Vector2(0, 120)
-	_result_label.size = Vector2(640, 30)
+	_result_label.position = Vector2(0, 98)
+	_result_label.size = Vector2(640, 58)
 	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_result_label.add_theme_font_size_override("font_size", 20)
 	_result_label.add_theme_constant_override("outline_size", 4)
@@ -166,6 +166,11 @@ func _finish(victory: bool) -> void:
 	_result_label.text = "승리!" if victory else "패배..."
 	if _from_explore:
 		_retry_button.text = "탐색으로"
+		if victory and not battle.reward_items.is_empty():
+			var names: PackedStringArray = []
+			for item: ItemData in battle.reward_items:
+				names.append(item.display_name)
+			_result_label.text += "\n획득: " + ", ".join(names)
 	_retry_button.visible = true
 
 

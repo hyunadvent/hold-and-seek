@@ -423,9 +423,18 @@ func finish_battle(won: bool, hero_hp: Dictionary = {}, hero_max_hp: Dictionary 
 			hp = floor_hp
 		run.hero_hp[hero] = hp
 	if won:
+		var rewards: Array[String] = []
+		var battle: BattleData = get_current_battle()
+		if battle != null:
+			for item: ItemData in battle.reward_items:
+				add_item(item)
+				rewards.append(item.display_name)
+		if not rewards.is_empty():
+			pending_notice = "획득: " + ", ".join(rewards)
 		if run.battle_source >= 0:
 			destroy_source(map.entities[run.battle_source])
-			pending_notice = "%s가 사라졌습니다" % map.entities[run.battle_source].get_display_name()
+			var gone: String = "%s가 사라졌습니다" % map.entities[run.battle_source].get_display_name()
+			pending_notice = gone if pending_notice == "" else gone + " — " + pending_notice
 		elif run.battle_encounter >= 0:
 			run.cleared_encounters.append(run.battle_encounter)
 	else:
@@ -452,6 +461,11 @@ func get_hero_hp_rate(hero: HeroData) -> float:
 ## 밝혀진 칸은 실제로 플레이한 것과 비슷하게 맞춘다: 튜토리얼 길, 첫 성채, 근원지, 최후의 성채.
 ## [임시] 안개 걷기 횟수는 AFTER_STAGE1_FOG_CLEARS.
 const AFTER_STAGE1_FOG_CLEARS: int = 30
+const AFTER_STAGE1_ITEMS: Array[String] = [
+	"res://data/items/leather_armor.tres",
+	"res://data/items/guardian_necklace.tres",
+	"res://data/items/apprentice_longsword.tres",
+]
 const MERLIN: HeroData = preload("res://data/heroes/merlin.tres")
 
 func start_after_stage1() -> void:
@@ -475,6 +489,9 @@ func start_after_stage1() -> void:
 			_reveal_cell(entity.cell)
 	run.explore_cell = map.last_wall
 	run.fog_clears = AFTER_STAGE1_FOG_CLEARS
+	# [임시] 아직 게임 안에서 얻을 곳이 없는 아이템은 시험할 수 있게 처음부터 가방에 넣어 둔다.
+	for path: String in AFTER_STAGE1_ITEMS:
+		add_item(load(path))
 	_reveal_around(run.explore_cell)
 	go_to_explore()
 
@@ -498,7 +515,7 @@ func get_equipment(hero: HeroData) -> Array:
 ## 가방의 아이템을 그 영웅의 그 칸에 낀다. 그 칸(양손 무기면 두 손)에 있던 것은 가방으로 돌아간다.
 ## 한손 무기를 끼는데 양손 무기를 들고 있으면 양손 무기를 뺀다. 끼었으면 true.
 func equip(hero: HeroData, slot: EquipSlot.Type, item: ItemData) -> bool:
-	if not run.inventory.has(item) or not item.fits(slot):
+	if not run.inventory.has(item) or not item.fits(slot) or not item.can_wear(hero):
 		return false
 	var slots: Array = get_equipment(hero)
 	if item.kind == ItemData.Kind.TWO_HAND:

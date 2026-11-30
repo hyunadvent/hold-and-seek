@@ -199,7 +199,11 @@ func _refresh_bag(equipment: Array) -> void:
 		var button: Button = _button("%s   %s" % [item.display_name, item.get_stats_text()])
 		button.custom_minimum_size = Vector2(290, 22)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.disabled = _slot < 0
+		# 직업 아이템은 그 직업 영웅만 낀다 (다른 영웅에게는 흐리게 보인다).
+		var wearable: bool = get_hero() != null and item.can_wear(get_hero())
+		if not wearable:
+			button.text += "   (착용 불가)"
+		button.disabled = _slot < 0 or not wearable
 		button.tooltip_text = item.description
 		button.pressed.connect(equip_item.bind(item))
 		_bag_list.add_child(button)

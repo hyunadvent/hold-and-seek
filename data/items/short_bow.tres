@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "짧은 활"
+description = "(임시) 다루기 쉬운 짧은 활."
+kind = 1
+roles = PackedStringArray("궁수", "군기수")
+max_hp = 0.0
+attack = 25.0
+skill_damage = 0.0

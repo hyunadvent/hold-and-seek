@@ -1,10 +1,15 @@
-[gd_resource type="Resource" script_class="BattleData" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="BattleData" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/battle_data.gd" id="1_data"]
 [ext_resource type="Resource" path="res://data/monsters/test_monster_a.tres" id="2_monster"]
 [ext_resource type="Script" path="res://scripts/monster_data.gd" id="3_monster_script"]
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="4_item_script"]
+[ext_resource type="Resource" path="res://data/items/short_bow.tres" id="5_short_bow"]
+[ext_resource type="Resource" path="res://data/items/apprentice_staff.tres" id="6_staff"]
+[ext_resource type="Resource" path="res://data/items/mana_ring.tres" id="7_ring"]
 
 [resource]
 script = ExtResource("1_data")
 enemies = Array[ExtResource("3_monster_script")]([ExtResource("2_monster")])
 enemy_counts = Array[int]([20])
+reward_items = Array[ExtResource("4_item_script")]([ExtResource("5_short_bow"), ExtResource("6_staff"), ExtResource("7_ring")])

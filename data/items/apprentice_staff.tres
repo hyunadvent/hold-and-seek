@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "견습 마법사의 지팡이"
+description = "(임시) 견습 마법사가 쓰던 지팡이."
+kind = 1
+roles = PackedStringArray("마법사")
+max_hp = 0.0
+attack = 5.0
+skill_damage = 15.0

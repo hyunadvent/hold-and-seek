@@ -13,6 +13,8 @@ extends Resource
 @export var base_move_speed: float = 11.0
 ## 같은 속성 공격을 받을 때의 피해 비율 (디펜스와 같은 값).
 @export var same_element_rate: float = 0.7
+## 이기면 얻는 아이템 (가방에 들어간다).
+@export var reward_items: Array[ItemData] = []
 
 
 ## 나오는 몬스터를 한 마리씩 펼친 목록.

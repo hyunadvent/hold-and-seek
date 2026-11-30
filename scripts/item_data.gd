@@ -2,6 +2,7 @@ class_name ItemData
 extends Resource
 ## 장비 아이템 하나. `data/items/` 아래 .tres 파일로 만든다.
 ## 장비 칸은 영웅마다 5개: 왼손, 오른손, 갑옷, 반지, 목걸이 (EquipSlot).
+## 아이템은 직업 아이템(roles에 적은 직업만 낀다)과 전체 착용 아이템(roles가 비어 있음)으로 나뉜다.
 ## 한손 무기와 방패는 한 손씩(왼손이나 오른손), 양손 무기는 양손을 모두 차지한다.
 ## [임시] 아이템 효과는 아직 설계가 없어, 지금은 수치 세 가지(체력, 기본 공격, 스킬 피해)만 더한다.
 
@@ -21,6 +22,8 @@ const KIND_NAMES: Dictionary = {
 @export var display_name: String = ""
 @export_multiline var description: String = ""
 @export var kind: Kind = Kind.ONE_HAND
+## 낄 수 있는 직업 (HeroData.role). 비어 있으면 전체 착용 아이템 (누구나 낀다).
+@export var roles: PackedStringArray = PackedStringArray()
 ## [임시] 최대 체력에 더한다.
 @export var max_hp: float = 0.0
 ## [임시] 기본 공격 피해에 더한다 (버프 배율보다 먼저 더한다).
@@ -43,9 +46,20 @@ func fits(slot: EquipSlot.Type) -> bool:
 	return false
 
 
+## 이 영웅이 낄 수 있는지 (직업 아이템이면 그 직업만).
+func can_wear(hero: HeroData) -> bool:
+	return roles.is_empty() or roles.has(hero.role)
+
+
+## 누가 낄 수 있는지 ("전체 착용" 또는 "궁수·군기수 전용").
+func get_roles_text() -> String:
+	return "전체 착용" if roles.is_empty() else "%s 전용" % "·".join(roles)
+
+
 ## 효과 설명 (장비 화면에 보인다).
 func get_stats_text() -> String:
 	var parts: PackedStringArray = [KIND_NAMES[kind]]
+	parts.append(get_roles_text())
 	if max_hp != 0.0:
 		parts.append("체력 %+d" % roundi(max_hp))
 	if attack != 0.0:
