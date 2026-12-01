@@ -66,6 +66,7 @@ func is_in_field(_hero_index: int) -> bool:
 func damage_hero(hero_index: int, amount: float, show_number: bool = false) -> void:
 	if not is_alive(hero_index):
 		return
+	amount = Units.apply_defense(amount, get_defense(hero_index))
 	if show_number:
 		hero_number.emit(_number_point(hero_index), amount, false)
 	var state: HeroState = _heroes[hero_index]
@@ -110,7 +111,7 @@ func _process(delta: float) -> void:
 		state.attack_timer -= delta
 		if state.attack_timer <= 0.0:
 			if _attack(i, attack):
-				state.attack_timer = attack.cooldown
+				state.attack_timer = get_basic_cooldown(i)
 			else:
 				state.attack_timer = 0.0
 	_separate()

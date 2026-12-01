@@ -175,10 +175,21 @@ func _refresh_stats(hero: HeroData) -> void:
 	var stats: Dictionary = GameState.get_item_stats(hero)
 	var max_hp: float = hero.max_hp + float(stats["max_hp"])
 	var hp: float = max_hp * GameState.get_hero_hp_rate(hero)
-	_stats.text = "%s  Lv%d\n체력 %d / %d (장비 %+d)\n기본 공격 %d (장비 %+d)\n스킬 피해 보너스 %d (장비 %+d)" % [
-		hero.display_name, hero.level, roundi(hp), roundi(max_hp), roundi(float(stats["max_hp"])),
-		roundi(hero.get_basic_damage() + float(stats["attack"])), roundi(float(stats["attack"])),
-		roundi(hero.get_skill_damage_bonus() + float(stats["skill_damage"])), roundi(float(stats["skill_damage"]))]
+	var lines: PackedStringArray = [
+		"%s  Lv%d" % [hero.display_name, hero.level],
+		"체력 %d / %d (장비 %+d)" % [roundi(hp), roundi(max_hp), roundi(float(stats["max_hp"]))],
+		"방어력 %d (장비 %+d)" % [roundi(hero.defense + float(stats["defense"])), roundi(float(stats["defense"]))],
+		"기본 공격 %d (장비 %+d)" % [roundi(hero.get_basic_damage() + float(stats["attack"])), roundi(float(stats["attack"]))],
+		"스킬 공격 보너스 %d (장비 %+d)" % [roundi(hero.get_skill_damage_bonus() + float(stats["skill_damage"])), roundi(float(stats["skill_damage"]))],
+	]
+	var cuts: PackedStringArray = []
+	if float(stats["basic_cooldown_cut"]) > 0.0:
+		cuts.append("기본 공격 -%d%%" % roundi(float(stats["basic_cooldown_cut"]) * 100.0))
+	if float(stats["skill_cooldown_cut"]) > 0.0:
+		cuts.append("스킬 -%d%%" % roundi(float(stats["skill_cooldown_cut"]) * 100.0))
+	if not cuts.is_empty():
+		lines.append("쿨타임 감소: " + ", ".join(cuts))
+	_stats.text = "\n".join(lines)
 
 
 func _refresh_bag(equipment: Array) -> void:

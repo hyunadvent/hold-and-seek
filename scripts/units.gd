@@ -7,3 +7,14 @@ const PX_PER_UNIT: float = 360.0 / 100.0
 
 static func to_px(units: float) -> float:
 	return units * PX_PER_UNIT
+
+
+## [임시] 방어력이 공격력보다 커도 들어가는 최소 피해. 원래 피해가 이보다 작으면 원래 피해 그대로 (병력 화살 0.5 등).
+const MIN_DAMAGE: float = 1.0
+
+
+## 방어력: 받는 피해 한 번마다 방어력만큼 뺀다 (공격 15, 방어력 2면 13). 피해가 0이면 0.
+static func apply_defense(damage: float, defense: float) -> float:
+	if damage <= 0.0:
+		return 0.0
+	return maxf(damage - defense, minf(damage, MIN_DAMAGE))

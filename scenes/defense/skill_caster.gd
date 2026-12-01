@@ -222,7 +222,7 @@ func _cast(slot: Slot, point: Vector2, direction: Vector2, target_hero: int) -> 
 
 
 func _start_cooldown(slot: Slot) -> void:
-	slot.cooldown_left = slot.skill.cooldown
+	slot.cooldown_left = _squad.get_skill_cooldown(slot.hero_index, slot.skill)
 	slot.charges_left = maxi(slot.skill.charges, 1)
 	slot.window_left = 0.0
 

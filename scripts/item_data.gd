@@ -4,7 +4,8 @@ extends Resource
 ## 장비 칸은 영웅마다 5개: 왼손, 오른손, 갑옷, 반지, 목걸이 (EquipSlot).
 ## 아이템은 직업 아이템(roles에 적은 직업만 낀다)과 전체 착용 아이템(roles가 비어 있음)으로 나뉜다.
 ## 한손 무기와 방패는 한 손씩(왼손이나 오른손), 양손 무기는 양손을 모두 차지한다.
-## [임시] 아이템 효과는 아직 설계가 없어, 지금은 수치 세 가지(체력, 기본 공격, 스킬 피해)만 더한다.
+## 기본 효과(확정): 체력, 기본 공격, 스킬 공격, 기본 공격 쿨타임 감소, 스킬 쿨타임 감소, 방어력.
+## 특수 효과(액티브 스킬 추가, 부활, 탐색 거리 늘리기, 안개 2칸 걷기 등)는 앞으로 하나씩 더한다.
 
 ## 어느 칸에 끼는지.
 ## - ONE_HAND: 한손 무기나 방패 (왼손이나 오른손 한 칸)
@@ -24,12 +25,18 @@ const KIND_NAMES: Dictionary = {
 @export var kind: Kind = Kind.ONE_HAND
 ## 낄 수 있는 직업 (HeroData.role). 비어 있으면 전체 착용 아이템 (누구나 낀다).
 @export var roles: PackedStringArray = PackedStringArray()
-## [임시] 최대 체력에 더한다.
+## 최대 체력에 더한다.
 @export var max_hp: float = 0.0
-## [임시] 기본 공격 피해에 더한다 (버프 배율보다 먼저 더한다).
+## 기본 공격 피해에 더한다 (버프 배율보다 먼저 더한다).
 @export var attack: float = 0.0
-## [임시] 액티브 스킬의 피해 효과(범위·직선 피해)에 더한다 (레벨 보너스처럼).
+## 스킬 공격: 액티브 스킬의 피해 효과(범위·직선 피해)에 더한다 (레벨 보너스처럼).
 @export var skill_damage: float = 0.0
+## 방어력에 더한다.
+@export var defense: float = 0.0
+## [임시 단위] 기본 공격 간격을 이 비율만큼 줄인다 (0.1 = 10% 짧아짐).
+@export var basic_cooldown_cut: float = 0.0
+## [임시 단위] 액티브 스킬 쿨타임을 이 비율만큼 줄인다 (0.1 = 10% 짧아짐).
+@export var skill_cooldown_cut: float = 0.0
 
 
 ## 이 아이템을 그 칸에 낄 수 있는지.
@@ -65,5 +72,11 @@ func get_stats_text() -> String:
 	if attack != 0.0:
 		parts.append("기본 공격 %+d" % roundi(attack))
 	if skill_damage != 0.0:
-		parts.append("스킬 피해 %+d" % roundi(skill_damage))
+		parts.append("스킬 공격 %+d" % roundi(skill_damage))
+	if defense != 0.0:
+		parts.append("방어력 %+d" % roundi(defense))
+	if basic_cooldown_cut != 0.0:
+		parts.append("기본 공격 쿨타임 -%d%%" % roundi(basic_cooldown_cut * 100.0))
+	if skill_cooldown_cut != 0.0:
+		parts.append("스킬 쿨타임 -%d%%" % roundi(skill_cooldown_cut * 100.0))
 	return " · ".join(parts)

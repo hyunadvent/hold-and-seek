@@ -23,6 +23,8 @@ extends Resource
 @export var basic_attack_level_coef: float = 0.0
 @export var skill_level_coef: float = 0.0
 @export var max_hp: float = 0.0
+## 방어력: 받는 피해 한 번마다 이만큼 줄어든다 (공격 15, 방어력 2면 13).
+@export var defense: float = 0.0
 ## 임시 그림에서 이 영웅의 옷 색 (탐색 맵과 디펜스에서 영웅을 구분한다).
 @export var color: Color = Color("3d4a7a")
 ## 성벽 위에서 걷는 속도(단위/초). 근접 영웅이 성벽에 붙은 몬스터에게 갈 때 쓴다.

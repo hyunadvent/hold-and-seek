@@ -390,7 +390,7 @@ func _monster_line(data: MonsterData, count_text: String) -> Label:
 	var kind: String = ("근접" if data.attack_kind == MonsterData.AttackKind.MELEE else "원거리") \
 			+ "-" + ("지상" if data.movement == MonsterData.Movement.GROUND else "비행")
 	var line: Label = Label.new()
-	line.text = "%s  %s · %s · 체력 %d · %s" % [data.display_name, count_text, kind, int(data.max_hp),
+	line.text = "%s  %s · %s · 체력 %d · 방어 %d · %s" % [data.display_name, count_text, kind, int(data.max_hp), int(data.defense),
 			Element.NAMES.get(data.element, "")]
 	return line
 

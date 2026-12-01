@@ -34,8 +34,8 @@ func setup(hero_index: int, hero: HeroData, caster: SkillCaster, _rules: HeroRul
 	_hero_index = hero_index
 	_caster = caster
 	_portrait_text.text = hero.short_name if hero.short_name != "" else hero.display_name
-	tooltip_text = "%s (%s, %s) Lv%d  체력 %d" % [hero.display_name, HeroGrade.NAMES[hero.grade],
-			hero.role, hero.level, hero.max_hp]
+	tooltip_text = "%s (%s, %s) Lv%d  체력 %d  방어력 %d" % [hero.display_name, HeroGrade.NAMES[hero.grade],
+			hero.role, hero.level, hero.max_hp, hero.defense]
 	# 얼굴 자리 테두리를 등급 색으로 칠한다.
 	var portrait_style: StyleBoxFlat = (_portrait.get_theme_stylebox("panel") as StyleBoxFlat).duplicate()
 	portrait_style.set_border_width_all(1)

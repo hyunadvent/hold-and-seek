@@ -548,9 +548,10 @@ func _take_off(slots: Array, slot: EquipSlot.Type) -> void:
 	run.inventory.append(item)
 
 
-## 이 영웅이 낀 장비가 더하는 수치: {"max_hp", "attack", "skill_damage"}. 양손 무기는 한 번만 센다.
+## 이 영웅이 낀 장비가 더하는 수치: {"max_hp", "attack", "skill_damage", "defense", "basic_cooldown_cut", "skill_cooldown_cut"}. 양손 무기는 한 번만 센다.
 func get_item_stats(hero: HeroData) -> Dictionary:
-	var stats: Dictionary = {"max_hp": 0.0, "attack": 0.0, "skill_damage": 0.0}
+	var stats: Dictionary = {"max_hp": 0.0, "attack": 0.0, "skill_damage": 0.0, "defense": 0.0,
+			"basic_cooldown_cut": 0.0, "skill_cooldown_cut": 0.0}
 	var counted: Array[ItemData] = []
 	for item: Variant in get_equipment(hero):
 		if item == null or counted.has(item):
@@ -559,6 +560,9 @@ func get_item_stats(hero: HeroData) -> Dictionary:
 		stats["max_hp"] += (item as ItemData).max_hp
 		stats["attack"] += (item as ItemData).attack
 		stats["skill_damage"] += (item as ItemData).skill_damage
+		stats["defense"] += (item as ItemData).defense
+		stats["basic_cooldown_cut"] += (item as ItemData).basic_cooldown_cut
+		stats["skill_cooldown_cut"] += (item as ItemData).skill_cooldown_cut
 	return stats
 
 

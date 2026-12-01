@@ -29,6 +29,7 @@ element = 0
 size = 64
 speed_tier = 0
 max_hp = 3000.0
+defense = 10.0
 sight = 20.0
 attack_damage = 20
 attack_interval = 1.0

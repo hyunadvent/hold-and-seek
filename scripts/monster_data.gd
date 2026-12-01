@@ -23,6 +23,8 @@ enum Movement { GROUND, FLYING }
 @export var battle_speed_rate: float = 1.0
 ## 최대 체력.
 @export var max_hp: float = 50.0
+## 방어력: 받는 피해 한 번마다 이만큼 줄어든다 (공격 15, 방어력 2면 13).
+@export var defense: float = 0.0
 ## 시야(단위). 성벽 앞에 내려간 영웅이 이 거리 안에 들어오면 그 영웅을 먼저 공격한다.
 @export var sight: float = 20.0
 ## 원거리 몬스터: 사거리(단위)와 투사체 속도(단위/초).

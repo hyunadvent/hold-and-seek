@@ -12,6 +12,7 @@ element = 0
 size = 14
 speed_tier = 1
 max_hp = 50.0
+defense = 5.0
 sight = 20.0
 attack_range = 20.0
 projectile_speed = 60.0

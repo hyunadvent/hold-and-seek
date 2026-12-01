@@ -21,6 +21,8 @@ const COLOR_HEAL: Color = Color(0.5, 1.0, 0.55)
 ## 근접 공격·치유 연출 시간(초).
 const MELEE_FLASH_TIME: float = 0.15
 const HERO_FLASH_TIME: float = 0.4
+## [임시] 장비로 줄일 수 있는 쿨타임의 최대 비율 (80%).
+const MAX_COOLDOWN_CUT: float = 0.8
 
 
 class HeroState:
@@ -30,6 +32,10 @@ class HeroState:
 	var max_hp: float = 0.0
 	var item_attack: float = 0.0
 	var item_skill_damage: float = 0.0
+	var defense: float = 0.0
+	## 장비의 쿨타임 감소 비율 (0.1 = 10% 짧아짐).
+	var basic_cooldown_cut: float = 0.0
+	var skill_cooldown_cut: float = 0.0
 	var shield: float = 0.0
 	var shield_left: float = 0.0
 	var attack_timer: float = 0.0
@@ -73,6 +79,9 @@ func setup(heroes: Array[HeroData], monsters: Array[Monster]) -> void:
 		state.max_hp = data.max_hp + float(stats["max_hp"])
 		state.item_attack = float(stats["attack"])
 		state.item_skill_damage = float(stats["skill_damage"])
+		state.defense = data.defense + float(stats["defense"])
+		state.basic_cooldown_cut = float(stats["basic_cooldown_cut"])
+		state.skill_cooldown_cut = float(stats["skill_cooldown_cut"])
 		state.hp = state.max_hp
 		_heroes.append(state)
 
@@ -233,6 +242,8 @@ func heal(hero_index: int, amount: float) -> void:
 func damage_hero(hero_index: int, amount: float, show_number: bool = false) -> void:
 	if not is_alive(hero_index):
 		return
+	# 방어력(영웅 + 장비)만큼 줄어든다. 보호막은 줄어든 피해를 먼저 받는다.
+	amount = Units.apply_defense(amount, get_defense(hero_index))
 	if show_number:
 		hero_number.emit(_number_point(hero_index), amount, false)
 	var state: HeroState = _heroes[hero_index]
@@ -354,7 +365,7 @@ func _update_attacks(delta: float) -> void:
 		if state.attack_timer > 0.0:
 			continue
 		if _try_attack(i, attack):
-			state.attack_timer = attack.cooldown
+			state.attack_timer = get_basic_cooldown(i)
 		else:
 			# 칠 몬스터가 없으면 준비된 채로 기다린다.
 			state.attack_timer = 0.0
@@ -459,5 +470,22 @@ func get_skill_damage_bonus(hero_index: int) -> float:
 func _item_stats(data: HeroData) -> Dictionary:
 	var game_state: Node = get_node_or_null("/root/GameState")
 	if game_state == null:
-		return {"max_hp": 0.0, "attack": 0.0, "skill_damage": 0.0}
+		return {"max_hp": 0.0, "attack": 0.0, "skill_damage": 0.0, "defense": 0.0, "basic_cooldown_cut": 0.0, "skill_cooldown_cut": 0.0}
 	return game_state.call("get_item_stats", data)
+
+
+## 장비까지 더한 방어력.
+func get_defense(hero_index: int) -> float:
+	return _heroes[hero_index].defense
+
+
+## 장비의 쿨타임 감소를 넣은 기본 공격 간격(초). [임시] 감소는 최대 MAX_COOLDOWN_CUT까지.
+func get_basic_cooldown(hero_index: int) -> float:
+	var state: HeroState = _heroes[hero_index]
+	return state.data.basic_attack.cooldown * (1.0 - minf(state.basic_cooldown_cut, MAX_COOLDOWN_CUT))
+
+
+## 장비의 쿨타임 감소를 넣은 액티브 스킬 쿨타임(초).
+func get_skill_cooldown(hero_index: int, skill: SkillData) -> float:
+	var state: HeroState = _heroes[hero_index]
+	return skill.cooldown * (1.0 - minf(state.skill_cooldown_cut, MAX_COOLDOWN_CUT))
