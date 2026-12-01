@@ -17,7 +17,7 @@ script = ExtResource("2_skill")
 display_name = "광휘의 빛"
 description = "조준한 곳에 빛의 띠를 내려 그 안의 몬스터 모두에게 빛속성 피해 200 (너비 50, 길이 15, 사거리 30)."
 targeting = 0
-cooldown = 20.0
+cooldown = 30.0
 cast_range = 30.0
 effects = Array[ExtResource("3_effect")]([SubResource("radiant_light_effect")])
 

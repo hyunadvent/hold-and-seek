@@ -124,7 +124,7 @@ func _build_item_button(hero_index: int) -> void:
 	var slot: SkillCaster.Slot = _caster.get_item_slot(hero_index)
 	_item_button.visible = slot != null
 	if slot != null:
-		_item_button.tooltip_text = "%s (장비 아이템 스킬)\n%s\n단축키: Shift+%d" % [slot.skill.display_name, slot.skill.description, hero_index + 1]
+		_item_button.tooltip_text = "%s (장비 아이템 스킬)\n%s\n단축키: %d 누른 뒤 스페이스" % [slot.skill.display_name, slot.skill.description, hero_index + 1]
 
 
 func _refresh_item_button() -> void:

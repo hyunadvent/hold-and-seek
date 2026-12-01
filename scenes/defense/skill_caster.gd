@@ -63,6 +63,9 @@ var _aim_point: Vector2 = Vector2.ZERO
 var _flashes: Array[Dictionary] = []
 ## 선택 이펙트의 깜빡임·흔들림에 쓰는 시간.
 var _effect_time: float = 0.0
+## 장비 스킬이 있는 영웅의 숫자키를 한 번 눌러, 어느 스킬을 쓸지 고르는 중인 영웅 (없으면 -1).
+## 숫자키를 한 번 더 누르면 영웅 스킬, 스페이스를 누르면 장비 스킬을 조준한다.
+var _choosing: int = -1
 
 
 ## 영웅마다 지금 레벨의 액티브 스킬(기본/부여효과/진화) 하나가 칸이 된다.
@@ -145,6 +148,7 @@ func _is_ready(slot: Slot) -> bool:
 ## 즉시 시전 스킬은 조준 없이 바로 쓴다.
 ## from_item이 true면 그 영웅의 장비 아이템 스킬을 쓴다 (단축키 Shift+숫자).
 func request_aim(hero_index: int, from_item: bool = false) -> void:
+	_choosing = -1
 	var slot: Slot = get_item_slot(hero_index) if from_item else get_slot(hero_index)
 	if slot == null or slot.auto or not _is_ready(slot):
 		return
@@ -187,6 +191,10 @@ func confirm_aim(point: Vector2) -> void:
 
 
 func cancel_aim() -> void:
+	if _choosing >= 0:
+		_choosing = -1
+		queue_redraw()
+		state_changed.emit()
 	if _aiming == null:
 		return
 	_aiming = null
@@ -275,11 +283,11 @@ func _start_cooldown(slot: Slot) -> void:
 
 func _process(delta: float) -> void:
 	_update_flashes(delta)
-	if _aiming != null:
+	if _aiming != null or _choosing >= 0:
 		# 선택 이펙트가 깜빡이고 영웅을 따라 움직이도록 계속 다시 그린다.
 		_effect_time += delta
 		queue_redraw()
-		if not _squad.is_alive(_aiming.hero_index):
+		if _aiming != null and not _squad.is_alive(_aiming.hero_index):
 			cancel_aim()
 	if not active:
 		return
@@ -342,6 +350,8 @@ func _draw() -> void:
 		_draw_flash(flash)
 	if _aiming != null:
 		_draw_aim(_aiming)
+	elif _choosing >= 0:
+		_draw_choosing(_choosing)
 
 
 func _draw_flash(flash: Dictionary) -> void:
@@ -453,3 +463,58 @@ func request_scroll(index: int = 0) -> void:
 	_aiming = null if _aiming == slot else slot
 	queue_redraw()
 	state_changed.emit()
+
+
+# --- 숫자키로 스킬 고르기 ------------------------------------------------
+
+## 숫자키(영웅 번호): 장비 스킬이 없는 영웅은 바로 영웅 스킬을 조준한다.
+## 장비 스킬이 있는 영웅은 한 번 누르면 고르는 중이 되고, 한 번 더 누르면 영웅 스킬, 스페이스를 누르면 장비 스킬을 조준한다.
+func key_hero(hero_index: int) -> void:
+	var item_slot: Slot = get_item_slot(hero_index)
+	if item_slot == null or _choosing == hero_index:
+		_choosing = -1
+		request_aim(hero_index)
+		return
+	if not _squad.is_alive(hero_index):
+		return
+	_aiming = null
+	_choosing = hero_index
+	_effect_time = 0.0
+	queue_redraw()
+	state_changed.emit()
+
+
+## 스페이스: 고르는 중인 영웅이 있으면 그 영웅의 장비 스킬을 조준하고 true. 없으면 false.
+func key_space() -> bool:
+	if _choosing < 0:
+		return false
+	var hero_index: int = _choosing
+	_choosing = -1
+	request_aim(hero_index, true)
+	return true
+
+
+func is_choosing() -> bool:
+	return _choosing >= 0
+
+
+## 고르는 중인 영웅: 선택 표시와, 머리 위에 두 가지 스킬의 단축키 안내.
+func _draw_choosing(hero_index: int) -> void:
+	if not _squad.is_alive(hero_index):
+		_choosing = -1
+		return
+	_draw_selected_hero(hero_index)
+	var hero_slot: Slot = get_slot(hero_index)
+	var item_slot: Slot = get_item_slot(hero_index)
+	var body: Rect2 = _squad.get_body_rect(hero_index)
+	var font: Font = ThemeDB.fallback_font
+	var lines: PackedStringArray = [
+		"%d: %s" % [hero_index + 1, hero_slot.skill.display_name if hero_slot != null else "-"],
+		"스페이스: %s" % (item_slot.skill.display_name if item_slot != null else "-"),
+	]
+	for i: int in lines.size():
+		var text: String = lines[i]
+		var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var pos: Vector2 = Vector2(body.get_center().x - width * 0.5, body.position.y - 22.0 + i * 9.0).round()
+		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 3, Color(0, 0, 0, 0.9))
+		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, SELECT_COLOR)

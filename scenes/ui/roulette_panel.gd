@@ -78,7 +78,7 @@ func _process(delta: float) -> void:
 			_start_next()
 
 
-## 스페이스: 도는 룰렛을 멈춘다 (멈춘 순간 결과의 효과가 들어간다).
+## 도는 룰렛을 멈춘다 (디펜스에서 스페이스. 멈춘 순간 결과의 효과가 들어간다).
 func stop() -> void:
 	if not _spinning:
 		return
@@ -92,13 +92,6 @@ func stop() -> void:
 
 func is_spinning() -> bool:
 	return _spinning
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	var key: InputEventKey = event as InputEventKey
-	if _spinning and key != null and key.pressed and not key.echo and key.keycode == KEY_SPACE:
-		get_viewport().set_input_as_handled()
-		stop()
 
 
 ## 웨이브가 끝나면 돌던 룰렛과 기다리던 차례를 모두 치운다 (효과는 들어가지 않는다).

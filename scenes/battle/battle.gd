@@ -216,12 +216,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key.keycode == KEY_ESCAPE:
 		_caster.cancel_aim()
 		return
+	if key.keycode == KEY_SPACE and _caster.key_space():
+		_caster.update_aim(get_local_mouse_position())
+		get_viewport().set_input_as_handled()
+		return
 	var hero_index: int = -1
 	if key.keycode >= KEY_1 and key.keycode <= KEY_5:
 		hero_index = key.keycode - KEY_1
 	elif key.keycode >= KEY_KP_1 and key.keycode <= KEY_KP_5:
 		hero_index = key.keycode - KEY_KP_1
 	if hero_index >= 0 and hero_index < _heroes.size():
-		_caster.request_aim(hero_index, key.shift_pressed)
+		_caster.key_hero(hero_index)
 		_caster.update_aim(get_local_mouse_position())
 		get_viewport().set_input_as_handled()

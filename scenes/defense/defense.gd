@@ -580,11 +580,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_use_scroll()
 			get_viewport().set_input_as_handled()
 			return
+		# 스페이스: 숫자키로 고르는 중인 영웅이 있으면 그 영웅의 장비 스킬, 아니면 도는 룰렛을 멈춘다.
+		if key.keycode == KEY_SPACE:
+			if _caster.key_space():
+				_caster.update_aim(get_local_mouse_position())
+			else:
+				_roulette.stop()
+			get_viewport().set_input_as_handled()
+			return
 		# 숫자키 1~5: 그 번호 영웅의 스킬 조준을 시작한다 (스킬바 버튼을 누른 것과 같다).
 		var hero_index: int = _get_hero_hotkey_index(key.keycode)
 		if hero_index >= 0 and hero_index < config.heroes.size():
 			_set_move_selected(-1)
-			_caster.request_aim(hero_index, key.shift_pressed)
+			_caster.key_hero(hero_index)
 			# 마우스를 움직이기 전에도 지금 마우스 위치에 조준 원이 보이게 한다.
 			_caster.update_aim(get_local_mouse_position())
 			get_viewport().set_input_as_handled()
