@@ -9,7 +9,7 @@ static func to_px(units: float) -> float:
 	return units * PX_PER_UNIT
 
 
-## [임시] 방어력이 공격력보다 커도 들어가는 최소 피해. 원래 피해가 이보다 작으면 원래 피해 그대로 (병력 화살 0.5 등).
+## 방어력이 공격력보다 커도 들어가는 최소 피해 (확정). 원래 피해가 이보다 작으면 원래 피해 그대로 (병력 화살 0.5 등).
 const MIN_DAMAGE: float = 1.0
 
 

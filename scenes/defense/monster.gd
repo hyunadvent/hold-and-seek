@@ -90,7 +90,7 @@ func take_damage(damage: float, element: Element.Type, was_reserved: bool) -> fl
 	if _hp <= 0.0:
 		# 이미 죽었다 (여러 공격이 같은 프레임에 맞힌 경우). 처치를 두 번 세지 않는다.
 		return 0.0
-	# 속성 배율을 먼저 곱하고 방어력을 뺀다. [임시] 방어력이 더 커도 최소 피해는 Units.MIN_DAMAGE.
+	# 속성 배율을 먼저 곱하고 방어력을 뺀다. 방어력이 더 커도 최소 피해는 Units.MIN_DAMAGE.
 	var dealt: float = Units.apply_defense(damage * Element.damage_rate(element, _data.element, _same_element_rate), _data.defense)
 	_hp -= dealt
 	if _hp <= 0.0:
