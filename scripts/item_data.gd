@@ -22,6 +22,8 @@ const KIND_NAMES: Dictionary = {
 
 @export var display_name: String = ""
 @export_multiline var description: String = ""
+## 등급 (영웅과 같은 단계: 일반·희귀·에픽·전설·신화). 일반(노멀) 아이템은 능력치가 하나 붙는다.
+@export var grade: HeroGrade.Type = HeroGrade.Type.NORMAL
 @export var kind: Kind = Kind.ONE_HAND
 ## 낄 수 있는 직업 (HeroData.role). 비어 있으면 전체 착용 아이템 (누구나 낀다).
 @export var roles: PackedStringArray = PackedStringArray()
@@ -37,6 +39,8 @@ const KIND_NAMES: Dictionary = {
 @export var basic_cooldown_cut: float = 0.0
 ## [임시 단위] 액티브 스킬 쿨타임을 이 비율만큼 줄인다 (0.1 = 10% 짧아짐).
 @export var skill_cooldown_cut: float = 0.0
+## 특수 효과: 끼면 이 영웅이 쓸 수 있는 액티브 스킬이 하나 더 생긴다 (스킬바의 그 영웅 칸 아래 버튼).
+@export var skill: SkillData
 
 
 ## 이 아이템을 그 칸에 낄 수 있는지.
@@ -65,7 +69,7 @@ func get_roles_text() -> String:
 
 ## 효과 설명 (장비 화면에 보인다).
 func get_stats_text() -> String:
-	var parts: PackedStringArray = [KIND_NAMES[kind]]
+	var parts: PackedStringArray = [HeroGrade.NAMES[grade], KIND_NAMES[kind]]
 	parts.append(get_roles_text())
 	if max_hp != 0.0:
 		parts.append("체력 %+d" % roundi(max_hp))
@@ -79,4 +83,6 @@ func get_stats_text() -> String:
 		parts.append("기본 공격 쿨타임 -%d%%" % roundi(basic_cooldown_cut * 100.0))
 	if skill_cooldown_cut != 0.0:
 		parts.append("스킬 쿨타임 -%d%%" % roundi(skill_cooldown_cut * 100.0))
+	if skill != null:
+		parts.append("스킬: " + skill.display_name)
 	return " · ".join(parts)

@@ -77,3 +77,5 @@ func build_spawn_order() -> Array[MonsterData]:
 @export var item_drop_rate: float = 0.0
 ## 떨어지는 아이템 (이 중에서 하나를 고른다).
 @export var item_drop_pool: Array[ItemData] = []
+## 이 디펜스의 마지막 몬스터가 죽을 때 반드시 떨어지는 아이템 (없으면 null). 확률 드랍과 따로다.
+@export var last_monster_drop: ItemData

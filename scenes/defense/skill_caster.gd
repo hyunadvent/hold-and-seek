@@ -37,6 +37,8 @@ class Slot:
 	## 연속 사용 스킬: 남은 사용 횟수와, 다음 사용까지 남은 제한 시간.
 	var charges_left: int = 1
 	var window_left: float = 0.0
+	## 장비 아이템이 준 스킬인지 (영웅 스킬과 따로, 스킬바의 영웅 칸 아래 작은 버튼).
+	var from_item: bool = false
 
 	func _init(hero: int, data: SkillData, skill_stage: HeroRules.Stage) -> void:
 		hero_index = hero
@@ -47,6 +49,8 @@ class Slot:
 
 ## 전투 중일 때만 쿨타임이 돌고 스킬을 쓸 수 있다.
 var active: bool = false
+## 몬스터가 다가오는 방향 (사각 범위 스킬의 길이 방향). 디펜스는 아래, 탐색 전투는 왼쪽.
+var monster_direction: Vector2 = Vector2.DOWN
 
 var _slots: Array[Slot] = []
 var _monsters: Array[Monster] = []
@@ -71,12 +75,38 @@ func setup(heroes: Array[HeroData], monsters: Array[Monster], rules: HeroRules, 
 		if hero.skill == null:
 			continue
 		_slots.append(Slot.new(hero_index, hero.get_active_skill(rules), rules.get_stage(hero.level)))
+	# 장비 아이템이 준 액티브 스킬 (영웅마다 하나까지, 먼저 낀 칸의 것).
+	for hero_index: int in heroes.size():
+		var item_skill: SkillData = _item_skill(heroes[hero_index])
+		if item_skill != null:
+			var slot: Slot = Slot.new(hero_index, item_skill, HeroRules.Stage.BASE)
+			slot.from_item = true
+			_slots.append(slot)
 
 
 func get_slot(hero_index: int) -> Slot:
 	for slot: Slot in _slots:
-		if slot.hero_index == hero_index:
+		if slot.hero_index == hero_index and not slot.from_item:
 			return slot
+	return null
+
+
+## 장비 아이템이 준 스킬 칸. 없으면 null.
+func get_item_slot(hero_index: int) -> Slot:
+	for slot: Slot in _slots:
+		if slot.hero_index == hero_index and slot.from_item:
+			return slot
+	return null
+
+
+## 장비에 달린 액티브 스킬 (GameState). GameState 스크립트가 이 스크립트를 거쳐 불러와지므로 노드로 찾는다.
+func _item_skill(hero: HeroData) -> SkillData:
+	var game_state: Node = get_node_or_null("/root/GameState")
+	if game_state == null:
+		return null
+	for item: Variant in game_state.call("get_equipment", hero):
+		if item != null and (item as ItemData).skill != null:
+			return (item as ItemData).skill
 	return null
 
 
@@ -94,13 +124,14 @@ func is_aiming() -> bool:
 
 ## 영웅 한 명의 자동 사용을 켜고 끈다. 그 영웅을 조준하던 중이면 조준을 취소한다.
 func set_auto(hero_index: int, value: bool) -> void:
-	var slot: Slot = get_slot(hero_index)
-	if slot == null:
-		return
-	slot.auto = value
-	if _aiming == slot:
-		_aiming = null
-		queue_redraw()
+	# 장비 아이템 스킬도 그 영웅의 자동 사용을 따른다.
+	for slot: Slot in _slots:
+		if slot.hero_index != hero_index:
+			continue
+		slot.auto = value
+		if _aiming == slot:
+			_aiming = null
+			queue_redraw()
 	state_changed.emit()
 
 
@@ -110,8 +141,9 @@ func _is_ready(slot: Slot) -> bool:
 
 ## 자동을 끈 영웅의 스킬바 버튼(숫자키)을 누르면 조준을 시작한다. 같은 버튼을 다시 누르면 취소한다.
 ## 즉시 시전 스킬은 조준 없이 바로 쓴다.
-func request_aim(hero_index: int) -> void:
-	var slot: Slot = get_slot(hero_index)
+## from_item이 true면 그 영웅의 장비 아이템 스킬을 쓴다 (단축키 Shift+숫자).
+func request_aim(hero_index: int, from_item: bool = false) -> void:
+	var slot: Slot = get_item_slot(hero_index) if from_item else get_slot(hero_index)
 	if slot == null or slot.auto or not _is_ready(slot):
 		return
 	if slot.skill.targeting == SkillData.Targeting.INSTANT:
@@ -171,6 +203,12 @@ func add_ring_flash(point: Vector2, radius: float, color: Color) -> void:
 			"time": FLASH_TIME, "duration": FLASH_TIME})
 
 
+## 사각 범위 연출: 가운데 point, 크기 size(화면 기준 가로·세로).
+func add_rect_flash(point: Vector2, size: Vector2, color: Color) -> void:
+	_flashes.append({"kind": "rect", "point": point, "size": size, "color": color,
+			"time": FLASH_TIME, "duration": FLASH_TIME})
+
+
 func add_line_flash(from: Vector2, to: Vector2, width: float, color: Color) -> void:
 	_flashes.append({"kind": "line", "from": from, "to": to, "width": width, "color": color,
 			"time": FLASH_TIME, "duration": FLASH_TIME})
@@ -208,6 +246,7 @@ func _cast(slot: Slot, point: Vector2, direction: Vector2, target_hero: int) -> 
 	context.fx = self
 	context.damage_multiplier = _squad.get_skill_multiplier(slot.hero_index)
 	context.damage_bonus = _squad.get_skill_damage_bonus(slot.hero_index)
+	context.monster_direction = monster_direction
 	slot.skill.cast(context)
 
 	if slot.skill.charges > 1:
@@ -312,6 +351,11 @@ func _draw_flash(flash: Dictionary) -> void:
 					Color(color, alpha), 1.0)
 		"line":
 			draw_line(flash["from"], flash["to"], Color(color, alpha), float(flash["width"]))
+		"rect":
+			var size: Vector2 = flash["size"]
+			var rect: Rect2 = Rect2(Vector2(flash["point"]) - size * 0.5, size)
+			draw_rect(rect, Color(color, alpha * 0.35))
+			draw_rect(rect, Color(color, alpha), false, 1.0)
 		"screen":
 			draw_rect(Rect2(0, Battlefield.FOREST_TOP, Battlefield.SCREEN_WIDTH,
 					Battlefield.WALL_BOTTOM - Battlefield.FOREST_TOP), Color(color, alpha * 0.18))
@@ -327,10 +371,8 @@ func _draw_aim(slot: Slot) -> void:
 			if reach > 0.0:
 				draw_arc(origin, reach, PI, TAU, 48, RANGE_COLOR, 1.0)
 			var point: Vector2 = _clamp_to_range(slot, mouse).round()
-			var radius: float = slot.skill.get_aim_radius_px()
 			draw_dashed_line(origin, point, Color(SELECT_COLOR, 0.6), 1.0, 3.0)
-			draw_circle(point, radius, AIM_FILL)
-			draw_arc(point, radius, 0.0, TAU, 32, AIM_COLOR, 1.0)
+			_draw_point_area(slot, point)
 		SkillData.Targeting.HERO:
 			var target: int = _squad.hero_at_point(mouse)
 			if target >= 0:
@@ -356,3 +398,16 @@ func _draw_selected_hero(hero_index: int) -> void:
 	draw_colored_polygon(PackedVector2Array([
 		tip, tip + Vector2(-4.0, -5.0), tip + Vector2(4.0, -5.0)
 	]), SELECT_COLOR)
+
+
+## 위치 지정 스킬의 조준 범위: 원(범위 피해) 또는 사각형(사각 범위 피해).
+func _draw_point_area(slot: Slot, point: Vector2) -> void:
+	var rect_size: Vector2 = slot.skill.get_aim_rect_px(monster_direction)
+	if rect_size != Vector2.ZERO:
+		var rect: Rect2 = Rect2(point - rect_size * 0.5, rect_size)
+		draw_rect(rect, AIM_FILL)
+		draw_rect(rect, AIM_COLOR, false, 1.0)
+		return
+	var radius: float = slot.skill.get_aim_radius_px()
+	draw_circle(point, radius, AIM_FILL)
+	draw_arc(point, radius, 0.0, TAU, 32, AIM_COLOR, 1.0)

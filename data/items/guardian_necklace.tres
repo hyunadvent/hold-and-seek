@@ -10,4 +10,4 @@ kind = 4
 roles = PackedStringArray()
 max_hp = 80.0
 attack = 0.0
-skill_damage = 5.0
+skill_damage = 0.0

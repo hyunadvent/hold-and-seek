@@ -26,7 +26,5 @@ func _draw_aim(slot: Slot) -> void:
 	if reach > 0.0:
 		draw_arc(origin, reach, 0.0, TAU, 64, RANGE_COLOR, 1.0)
 	var point: Vector2 = _clamp_to_range(slot, _aim_point.round()).round()
-	var radius: float = slot.skill.get_aim_radius_px()
 	draw_dashed_line(origin, point, Color(SELECT_COLOR, 0.6), 1.0, 3.0)
-	draw_circle(point, radius, AIM_FILL)
-	draw_arc(point, radius, 0.0, TAU, 32, AIM_COLOR, 1.0)
+	_draw_point_area(slot, point)

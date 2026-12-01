@@ -572,7 +572,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		var hero_index: int = _get_hero_hotkey_index(key.keycode)
 		if hero_index >= 0 and hero_index < config.heroes.size():
 			_set_move_selected(-1)
-			_caster.request_aim(hero_index)
+			_caster.request_aim(hero_index, key.shift_pressed)
 			# 마우스를 움직이기 전에도 지금 마우스 위치에 조준 원이 보이게 한다.
 			_caster.update_aim(get_local_mouse_position())
 			get_viewport().set_input_as_handled()
@@ -710,7 +710,8 @@ func _on_monster_attacked(damage: int) -> void:
 
 func _on_monster_died(monster: Monster) -> void:
 	_monsters.erase(monster)
-	_try_drop_item(monster.position)
+	var last: bool = _spawned >= _spawn_order.size() and (config.boss == null or _boss_spawned) and _monsters.is_empty()
+	_try_drop_item(monster.position, last)
 	_kills += 1
 	_hud.set_kills(_kills)
 	_hud.set_wave(1, config.get_total_count() - _kills)
@@ -767,8 +768,14 @@ func _end_wave(won: bool, reason: String) -> void:
 
 ## 몬스터가 죽을 때 낮은 확률(config.item_drop_rate)로 아이템이 그 자리에 떨어진다 (게임 중일 때만).
 ## 전장에는 주머니가 남고, 탐색 맵의 그 칸에 놓여 끝난 뒤 탐색에서 줍는다.
-func _try_drop_item(point: Vector2) -> void:
-	if not GameState.in_game or config.item_drop_rate <= 0.0 or config.item_drop_pool.is_empty():
+## 마지막 몬스터(last)는 config.last_monster_drop을 반드시 떨어뜨린다.
+func _try_drop_item(point: Vector2, last: bool = false) -> void:
+	if not GameState.in_game:
+		return
+	if last and config.last_monster_drop != null:
+		GameState.drop_item(point, config.last_monster_drop)
+		_item_drops.add_drop(point)
+	if config.item_drop_rate <= 0.0 or config.item_drop_pool.is_empty():
 		return
 	if randf() >= config.item_drop_rate:
 		return

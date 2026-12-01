@@ -24,3 +24,5 @@ var fx: SkillCaster
 var damage_multiplier: float = 1.0
 ## 영웅 레벨 때문에 데미지 효과에 더해지는 데미지. 배율보다 먼저 더한다: (데미지 + 이 값) x 배율.
 var damage_bonus: float = 0.0
+## 몬스터가 다가오는 방향 (사각 범위의 길이 방향). 디펜스는 아래(위에서 내려옴), 탐색 전투는 왼쪽.
+var monster_direction: Vector2 = Vector2.DOWN

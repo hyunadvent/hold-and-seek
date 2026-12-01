@@ -100,6 +100,7 @@ func start() -> void:
 			if GameState.run.hero_hp.has(_heroes[i]):
 				var state: HeroSquad.HeroState = _squad.get_state(i)
 				state.hp = clampf(float(GameState.run.hero_hp[_heroes[i]]), 1.0, state.max_hp)
+	_caster.monster_direction = Vector2.LEFT
 	_caster.setup(_heroes, monsters, rules, _squad)
 	_skill_bar.setup(_heroes, _caster, rules)
 
@@ -221,6 +222,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key.keycode >= KEY_KP_1 and key.keycode <= KEY_KP_5:
 		hero_index = key.keycode - KEY_KP_1
 	if hero_index >= 0 and hero_index < _heroes.size():
-		_caster.request_aim(hero_index)
+		_caster.request_aim(hero_index, key.shift_pressed)
 		_caster.update_aim(get_local_mouse_position())
 		get_viewport().set_input_as_handled()

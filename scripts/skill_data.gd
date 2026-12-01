@@ -47,3 +47,11 @@ func get_line_width_px() -> float:
 
 func get_cast_range_px() -> float:
 	return Units.to_px(cast_range)
+
+
+## 사각 범위 스킬의 조준 사각형 크기(px). 사각 범위가 없으면 0.
+func get_aim_rect_px(monster_direction: Vector2) -> Vector2:
+	var size: Vector2 = Vector2.ZERO
+	for effect: SkillEffect in effects:
+		size = size.max(effect.get_aim_rect_px(monster_direction))
+	return size

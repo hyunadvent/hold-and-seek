@@ -9,5 +9,5 @@ description = "(임시) 견습 마법사가 쓰던 지팡이."
 kind = 1
 roles = PackedStringArray("마법사")
 max_hp = 0.0
-attack = 5.0
+attack = 0.0
 skill_damage = 15.0

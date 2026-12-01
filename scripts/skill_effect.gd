@@ -17,3 +17,8 @@ func get_aim_radius_px() -> float:
 ## 방향 스킬의 너비(px). 방향 스킬이 아니면 0.
 func get_line_width_px() -> float:
 	return 0.0
+
+
+## 사각 범위 스킬의 조준 사각형 크기(px, 화면 기준 가로·세로). 사각 범위가 아니면 0.
+func get_aim_rect_px(_monster_direction: Vector2) -> Vector2:
+	return Vector2.ZERO

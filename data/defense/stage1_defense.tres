@@ -19,6 +19,11 @@
 [ext_resource type="Resource" path="res://data/items/leather_armor.tres" id="26_i"]
 [ext_resource type="Resource" path="res://data/items/mana_ring.tres" id="27_i"]
 [ext_resource type="Resource" path="res://data/items/guardian_necklace.tres" id="28_i"]
+[ext_resource type="Resource" path="res://data/items/leather_shield.tres" id="29_i"]
+[ext_resource type="Resource" path="res://data/items/chain_armor.tres" id="30_i"]
+[ext_resource type="Resource" path="res://data/items/swift_ring.tres" id="31_i"]
+[ext_resource type="Resource" path="res://data/items/focus_necklace.tres" id="32_i"]
+[ext_resource type="Resource" path="res://data/items/radiant_sword.tres" id="33_radiant"]
 
 [resource]
 script = ExtResource("1_config")
@@ -36,4 +41,5 @@ obstacle_count = 1
 obstacle_max_hp = 100.0
 wall_max_hp = 1000
 item_drop_rate = 0.04
-item_drop_pool = Array[ExtResource("20_item_script")]([ExtResource("21_i"), ExtResource("22_i"), ExtResource("23_i"), ExtResource("24_i"), ExtResource("25_i"), ExtResource("26_i"), ExtResource("27_i"), ExtResource("28_i")])
+item_drop_pool = Array[ExtResource("20_item_script")]([ExtResource("21_i"), ExtResource("22_i"), ExtResource("23_i"), ExtResource("24_i"), ExtResource("25_i"), ExtResource("26_i"), ExtResource("27_i"), ExtResource("28_i"), ExtResource("29_i"), ExtResource("30_i"), ExtResource("31_i"), ExtResource("32_i")])
+last_monster_drop = ExtResource("33_radiant")

@@ -22,6 +22,8 @@ const STAGE_COLOR: Dictionary = {
 var _hero_index: int = -1
 var _caster: SkillCaster
 var _cooldown_fill: ColorRect
+## 장비 아이템이 준 스킬 버튼 (그 스킬이 있을 때만 보인다). 단축키 Shift+숫자.
+var _item_button: Button
 
 @onready var _portrait: Panel = $Portrait
 @onready var _portrait_text: Label = $Portrait/Text
@@ -64,6 +66,7 @@ func setup(hero_index: int, hero: HeroData, caster: SkillCaster, _rules: HeroRul
 	_cooldown_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cooldown_fill.visible = false
 	_button.add_child(_cooldown_fill)
+	_build_item_button(hero_index)
 	_refresh()
 
 
@@ -73,6 +76,7 @@ func _process(_delta: float) -> void:
 
 
 func _refresh() -> void:
+	_refresh_item_button()
 	var slot: SkillCaster.Slot = _caster.get_slot(_hero_index)
 	if slot == null:
 		_button.text = "-"
@@ -108,3 +112,34 @@ func _refresh() -> void:
 		var ratio: float = clampf(slot.cooldown_left / slot.skill.cooldown, 0.0, 1.0)
 		_cooldown_fill.size = Vector2(_button.size.x * ratio, _button.size.y)
 		_cooldown_fill.position = Vector2(_button.size.x - _cooldown_fill.size.x, 0.0)
+
+
+func _build_item_button(hero_index: int) -> void:
+	_item_button = Button.new()
+	_item_button.custom_minimum_size = Vector2(60, 13)
+	_item_button.focus_mode = Control.FOCUS_NONE
+	_item_button.add_theme_font_size_override("font_size", 7)
+	_item_button.pressed.connect(func() -> void: _caster.request_aim(_hero_index, true))
+	$Skill.add_child(_item_button)
+	var slot: SkillCaster.Slot = _caster.get_item_slot(hero_index)
+	_item_button.visible = slot != null
+	if slot != null:
+		_item_button.tooltip_text = "%s (장비 아이템 스킬)\n%s\n단축키: Shift+%d" % [slot.skill.display_name, slot.skill.description, hero_index + 1]
+
+
+func _refresh_item_button() -> void:
+	if _item_button == null:
+		return
+	var slot: SkillCaster.Slot = _caster.get_item_slot(_hero_index)
+	if slot == null:
+		_item_button.visible = false
+		return
+	_item_button.visible = true
+	if not _caster.is_hero_alive(_hero_index):
+		_item_button.text = "-"
+		_item_button.disabled = true
+		return
+	var cooling: bool = slot.cooldown_left > 0.0
+	_item_button.text = "%s %d초" % [slot.skill.display_name, ceili(slot.cooldown_left)] if cooling else slot.skill.display_name
+	_item_button.disabled = slot.auto or cooling or not _caster.active
+	_item_button.modulate = COLOR_AIMING if _caster.is_aiming_slot(slot) else Color.WHITE

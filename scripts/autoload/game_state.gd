@@ -465,6 +465,10 @@ const AFTER_STAGE1_ITEMS: Array[String] = [
 	"res://data/items/leather_armor.tres",
 	"res://data/items/guardian_necklace.tres",
 	"res://data/items/apprentice_longsword.tres",
+	"res://data/items/leather_shield.tres",
+	"res://data/items/chain_armor.tres",
+	"res://data/items/swift_ring.tres",
+	"res://data/items/focus_necklace.tres",
 ]
 const MERLIN: HeroData = preload("res://data/heroes/merlin.tres")
 
