@@ -56,7 +56,8 @@ var _archer_timer: Array[float] = []
 var _item_drops: ItemDropLayer
 ## 룰렛 표시와 스크롤 버튼 (게임 화면 밖 UI).
 var _roulette: RoulettePanel
-var _scroll_button: Button
+var _instant_bar: VBoxContainer
+var _instant_buttons: Array[Button] = []
 ## 영웅 배치 단계에서 자리를 고르면 뜨는 영웅 목록, 몬스터 정보와 장애물 고르기 창.
 var _hero_pick: PanelContainer = null
 var _briefing: PanelContainer = null
@@ -74,7 +75,7 @@ var _reinforcement_sources: Array[String] = []
 func _ready() -> void:
 	_build_roulette()
 	_caster.state_changed.connect(func() -> void:
-		if _scroll_button != null:
+		if _instant_bar != null:
 			_refresh_scroll_button())
 	_item_drops = ItemDropLayer.new()
 	_battlefield.add_child(_item_drops)
@@ -621,6 +622,7 @@ func _start_wave() -> void:
 	_obstacles.hide_ghost()
 	_caster.active = true
 	_squad.active = true
+	_refresh_scroll_button()
 
 
 ## 몬스터 하나를 숲 위쪽에서 내보낸다.
@@ -739,7 +741,7 @@ func _end_wave(won: bool, reason: String) -> void:
 		return
 	_phase = Phase.RESULT
 	_caster.cancel_aim()
-	_scroll_button.hide()
+	_instant_bar.hide()
 	_set_move_selected(-1)
 	_caster.active = false
 	_squad.active = false
@@ -805,15 +807,25 @@ func _build_roulette() -> void:
 	_roulette = RoulettePanel.new()
 	add_child(_roulette)
 	_roulette.landed.connect(_on_roulette_landed)
-	_scroll_button = Button.new()
-	_scroll_button.focus_mode = Control.FOCUS_NONE
-	_scroll_button.add_theme_font_size_override("font_size", 9)
-	_scroll_button.position = Vector2(540, 30)
-	_scroll_button.size = Vector2(94, 22)
-	_scroll_button.tooltip_text = "룰렛으로 얻은 스크롤 (한 번 쓰는 인스턴트 아이템). 단축키 Q"
-	_scroll_button.pressed.connect(_use_scroll)
-	_scroll_button.hide()
-	add_child(_scroll_button)
+	# 인스턴트 아이템 칸: 화면 오른쪽에 위에서 아래로 MAX_INSTANT_ITEMS칸.
+	_instant_bar = VBoxContainer.new()
+	_instant_bar.position = Vector2(592, 44)
+	_instant_bar.add_theme_constant_override("separation", 3)
+	add_child(_instant_bar)
+	var title: Label = Label.new()
+	title.text = "인스턴트"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 7)
+	_instant_bar.add_child(title)
+	for i: int in _max_instant_items():
+		var button: Button = Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(44, 28)
+		button.add_theme_font_size_override("font_size", 8)
+		button.pressed.connect(_use_scroll.bind(i))
+		_instant_bar.add_child(button)
+		_instant_buttons.append(button)
+	_instant_bar.hide()
 
 
 ## 룰렛이 멈췄다: 결과의 효과를 넣는다 (웨이브 중일 때만).
@@ -825,8 +837,12 @@ func _on_roulette_landed(outcome: RouletteData.Outcome) -> void:
 		RouletteData.Outcome.SCROLL:
 			if not roulette.scrolls.is_empty():
 				var scroll: SkillData = roulette.scrolls.pick_random()
-				_caster.add_scroll(scroll)
-				_roulette.set_result_text("스크롤 — %s" % scroll.display_name)
+				if _caster.get_scrolls().size() >= _max_instant_items():
+					# 칸이 다 찼으면 새로 얻은 인스턴트 아이템은 버려진다.
+					_roulette.set_result_text("%s — 칸이 가득 차 버려졌습니다" % scroll.display_name)
+				else:
+					_caster.add_scroll(scroll)
+					_roulette.set_result_text("스크롤 — %s" % scroll.display_name)
 				_refresh_scroll_button()
 		RouletteData.Outcome.HEAL_ALL:
 			for i: int in _squad.count():
@@ -853,17 +869,33 @@ func push_monsters_back() -> void:
 			monster.queue_redraw()
 
 
-func _use_scroll() -> void:
+func _use_scroll(index: int = 0) -> void:
 	if _phase != Phase.WAVE:
 		return
 	_set_move_selected(-1)
-	_caster.request_scroll()
+	_caster.request_scroll(index)
 	_caster.update_aim(get_local_mouse_position())
 
 
+## 인스턴트 아이템 칸을 다시 그린다: 가진 스크롤은 이름, 빈 칸은 "-". 조준 중인 칸은 밝게.
 func _refresh_scroll_button() -> void:
 	var scrolls: Array = _caster.get_scrolls()
-	_scroll_button.visible = not scrolls.is_empty() and _phase == Phase.WAVE
-	if not scrolls.is_empty():
-		var first: SkillData = scrolls[0].skill
-		_scroll_button.text = "%s (Q)" % first.display_name if scrolls.size() == 1 else "%s ×%d (Q)" % [first.display_name, scrolls.size()]
+	_instant_bar.visible = _phase == Phase.WAVE
+	for i: int in _instant_buttons.size():
+		var button: Button = _instant_buttons[i]
+		if i < scrolls.size():
+			var skill: SkillData = scrolls[i].skill
+			button.text = skill.display_name if i > 0 else "%s
+Q" % skill.display_name
+			button.disabled = false
+			button.tooltip_text = skill.description
+			button.modulate = Color(1.0, 0.9, 0.4) if _caster.is_aiming_slot(scrolls[i]) else Color.WHITE
+		else:
+			button.text = "-"
+			button.disabled = true
+			button.tooltip_text = "빈 칸 (룰렛으로 스크롤을 얻으면 들어온다)"
+			button.modulate = Color.WHITE
+
+
+func _max_instant_items() -> int:
+	return config.roulette.max_instant_items if config.roulette != null else 5

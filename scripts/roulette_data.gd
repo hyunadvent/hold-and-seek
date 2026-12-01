@@ -22,8 +22,10 @@ const NAMES: Dictionary = {
 @export var push_back_chance: float = 5.0
 ## 랜덤 영웅 회복: 최대 체력의 이 비율만큼 회복한다.
 @export var heal_random_rate: float = 0.5
-## 스크롤(인스턴트 아이템): 이 중 하나를 얻는다. 얻은 스크롤은 그 디펜스에서 한 번 쓸 수 있다.
+## 스크롤(인스턴트 아이템, 액티브 스킬 하나): 이 중 하나를 얻는다. 한 번 쓰면 사라진다.
 @export var scrolls: Array[SkillData] = []
+## 디펜스에서 한 번에 가질 수 있는 인스턴트 아이템(스크롤) 수. 다 찬 채로 또 얻으면 버려진다.
+@export var max_instant_items: int = 5
 
 
 ## 확률대로 결과 하나를 고른다. roll은 0~100 (시험에서 정해 넣을 수 있다).

@@ -439,12 +439,12 @@ func get_scrolls() -> Array[Slot]:
 	return list
 
 
-## 가장 먼저 얻은 스크롤의 조준을 시작한다 (스크롤 버튼, 단축키 Q). 다시 누르면 취소.
-func request_scroll() -> void:
+## index번째 스크롤의 조준을 시작한다 (오른쪽 인스턴트 아이템 칸, 단축키 Q는 첫 칸). 다시 누르면 취소.
+func request_scroll(index: int = 0) -> void:
 	var scrolls: Array[Slot] = get_scrolls()
-	if scrolls.is_empty() or not active:
+	if index < 0 or index >= scrolls.size() or not active:
 		return
-	var slot: Slot = scrolls[0]
+	var slot: Slot = scrolls[index]
 	if slot.skill.targeting == SkillData.Targeting.INSTANT:
 		_aiming = null
 		_cast(slot, _squad.get_front_point(slot.hero_index), Vector2.UP, -1)

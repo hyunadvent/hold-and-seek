@@ -4,16 +4,17 @@
 [ext_resource type="Script" path="res://scripts/skill_effect.gd" id="2_effect"]
 [ext_resource type="Script" path="res://scripts/effects/area_damage_effect.gd" id="3_area"]
 
-[sub_resource type="Resource" id="fire_burst"]
+[sub_resource type="Resource" id="meteor_burst"]
 script = ExtResource("3_area")
-diameter = 30.0
-damage = 150.0
+diameter = 40.0
+damage = 300.0
 element = 1
 
 [resource]
 script = ExtResource("1_skill")
-display_name = "화염 스크롤"
-description = "(임시) 한 번 쓰는 두루마리. 조준한 곳에 불꽃을 터뜨려 범위(지름 30) 안의 몬스터에게 화속성 피해 150."
+display_name = "메테오"
+description = "한 번 쓰면 사라지는 스크롤. 조준한 곳에 운석을 떨어뜨려 범위(지름 40) 안의 몬스터에게 화속성 피해 300 (사거리 70)."
 targeting = 0
 cooldown = 0.0
-effects = Array[ExtResource("2_effect")]([SubResource("fire_burst")])
+cast_range = 70.0
+effects = Array[ExtResource("2_effect")]([SubResource("meteor_burst")])
