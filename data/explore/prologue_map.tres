@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ExploreMapData" load_steps=15 format=3]
+[gd_resource type="Resource" script_class="ExploreMapData" load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/explore_map_data.gd" id="1_map"]
 [ext_resource type="Script" path="res://scripts/explore_entity.gd" id="2_entity"]
@@ -10,6 +10,8 @@
 [ext_resource type="Resource" path="res://data/battle/stage1_source_guard.tres" id="8_stage1_guard"]
 [ext_resource type="Resource" path="res://data/battle/stage2_source_guard.tres" id="9_stage2_guard"]
 [ext_resource type="Resource" path="res://data/battle/explore_slime_pack.tres" id="10_slime_pack"]
+[ext_resource type="Resource" path="res://data/items/lich_staff.tres" id="11_lich_staff"]
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="12_item_script"]
 
 [sub_resource type="Resource" id="Entity_merlin"]
 script = ExtResource("2_entity")
@@ -83,3 +85,5 @@ travel_stop = Vector2i(69, 8)
 retreat_dropoffs = Array[Vector2i]([Vector2i(78, 40), Vector2i(87, 55), Vector2i(96, 70)])
 entities = Array[ExtResource("2_entity")]([SubResource("Entity_merlin"), SubResource("Entity_source_first"), SubResource("Entity_source_retreat"), SubResource("Entity_source_second")])
 encounters = Array[ExtResource("6_encounter")]([SubResource("Encounter_stage1_source"), SubResource("Encounter_west"), SubResource("Encounter_north"), SubResource("Encounter_east")])
+placed_items = Array[ExtResource("12_item_script")]([ExtResource("11_lich_staff")])
+placed_item_cells = Array[Vector2i]([Vector2i(86, 3)])

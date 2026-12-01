@@ -156,6 +156,10 @@ func is_revealed(cell: Vector2i) -> bool:
 ## 새 회차(또는 새 게임)의 run: 튜토리얼 시작 칸과 튜토리얼 안개 걷기 횟수.
 func _reset_run() -> void:
 	run = RunData.new()
+	# 맵에 놓인 아이템을 그 자리에 둔다 (떨어진 아이템과 같이 그 칸에 가면 줍는다).
+	for i: int in mini(map.placed_items.size(), map.placed_item_cells.size()):
+		run.dropped_items.append(map.placed_items[i])
+		run.dropped_cells.append(map.placed_item_cells[i])
 	run.explore_cell = map.tutorial_start
 	run.fog_clears = map.tutorial_fog_clears
 	run.party = [protagonist] as Array[HeroData]

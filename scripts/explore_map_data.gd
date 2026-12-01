@@ -39,6 +39,9 @@ extends Resource
 @export var entities: Array[ExploreEntity] = []
 ## 숨어 있는 몬스터 무리 (맵에 보이지 않는다). 그 범위에 들어서면 탐색 전투가 시작된다.
 @export var encounters: Array[ExploreEncounter] = []
+## 맵에 놓인 아이템과 그 칸 (같은 번호끼리 짝). 새 회차를 시작하면 이 자리에 놓이고, 그 칸으로 가면 줍는다.
+@export var placed_items: Array[ItemData] = []
+@export var placed_item_cells: Array[Vector2i] = []
 
 
 func has_cell(cell: Vector2i) -> bool:
