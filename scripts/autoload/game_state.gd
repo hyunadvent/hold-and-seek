@@ -6,10 +6,15 @@ const TITLE_SCENE: String = "res://scenes/title/title.tscn"
 const EXPLORE_SCENE: String = "res://scenes/explore/explore.tscn"
 const DEFENSE_SCENE: String = "res://scenes/defense/defense.tscn"
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
+const ITEM_RULES: ItemRules = preload("res://data/items/item_rules.tres")
 ## 최후의 성채에 도착한 뒤 탐색의 안개 걷기 횟수 (설계에 없어 임시로 정한 값).
 const RETREAT_FOG_CLEARS: int = 10
 ## 최후의 성채에서 하는 디펜스 (프롤로그 스테이지 1). 스테이지가 늘어나는 방식은 아직 정하지 않았다.
-const STAGE1_DEFENSE: DefenseConfig = preload("res://data/defense/stage1_defense.tres")
+## 최후의 성채에서 하는 디펜스 순서 (스테이지 1, 2 …). 마지막 스테이지를 넘으면 [임시] 마지막 스테이지를 되풀이한다.
+const LAST_WALL_STAGES: Array[DefenseConfig] = [
+	preload("res://data/defense/stage1_defense.tres"),
+	preload("res://data/defense/stage2_defense.tres"),
+]
 ## 첫 성채의 디펜스: 첫 디펜스(막을 수 있다)와 근원을 찾은 뒤의 보스전(정해진 패배). 수치는 임시.
 const FIRST_DEFENSE: DefenseConfig = preload("res://data/defense/first_defense.tres")
 const BOSS_DEFENSE: DefenseConfig = preload("res://data/defense/test_defense.tres")
@@ -81,6 +86,9 @@ func finish_defense(won: bool, cells: int) -> void:
 						run.party.append(hero)
 			if quest.next_quest != null:
 				run.quest = quest.next_quest
+		if run.at_last_wall:
+			# 최후의 성채의 스테이지를 하나 깼다: 다음 디펜스는 다음 스테이지.
+			run.last_wall_stage += 1
 		run.defense_quest = null
 		run.fog_clears = cells
 		run.explore_cell = home_wall()
@@ -331,7 +339,7 @@ func _is_walkable(cell: Vector2i) -> bool:
 ## 첫 성채: 첫 판은 첫 디펜스(막을 수 있다), 그 뒤는 보스전(정해진 패배). 최후의 성채: 스테이지 1.
 func get_defense_config() -> DefenseConfig:
 	if run.at_last_wall:
-		return STAGE1_DEFENSE
+		return LAST_WALL_STAGES[clampi(run.last_wall_stage, 0, LAST_WALL_STAGES.size() - 1)]
 	return FIRST_DEFENSE if run.round <= 1 else BOSS_DEFENSE
 
 
@@ -479,6 +487,7 @@ func start_after_stage1() -> void:
 	persistent = PersistentData.new()
 	_reset_run()
 	run.round = 3
+	run.last_wall_stage = 1
 	run.party = [protagonist, MERLIN] as Array[HeroData]
 	for i: int in map.entities.size():
 		if map.entities[i].kind == ExploreEntity.Kind.HERO and map.entities[i].joins_party:
@@ -490,25 +499,29 @@ func start_after_stage1() -> void:
 		_reveal_around(cell)
 	for wall: Vector2i in [map.first_wall, map.last_wall]:
 		walk_step(wall)
+	# 실제 플레이에서 보게 되는 근원지(가는 길과 후퇴 길에서 멈춰 본 두 곳)만 밝힌다. 다른 근원지는 찾아야 한다.
 	for entity: ExploreEntity in map.entities:
-		if entity.kind == ExploreEntity.Kind.SOURCE:
+		if entity.kind == ExploreEntity.Kind.SOURCE and (entity.cell.distance_to(map.travel_stop) <= 1.5 \
+				or entity.cell.distance_to(map.retreat_stop) <= 1.5):
 			_reveal_cell(entity.cell)
 	run.explore_cell = map.last_wall
 	run.fog_clears = AFTER_STAGE1_FOG_CLEARS
 	# [임시] 아직 게임 안에서 얻을 곳이 없는 아이템은 시험할 수 있게 처음부터 가방에 넣어 둔다.
 	for path: String in AFTER_STAGE1_ITEMS:
-		run.inventory.append(load(path))
+		run.inventory.append(ITEM_RULES.roll_item(load(path)))
 	_reveal_around(run.explore_cell)
 	go_to_explore()
 
 
 # --- 아이템과 장비 -------------------------------------------------------
 
-## 아이템을 얻는다 (가방에 들어간다).
-func add_item(item: ItemData) -> void:
+## 아이템을 얻는다 (가방에 들어간다). 능력치는 등급 규칙의 최소~최대 사이에서 무작위로 정해진다. 얻은 아이템을 돌려준다.
+func add_item(template: ItemData) -> ItemData:
+	var item: ItemData = ITEM_RULES.roll_item(template)
 	run.inventory.append(item)
 	if not persistent.saw_equip_tip:
 		pending_equip_tip = true
+	return item
 
 
 ## 이 영웅이 낀 장비 (칸 5개, 빈 칸은 null). 돌려받은 배열을 고쳐도 원본은 바뀌지 않는다.

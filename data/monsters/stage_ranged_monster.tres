@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MonsterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/monster_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "테스트 원거리 몬스터"
+attack_kind = 1
+movement = 0
+grade = 1
+element = 0
+size = 14
+speed_tier = 1
+max_hp = 50.0
+defense = 0.0
+sight = 20.0
+attack_range = 20.0
+projectile_speed = 60.0
+attack_damage = 5
+attack_interval = 1.5
+color = Color(0.25, 0.45, 0.85, 1)

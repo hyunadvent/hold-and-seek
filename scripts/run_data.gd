@@ -32,6 +32,8 @@ extends Resource
 @export var hero_slots: Dictionary = {}
 @export var saw_travel_discovery: bool = false
 @export var warned: bool = false
+## 최후의 성채에서 깬 스테이지 수 (0이면 다음 디펜스가 스테이지 1).
+@export var last_wall_stage: int = 0
 ## 이겨서 사라진 숨은 몬스터 무리 (맵 데이터 `encounters`의 번호).
 @export var cleared_encounters: PackedInt32Array = PackedInt32Array()
 ## 지금 하는 탐색 전투의 무리 번호 (없으면 -1)와, 지면 돌아갈 칸 (들어오기 직전 칸).
@@ -64,6 +66,7 @@ func copy() -> RunData:
 	other.hero_slots = hero_slots.duplicate()
 	other.saw_travel_discovery = saw_travel_discovery
 	other.warned = warned
+	other.last_wall_stage = last_wall_stage
 	other.cleared_encounters = cleared_encounters.duplicate()
 	other.hero_hp = hero_hp.duplicate()
 	other.inventory = inventory.duplicate()

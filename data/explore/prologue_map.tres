@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ExploreMapData" load_steps=13 format=3]
+[gd_resource type="Resource" script_class="ExploreMapData" load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/explore_map_data.gd" id="1_map"]
 [ext_resource type="Script" path="res://scripts/explore_entity.gd" id="2_entity"]
@@ -8,6 +8,8 @@
 [ext_resource type="Script" path="res://scripts/explore_encounter.gd" id="6_encounter"]
 [ext_resource type="Resource" path="res://data/battle/stage1_source_encounter.tres" id="7_stage1_battle"]
 [ext_resource type="Resource" path="res://data/battle/stage1_source_guard.tres" id="8_stage1_guard"]
+[ext_resource type="Resource" path="res://data/battle/stage2_source_guard.tres" id="9_stage2_guard"]
+[ext_resource type="Resource" path="res://data/battle/explore_slime_pack.tres" id="10_slime_pack"]
 
 [sub_resource type="Resource" id="Entity_merlin"]
 script = ExtResource("2_entity")
@@ -40,6 +42,28 @@ script = ExtResource("6_encounter")
 area = Rect2i(102, 108, 8, 4)
 battle = ExtResource("7_stage1_battle")
 
+[sub_resource type="Resource" id="Entity_source_second"]
+script = ExtResource("2_entity")
+kind = 2
+cell = Vector2i(120, 103)
+npc_name = "최후의 성채 동쪽의 근원지"
+guard_battle = ExtResource("9_stage2_guard")
+
+[sub_resource type="Resource" id="Encounter_west"]
+script = ExtResource("6_encounter")
+area = Rect2i(91, 108, 6, 5)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_north"]
+script = ExtResource("6_encounter")
+area = Rect2i(98, 97, 8, 4)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_east"]
+script = ExtResource("6_encounter")
+area = Rect2i(113, 106, 6, 4)
+battle = ExtResource("10_slime_pack")
+
 [resource]
 script = ExtResource("1_map")
 width = 220
@@ -57,5 +81,5 @@ retreat_waypoints = Array[Vector2i]([Vector2i(69, 26), Vector2i(69, 40), Vector2
 retreat_stop = Vector2i(104, 105)
 travel_stop = Vector2i(69, 8)
 retreat_dropoffs = Array[Vector2i]([Vector2i(78, 40), Vector2i(87, 55), Vector2i(96, 70)])
-entities = Array[ExtResource("2_entity")]([SubResource("Entity_merlin"), SubResource("Entity_source_first"), SubResource("Entity_source_retreat")])
-encounters = Array[ExtResource("6_encounter")]([SubResource("Encounter_stage1_source")])
+entities = Array[ExtResource("2_entity")]([SubResource("Entity_merlin"), SubResource("Entity_source_first"), SubResource("Entity_source_retreat"), SubResource("Entity_source_second")])
+encounters = Array[ExtResource("6_encounter")]([SubResource("Encounter_stage1_source"), SubResource("Encounter_west"), SubResource("Encounter_north"), SubResource("Encounter_east")])

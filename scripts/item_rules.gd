@@ -3,7 +3,8 @@ extends Resource
 ## 아이템 등급 규칙 (`data/items/item_rules.tres`).
 ## - 등급마다 붙는 능력치 수: 일반 1, 희귀 2, 에픽 3, 전설 4, 신화 5.
 ## - 등급마다 능력치 하나에 붙을 수 있는 최소 수치: 일반 기준 100%, 희귀 110%, 에픽 120%, 전설 130%, 신화 140%.
-## 최대 수치는 아직 정하지 않았다. 능력치 종류마다 일반 등급의 최소 수치는 [임시]다.
+## - 최대 수치: 그 등급의 최소 수치 + 10 (쿨타임 감소는 +10%p). 아이템을 얻을 때 최소와 최대 사이에서 무작위로 정해진다.
+## 능력치 종류마다 일반 등급의 최소 수치는 [임시]다. 아이템 데이터(.tres)는 "어떤 능력치가 붙는지"만 정하는 틀이다.
 
 ## 기본 능력치 종류 (ItemData의 변수 이름).
 const STATS: Array[String] = ["max_hp", "attack", "skill_damage", "defense", "basic_cooldown_cut", "skill_cooldown_cut"]
@@ -55,3 +56,30 @@ func check(item: ItemData) -> String:
 		if float(item.get(stat)) < minimum - 0.0001:
 			return "%s: %s %s < 최소 %s" % [item.display_name, STAT_NAMES[stat], item.get(stat), minimum]
 	return ""
+
+
+## 최대 수치 = 최소 수치 + 이 값. 쿨타임 감소(비율)는 MAX_BONUS_RATE(+10%p).
+const MAX_BONUS: float = 10.0
+const MAX_BONUS_RATE: float = 0.1
+const RATE_STATS: Array[String] = ["basic_cooldown_cut", "skill_cooldown_cut"]
+
+
+## 이 등급에서 그 능력치가 가질 수 있는 최대 수치.
+func get_max_value(stat: String, grade: HeroGrade.Type) -> float:
+	return get_min_value(stat, grade) + (MAX_BONUS_RATE if RATE_STATS.has(stat) else MAX_BONUS)
+
+
+## 얻은 아이템 한 개를 만든다: 틀(template)을 복사하고, 붙는 능력치마다 그 등급의 최소~최대 사이에서 무작위로 정한다.
+## 체력·공격·방어는 정수, 쿨타임 감소는 1% 단위로 정한다.
+func roll_item(template: ItemData) -> ItemData:
+	var item: ItemData = template.duplicate()
+	for stat: String in get_item_stats(template):
+		var low: float = get_min_value(stat, template.grade)
+		var high: float = get_max_value(stat, template.grade)
+		var value: float
+		if RATE_STATS.has(stat):
+			value = randi_range(ceili(low * 100.0 - 0.001), floori(high * 100.0 + 0.001)) / 100.0
+		else:
+			value = float(randi_range(ceili(low - 0.001), floori(high + 0.001)))
+		item.set(stat, value)
+	return item
