@@ -11,6 +11,8 @@
 [ext_resource type="Resource" path="res://data/defense/score_rules.tres" id="12_score"]
 [ext_resource type="Script" path="res://scripts/monster_data.gd" id="13_monster_script"]
 
+[ext_resource type="Resource" path="res://data/defense/roulette.tres" id="90_roulette"]
+
 [resource]
 script = ExtResource("1_config")
 heroes = Array[ExtResource("5_hero_script")]([ExtResource("3_chris"), ExtResource("5_merlin")])
@@ -25,3 +27,4 @@ spawn_interval = 0.42
 obstacle_count = 5
 obstacle_max_hp = 100.0
 wall_max_hp = 1000
+roulette = ExtResource("90_roulette")

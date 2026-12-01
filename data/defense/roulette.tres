@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RouletteData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/roulette_data.gd" id="1_roulette"]
+[ext_resource type="Script" path="res://scripts/skill_data.gd" id="2_skill"]
+[ext_resource type="Resource" path="res://data/items/scrolls/fire_scroll.tres" id="3_fire"]
+
+[resource]
+script = ExtResource("1_roulette")
+kills_per_spin = 100
+scroll_chance = 20.0
+heal_all_chance = 1.0
+heal_random_chance = 10.0
+push_back_chance = 5.0
+heal_random_rate = 0.5
+scrolls = Array[ExtResource("2_skill")]([ExtResource("3_fire")])

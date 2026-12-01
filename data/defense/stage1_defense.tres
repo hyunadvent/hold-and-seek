@@ -25,6 +25,8 @@
 [ext_resource type="Resource" path="res://data/items/focus_necklace.tres" id="32_i"]
 [ext_resource type="Resource" path="res://data/items/radiant_sword.tres" id="33_radiant"]
 
+[ext_resource type="Resource" path="res://data/defense/roulette.tres" id="90_roulette"]
+
 [resource]
 script = ExtResource("1_config")
 stage_name = "스테이지 1"
@@ -43,3 +45,4 @@ wall_max_hp = 1000
 item_drop_rate = 0.04
 item_drop_pool = Array[ExtResource("20_item_script")]([ExtResource("21_i"), ExtResource("22_i"), ExtResource("23_i"), ExtResource("24_i"), ExtResource("25_i"), ExtResource("26_i"), ExtResource("27_i"), ExtResource("28_i"), ExtResource("29_i"), ExtResource("30_i"), ExtResource("31_i"), ExtResource("32_i")])
 last_monster_drop = ExtResource("33_radiant")
+roulette = ExtResource("90_roulette")

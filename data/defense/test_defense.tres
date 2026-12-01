@@ -16,6 +16,8 @@
 [ext_resource type="Resource" path="res://data/monsters/test_ranged_monster.tres" id="14_ranged"]
 [ext_resource type="Resource" path="res://data/monsters/test_boss.tres" id="15_boss"]
 
+[ext_resource type="Resource" path="res://data/defense/roulette.tres" id="90_roulette"]
+
 [resource]
 script = ExtResource("1_config")
 heroes = Array[ExtResource("5_hero_script")]([ExtResource("3_svxwm"), ExtResource("4_3y0fl"), ExtResource("5_alxji"), ExtResource("6_06sd8"), ExtResource("7_vdepk")])
@@ -31,3 +33,4 @@ speed_table = ExtResource("3_speed")
 spawn_interval = 0.14
 obstacle_max_hp = 100.0
 wall_max_hp = 1000
+roulette = ExtResource("90_roulette")

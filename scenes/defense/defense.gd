@@ -54,6 +54,9 @@ var _archer_timer: Array[float] = []
 @onready var _dialogue: DialogueBox = $DialogueBox
 ## 떨어진 아이템 표시 (전장 위, 몬스터보다 아래에 그린다).
 var _item_drops: ItemDropLayer
+## 룰렛 표시와 스크롤 버튼 (게임 화면 밖 UI).
+var _roulette: RoulettePanel
+var _scroll_button: Button
 ## 영웅 배치 단계에서 자리를 고르면 뜨는 영웅 목록, 몬스터 정보와 장애물 고르기 창.
 var _hero_pick: PanelContainer = null
 var _briefing: PanelContainer = null
@@ -69,6 +72,10 @@ var _reinforcement_sources: Array[String] = []
 
 
 func _ready() -> void:
+	_build_roulette()
+	_caster.state_changed.connect(func() -> void:
+		if _scroll_button != null:
+			_refresh_scroll_button())
 	_item_drops = ItemDropLayer.new()
 	_battlefield.add_child(_item_drops)
 	_battlefield.move_child(_item_drops, _obstacles.get_index() + 1)
@@ -568,6 +575,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_caster.cancel_aim()
 			_set_move_selected(-1)
 			return
+		if key.keycode == KEY_Q:
+			_use_scroll()
+			get_viewport().set_input_as_handled()
+			return
 		# 숫자키 1~5: 그 번호 영웅의 스킬 조준을 시작한다 (스킬바 버튼을 누른 것과 같다).
 		var hero_index: int = _get_hero_hotkey_index(key.keycode)
 		if hero_index >= 0 and hero_index < config.heroes.size():
@@ -715,6 +726,10 @@ func _on_monster_died(monster: Monster) -> void:
 	_kills += 1
 	_hud.set_kills(_kills)
 	_hud.set_wave(1, config.get_total_count() - _kills)
+	# 룰렛: 처치 수가 정해진 수에 닿을 때마다 (마지막 몬스터는 웨이브가 끝나므로 돌리지 않는다).
+	if config.roulette != null and config.roulette.kills_per_spin > 0 and not last \
+			and _kills % config.roulette.kills_per_spin == 0:
+		_roulette.spin(config.roulette.pick())
 
 
 ## 웨이브를 끝낸다: 전장을 멈추고 점수와 탐색 안개 걷기 횟수를 결과 화면에 보인다.
@@ -724,6 +739,7 @@ func _end_wave(won: bool, reason: String) -> void:
 		return
 	_phase = Phase.RESULT
 	_caster.cancel_aim()
+	_scroll_button.hide()
 	_set_move_selected(-1)
 	_caster.active = false
 	_squad.active = false
@@ -781,3 +797,73 @@ func _try_drop_item(point: Vector2, last: bool = false) -> void:
 		return
 	GameState.drop_item(point, config.item_drop_pool.pick_random())
 	_item_drops.add_drop(point)
+
+
+# --- 룰렛과 스크롤 -------------------------------------------------------
+
+func _build_roulette() -> void:
+	_roulette = RoulettePanel.new()
+	add_child(_roulette)
+	_roulette.landed.connect(_on_roulette_landed)
+	_scroll_button = Button.new()
+	_scroll_button.focus_mode = Control.FOCUS_NONE
+	_scroll_button.add_theme_font_size_override("font_size", 9)
+	_scroll_button.position = Vector2(540, 30)
+	_scroll_button.size = Vector2(94, 22)
+	_scroll_button.tooltip_text = "룰렛으로 얻은 스크롤 (한 번 쓰는 인스턴트 아이템). 단축키 Q"
+	_scroll_button.pressed.connect(_use_scroll)
+	_scroll_button.hide()
+	add_child(_scroll_button)
+
+
+## 룰렛이 멈췄다: 결과의 효과를 넣는다 (웨이브 중일 때만).
+func _on_roulette_landed(outcome: RouletteData.Outcome) -> void:
+	if _phase != Phase.WAVE:
+		return
+	var roulette: RouletteData = config.roulette
+	match outcome:
+		RouletteData.Outcome.SCROLL:
+			if not roulette.scrolls.is_empty():
+				var scroll: SkillData = roulette.scrolls.pick_random()
+				_caster.add_scroll(scroll)
+				_roulette.set_result_text("스크롤 — %s" % scroll.display_name)
+				_refresh_scroll_button()
+		RouletteData.Outcome.HEAL_ALL:
+			for i: int in _squad.count():
+				if _squad.is_alive(i):
+					_squad.heal(i, _squad.get_state(i).max_hp)
+		RouletteData.Outcome.HEAL_RANDOM:
+			var living: Array[int] = []
+			for i: int in _squad.count():
+				if _squad.is_alive(i):
+					living.append(i)
+			if not living.is_empty():
+				var lucky: int = living.pick_random()
+				_squad.heal(lucky, _squad.get_state(lucky).max_hp * roulette.heal_random_rate)
+				_roulette.set_result_text("%s 체력 %d%% 회복" % [_squad.get_state(lucky).data.display_name, roundi(roulette.heal_random_rate * 100.0)])
+		RouletteData.Outcome.PUSH_BACK:
+			push_monsters_back()
+
+
+## 전장의 몬스터를 모두 맨 뒤(숲 맨 위, 나오는 자리)로 보낸다. 가로 위치는 그대로다.
+func push_monsters_back() -> void:
+	for monster: Monster in _monsters:
+		if is_instance_valid(monster):
+			monster.position.y = Battlefield.FOREST_TOP + monster.get_radius() * 2.0
+			monster.queue_redraw()
+
+
+func _use_scroll() -> void:
+	if _phase != Phase.WAVE:
+		return
+	_set_move_selected(-1)
+	_caster.request_scroll()
+	_caster.update_aim(get_local_mouse_position())
+
+
+func _refresh_scroll_button() -> void:
+	var scrolls: Array = _caster.get_scrolls()
+	_scroll_button.visible = not scrolls.is_empty() and _phase == Phase.WAVE
+	if not scrolls.is_empty():
+		var first: SkillData = scrolls[0].skill
+		_scroll_button.text = "%s (Q)" % first.display_name if scrolls.size() == 1 else "%s ×%d (Q)" % [first.display_name, scrolls.size()]

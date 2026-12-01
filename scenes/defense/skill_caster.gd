@@ -39,6 +39,8 @@ class Slot:
 	var window_left: float = 0.0
 	## 장비 아이템이 준 스킬인지 (영웅 스킬과 따로, 스킬바의 영웅 칸 아래 작은 버튼).
 	var from_item: bool = false
+	## 룰렛으로 얻은 스크롤(한 번 쓰는 인스턴트 아이템)인지. 쓰면 칸이 사라진다.
+	var from_scroll: bool = false
 
 	func _init(hero: int, data: SkillData, skill_stage: HeroRules.Stage) -> void:
 		hero_index = hero
@@ -86,7 +88,7 @@ func setup(heroes: Array[HeroData], monsters: Array[Monster], rules: HeroRules, 
 
 func get_slot(hero_index: int) -> Slot:
 	for slot: Slot in _slots:
-		if slot.hero_index == hero_index and not slot.from_item:
+		if slot.hero_index == hero_index and not slot.from_item and not slot.from_scroll:
 			return slot
 	return null
 
@@ -248,6 +250,11 @@ func _cast(slot: Slot, point: Vector2, direction: Vector2, target_hero: int) -> 
 	context.damage_bonus = _squad.get_skill_damage_bonus(slot.hero_index)
 	context.monster_direction = monster_direction
 	slot.skill.cast(context)
+	if slot.from_scroll:
+		_slots.erase(slot)
+		queue_redraw()
+		state_changed.emit()
+		return
 
 	if slot.skill.charges > 1:
 		slot.charges_left -= 1
@@ -411,3 +418,38 @@ func _draw_point_area(slot: Slot, point: Vector2) -> void:
 	var radius: float = slot.skill.get_aim_radius_px()
 	draw_circle(point, radius, AIM_FILL)
 	draw_arc(point, radius, 0.0, TAU, 32, AIM_COLOR, 1.0)
+
+
+# --- 스크롤 (룰렛으로 얻는 인스턴트 아이템) ----------------------------
+
+## 스크롤을 얻는다: 그 디펜스에서 한 번 쓸 수 있다. 주인공(첫 영웅) 자리에서 쓴다.
+func add_scroll(skill: SkillData) -> void:
+	var slot: Slot = Slot.new(0, skill, HeroRules.Stage.BASE)
+	slot.from_scroll = true
+	_slots.append(slot)
+	state_changed.emit()
+
+
+## 가진 스크롤 (먼저 얻은 순서).
+func get_scrolls() -> Array[Slot]:
+	var list: Array[Slot] = []
+	for slot: Slot in _slots:
+		if slot.from_scroll:
+			list.append(slot)
+	return list
+
+
+## 가장 먼저 얻은 스크롤의 조준을 시작한다 (스크롤 버튼, 단축키 Q). 다시 누르면 취소.
+func request_scroll() -> void:
+	var scrolls: Array[Slot] = get_scrolls()
+	if scrolls.is_empty() or not active:
+		return
+	var slot: Slot = scrolls[0]
+	if slot.skill.targeting == SkillData.Targeting.INSTANT:
+		_aiming = null
+		_cast(slot, _squad.get_front_point(slot.hero_index), Vector2.UP, -1)
+		state_changed.emit()
+		return
+	_aiming = null if _aiming == slot else slot
+	queue_redraw()
+	state_changed.emit()
