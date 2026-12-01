@@ -30,6 +30,8 @@ var in_game: bool = false
 var _checkpoint_revealed: PackedByteArray = PackedByteArray()
 ## 탐색 화면으로 돌아갔을 때 한 번 띄울 알림 (예: 근원지를 전투로 없앴을 때). 띄우면 비운다.
 var pending_notice: String = ""
+## 처음 아이템을 얻었다: 탐색 화면에서 장비 화면 여는 법을 알려 준다 (한 번만).
+var pending_equip_tip: bool = false
 
 
 func _ready() -> void:
@@ -495,7 +497,7 @@ func start_after_stage1() -> void:
 	run.fog_clears = AFTER_STAGE1_FOG_CLEARS
 	# [임시] 아직 게임 안에서 얻을 곳이 없는 아이템은 시험할 수 있게 처음부터 가방에 넣어 둔다.
 	for path: String in AFTER_STAGE1_ITEMS:
-		add_item(load(path))
+		run.inventory.append(load(path))
 	_reveal_around(run.explore_cell)
 	go_to_explore()
 
@@ -505,6 +507,8 @@ func start_after_stage1() -> void:
 ## 아이템을 얻는다 (가방에 들어간다).
 func add_item(item: ItemData) -> void:
 	run.inventory.append(item)
+	if not persistent.saw_equip_tip:
+		pending_equip_tip = true
 
 
 ## 이 영웅이 낀 장비 (칸 5개, 빈 칸은 null). 돌려받은 배열을 고쳐도 원본은 바뀌지 않는다.

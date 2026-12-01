@@ -48,6 +48,8 @@ var _encountering: bool = false
 ## 장비 화면과, 아래 띠의 장비 버튼.
 var _equipment: EquipmentScreen
 var _equipment_button: Button
+## 처음 아이템을 얻었을 때 뜨는 장착 안내 창.
+var _equip_tip: PanelContainer
 ## 마우스로 끌어 맵 보기: 누르고 있는지, 끄는 중인지, 누른 곳. 이만큼(px) 넘게 움직여야 끄는 것으로 본다.
 var _press_active: bool = false
 var _dragging: bool = false
@@ -135,10 +137,13 @@ func _start_stage_defense() -> void:
 
 ## 대화창, 고르기 창이 떠 있거나 성벽으로 가는 중이면 직접 조작하지 않는다.
 func _is_busy() -> bool:
-	return _dialogue.is_open() or _choice.visible or _going_to_wall or _encountering or _equipment.visible
+	return _dialogue.is_open() or _choice.visible or _going_to_wall or _encountering or _equipment.visible \
+			or (_equip_tip != null and _equip_tip.visible)
 
 
 func _process(delta: float) -> void:
+	if GameState.pending_equip_tip and not _is_busy():
+		_show_equip_tip()
 	if _notice_left > 0.0:
 		_notice_left -= delta
 		if _notice_left <= 0.0:
@@ -498,3 +503,66 @@ func _pick_up_here() -> void:
 	var names: Array[String] = GameState.pick_up_items(GameState.run.explore_cell)
 	if not names.is_empty():
 		_show_notice("획득: " + ", ".join(names))
+
+
+## 프롤로그 장착 안내: 처음 아이템을 얻으면 한 번만, 장비 화면 여는 법(I 키)을 알려 준다.
+func _show_equip_tip() -> void:
+	GameState.pending_equip_tip = false
+	GameState.persistent.saw_equip_tip = true
+	_held_key = KEY_NONE
+	if _equip_tip == null:
+		_equip_tip = PanelContainer.new()
+		_equip_tip.add_theme_stylebox_override("panel", _choice.get_theme_stylebox("panel"))
+		var rows: VBoxContainer = VBoxContainer.new()
+		rows.add_theme_constant_override("separation", 8)
+		_equip_tip.add_child(rows)
+		var title: Label = Label.new()
+		title.text = "아이템을 얻었습니다!"
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+		rows.add_child(title)
+		var body: Label = Label.new()
+		body.text = "얻은 아이템은 가방에 들어갑니다.\nI 키나 아래의 \"장비 (I)\" 버튼으로 장비 화면을 열고,\n영웅을 고른 뒤 칸을 눌러 아이템을 끼울 수 있습니다."
+		body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.add_theme_font_size_override("font_size", 9)
+		rows.add_child(body)
+		var buttons: HBoxContainer = HBoxContainer.new()
+		buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+		buttons.add_theme_constant_override("separation", 12)
+		rows.add_child(buttons)
+		var open: Button = Button.new()
+		open.text = "장비 열기 (I)"
+		open.focus_mode = Control.FOCUS_NONE
+		open.pressed.connect(func() -> void:
+			_equip_tip.hide()
+			open_equipment())
+		buttons.add_child(open)
+		var later: Button = Button.new()
+		later.text = "확인"
+		later.focus_mode = Control.FOCUS_NONE
+		later.pressed.connect(func() -> void:
+			_equip_tip.hide()
+			_refresh())
+		buttons.add_child(later)
+		add_child(_equip_tip)
+		move_child(_equip_tip, _equipment.get_index())
+	_equip_tip.show()
+	_equip_tip.reset_size()
+	_equip_tip.position = (Vector2(640, 360) - _equip_tip.size) * 0.5
+
+
+## 안내 창이 떠 있을 때 I 키: 창을 닫고 장비 화면을 연다. Esc나 Enter: 닫는다.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _equip_tip == null or not _equip_tip.visible:
+		return
+	var key: InputEventKey = event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if key.keycode == KEY_I:
+		_equip_tip.hide()
+		get_viewport().set_input_as_handled()
+		open_equipment()
+	elif key.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_SPACE]:
+		_equip_tip.hide()
+		get_viewport().set_input_as_handled()
+		_refresh()
