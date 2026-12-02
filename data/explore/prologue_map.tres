@@ -66,6 +66,20 @@ script = ExtResource("6_encounter")
 area = Rect2i(113, 106, 6, 4)
 battle = ExtResource("10_slime_pack")
 
+[sub_resource type="Resource" id="Entity_sign_east"]
+script = ExtResource("2_entity")
+kind = 3
+cell = Vector2i(110, 113)
+npc_name = "팻말"
+dialogue = "res://data/dialogue/sign_east_source.json"
+
+[sub_resource type="Resource" id="Entity_sign_west"]
+script = ExtResource("2_entity")
+kind = 3
+cell = Vector2i(99, 113)
+npc_name = "팻말"
+dialogue = "res://data/dialogue/sign_west_monsters.json"
+
 [resource]
 script = ExtResource("1_map")
 width = 220
@@ -83,7 +97,7 @@ retreat_waypoints = Array[Vector2i]([Vector2i(69, 26), Vector2i(69, 40), Vector2
 retreat_stop = Vector2i(104, 105)
 travel_stop = Vector2i(69, 8)
 retreat_dropoffs = Array[Vector2i]([Vector2i(78, 40), Vector2i(87, 55), Vector2i(96, 70)])
-entities = Array[ExtResource("2_entity")]([SubResource("Entity_merlin"), SubResource("Entity_source_first"), SubResource("Entity_source_retreat"), SubResource("Entity_source_second")])
+entities = Array[ExtResource("2_entity")]([SubResource("Entity_merlin"), SubResource("Entity_source_first"), SubResource("Entity_source_retreat"), SubResource("Entity_source_second"), SubResource("Entity_sign_east"), SubResource("Entity_sign_west")])
 encounters = Array[ExtResource("6_encounter")]([SubResource("Encounter_stage1_source"), SubResource("Encounter_west"), SubResource("Encounter_north"), SubResource("Encounter_east")])
 placed_items = Array[ExtResource("12_item_script")]([ExtResource("11_lich_staff")])
 placed_item_cells = Array[Vector2i]([Vector2i(86, 3)])

@@ -2,9 +2,10 @@ class_name ExploreEntity
 extends Resource
 ## 탐색 맵의 한 칸에 있는 것 (영웅, NPC, 근원). 이 칸으로는 들어가지 않고, 들어가려고 하면 이벤트가 일어난다.
 ## 영웅과 NPC는 대화를 시도한다 (화면 아래 대화창).
-## (나중에 들어갈 것: 몬스터, 산·물 같은 이동 불가 지형, 근원, 포털, 아이템, 팻말)
+## (나중에 들어갈 것: 산 같은 이동 불가 지형, 포털)
 
-enum Kind { HERO, NPC, SOURCE }
+## SIGN: 팻말 (단서). 그 칸으로는 못 들어가고, 다가가면 팻말의 글(dialogue)이 대화창에 뜬다.
+enum Kind { HERO, NPC, SOURCE, SIGN }
 
 @export var kind: Kind = Kind.HERO
 ## 맵 칸 좌표.

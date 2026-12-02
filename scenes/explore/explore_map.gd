@@ -71,6 +71,10 @@ const COLOR_HOLE_EDGE: Color = Color("5a3f28")
 const COLOR_MARK_MONSTER: Color = Color("b8323a")
 const COLOR_MARK_MONSTER_EYE: Color = Color("f6e27a")
 const COLOR_MARK_STRANGER: Color = Color("6e6e78")
+## 팻말: 기둥, 판자, 판자 위 글줄.
+const COLOR_SIGN_POST: Color = Color("6b4a2b")
+const COLOR_SIGN_BOARD: Color = Color("c9a26b")
+const COLOR_SIGN_TEXT: Color = Color("6b4a2b")
 const COLOR_STATUE: Color = Color("8c8c94")
 const COLOR_STATUE_DARK: Color = Color("4a4a52")
 const COLOR_STATUE_BASE: Color = Color("6a6a72")
@@ -391,6 +395,9 @@ func _draw_source(cell: Vector2i) -> void:
 
 ## 칸에 있는 영웅·NPC: 영웅은 그 영웅의 색 옷, NPC는 갈색 옷. 머리 위에 말을 걸 수 있다는 표시.
 func _draw_entity(entity: ExploreEntity) -> void:
+	if entity.kind == ExploreEntity.Kind.SIGN:
+		_draw_sign(entity.cell)
+		return
 	if entity.kind == ExploreEntity.Kind.SOURCE:
 		_draw_source(entity.cell)
 		if entity.statue_monster != null:
@@ -576,3 +583,14 @@ func recenter_view() -> void:
 ## 성채 배율이 0.625(= 20 / 32)면 1이라 탐색 크기 그대로다.
 func _wall_person_scale() -> float:
 	return _map.place_scale * DEFENSE_HERO_HEIGHT / EXPLORE_PERSON_HEIGHT
+
+
+## 팻말 (단서): 나무 기둥 위 판자. 다가가면 글이 뜬다는 표시로 판자에 글줄 무늬.
+func _draw_sign(cell: Vector2i) -> void:
+	var feet: Vector2 = cell_feet(cell)
+	draw_rect(Rect2(feet + Vector2(-1.5, -12.0), Vector2(3.0, 12.0)), COLOR_SIGN_POST)
+	var board: Rect2 = Rect2(feet + Vector2(-9.0, -22.0), Vector2(18.0, 11.0))
+	draw_rect(board, COLOR_SIGN_BOARD)
+	draw_rect(board, COLOR_SIGN_POST, false, 1.0)
+	for i: int in 3:
+		draw_rect(Rect2(board.position + Vector2(3.0, 2.5 + i * 2.5), Vector2(12.0 - i * 3.0, 1.0)), COLOR_SIGN_TEXT)
