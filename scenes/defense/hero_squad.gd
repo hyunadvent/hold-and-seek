@@ -317,7 +317,8 @@ func _update_melee_chase() -> void:
 			_battlefield().clear_hero_chase(i)
 
 
-## 원거리 영웅: 성벽에 몬스터가 붙어 있는데 사거리 밖이면, 성벽 위를 걸어 사거리가 닿는 곳까지 간다.
+## 원거리 영웅: 성벽을 공격하는 몬스터(성벽에 붙은 근접 몬스터, 사거리에서 성벽을 쏘는 원거리 몬스터)가 사거리 밖이면,
+## 성벽 위를 걸어 사거리가 닿는 곳까지 간다.
 ## 사거리 안에 들어오면 그 자리에 서서 쏘고, 성벽에 붙은 몬스터가 없으면 자기 자리로 돌아간다.
 ## 노리는 몬스터: 근접 영웅과 같이 자기 자리에서 가장 가까운, 성벽에 붙은 몬스터.
 func _update_ranged_chase(i: int) -> void:
@@ -330,7 +331,8 @@ func _update_ranged_chase(i: int) -> void:
 	var home_x: float = _battlefield().get_hero_x(i)
 	var target: Monster = null
 	for monster: Monster in _monsters:
-		if monster.position.y < Battlefield.WALL_TOP - 0.5:
+		# 성벽에 붙은 근접 몬스터뿐 아니라, 사거리에서 성벽을 쏘는 원거리 몬스터도 쫓는다.
+		if not monster.is_attacking_wall():
 			continue
 		if target == null or absf(monster.position.x - home_x) < absf(target.position.x - home_x):
 			target = monster

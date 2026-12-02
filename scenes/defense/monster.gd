@@ -51,6 +51,8 @@ var wall_hit: Callable
 var _taunt_hero: int = -1
 ## 보스 스킬 쿨타임 (보스만).
 var _skill_timer: float = 0.0
+## 성벽(또는 성벽 위 영웅)을 공격하는 자리에 와 있는지. 근접은 성벽에 붙었을 때, 원거리는 사거리에서 멈춰 쏠 때.
+var _at_wall: bool = false
 
 
 func setup(data: MonsterData, move_speed: float, stop_y: float, obstacles: ObstacleLayer,
@@ -127,6 +129,7 @@ func _process(delta: float) -> void:
 	var field_hero: int = _squad.find_field_hero_in_sight(get_center(), Units.to_px(_data.sight))
 	if field_hero < 0 and _taunt_hero >= 0 and _squad.is_in_field(_taunt_hero):
 		field_hero = _taunt_hero
+	_at_wall = false
 	if _data.attack_kind == MonsterData.AttackKind.RANGED:
 		_update_ranged(delta, field_hero)
 		return
@@ -141,6 +144,7 @@ func _process(delta: float) -> void:
 		_move(delta, goal)
 		return
 
+	_at_wall = true
 	if _taunt_hero >= 0:
 		# 성벽 위를 따라 도발한 영웅 앞까지 간다.
 		var dx: float = _squad.get_front_point(_taunt_hero).x - position.x
@@ -184,6 +188,7 @@ func _update_ranged(delta: float, field_hero: int) -> void:
 			goal = Vector2(_squad.get_front_point(_taunt_hero).x, _stop_y - get_radius())
 		_move(delta, goal)
 		return
+	_at_wall = true
 	_tick_ranged_attack(delta, -1)
 
 
@@ -367,3 +372,9 @@ func _attack_plank(delta: float, plank: ObstacleLayer.Plank) -> void:
 		_lunge_left -= delta
 		if _lunge_left <= 0.0:
 			queue_redraw()
+
+
+## 성벽(또는 성벽 위 영웅)을 공격하는 자리에 와 있는지. 성벽 위 영웅은 이런 몬스터를 쫓아가 친다.
+## 근접 몬스터는 성벽에 붙었을 때, 원거리 몬스터는 사거리에 들어와 멈춰서 성벽 쪽을 쏠 때.
+func is_attacking_wall() -> bool:
+	return _at_wall
