@@ -42,6 +42,7 @@ var pending_equip_tip: bool = false
 func _ready() -> void:
 	# 타이틀을 거치지 않고 탐색이나 디펜스 씬을 바로 실행해도(시험용) 맵 상태가 있게 한다.
 	_reset_run()
+	_setup_test_speed()
 
 
 ## 타이틀의 "새 게임": 처음부터 시작한다. 게임 시작은 탐색(튜토리얼)부터다.
@@ -631,3 +632,46 @@ func pick_up_items(cell: Vector2i) -> Array[String]:
 		run.dropped_cells.remove_at(i)
 		run.dropped_items.remove_at(i)
 	return names
+
+
+# --- 시험용 배속 ---------------------------------------------------------
+
+## 시험용 배속: F2로 1배속 ↔ 2배속을 바꾼다. 실행할 때 `-- --speed=2`를 붙이면 2배속으로 시작한다.
+## 게임 전체(디펜스, 탐색, 탐색 전투, 연출)의 시간이 함께 빨라진다 (Engine.time_scale).
+## 2배속일 때는 화면 오른쪽 아래에 "2배속"이 보인다. 완성 게임에는 넣지 않는 시험용 기능이다.
+const TEST_SPEED: float = 2.0
+var _speed_label: Label
+
+
+func _setup_test_speed() -> void:
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.layer = 100
+	add_child(layer)
+	_speed_label = Label.new()
+	_speed_label.text = "2배속 (F2)"
+	_speed_label.add_theme_font_size_override("font_size", 9)
+	_speed_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_speed_label.add_theme_constant_override("outline_size", 3)
+	_speed_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_speed_label.position = Vector2(4, 346)
+	_speed_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_speed_label)
+	var speed: float = 1.0
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--speed="):
+			speed = maxf(float(arg.get_slice("=", 1)), 0.1)
+	set_game_speed(speed)
+
+
+func set_game_speed(speed: float) -> void:
+	Engine.time_scale = speed
+	if _speed_label != null:
+		_speed_label.text = "%s배속 (F2)" % str(speed).trim_suffix(".0")
+		_speed_label.visible = not is_equal_approx(speed, 1.0)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_F2:
+		set_game_speed(1.0 if Engine.time_scale > 1.0 else TEST_SPEED)
+		get_viewport().set_input_as_handled()
