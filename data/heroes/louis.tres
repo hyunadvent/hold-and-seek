@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://scripts/effects/taunt_effect.gd" id="4_8foky"]
 [ext_resource type="Script" path="res://scripts/effects/shield_effect.gd" id="5_jhes5"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="6_vlfdm"]
+[ext_resource type="Resource" path="res://data/vfx/taunt.tres" id="8_vfx"]
+[ext_resource type="Resource" path="res://data/vfx/shield.tres" id="9_vfx"]
 
 [sub_resource type="Resource" id="Resource_f4yyq"]
 script = ExtResource("1_6gojq")
@@ -19,10 +21,12 @@ projectile_speed = 70.0
 
 [sub_resource type="Resource" id="Resource_djvgp"]
 script = ExtResource("4_8foky")
+vfx = ExtResource("8_vfx")
 taunt_range = 60.0
 
 [sub_resource type="Resource" id="Resource_46dvn"]
 script = ExtResource("5_jhes5")
+vfx = ExtResource("9_vfx")
 amount = 1500.0
 duration = 10.0
 
@@ -37,10 +41,12 @@ effects = Array[ExtResource("3_estf6")]([SubResource("Resource_djvgp"), SubResou
 
 [sub_resource type="Resource" id="Resource_kl1qd"]
 script = ExtResource("4_8foky")
+vfx = ExtResource("8_vfx")
 taunt_range = 50.0
 
 [sub_resource type="Resource" id="Resource_5cdcs"]
 script = ExtResource("5_jhes5")
+vfx = ExtResource("9_vfx")
 amount = 1500.0
 duration = 10.0
 
@@ -55,6 +61,7 @@ effects = Array[ExtResource("3_estf6")]([SubResource("Resource_kl1qd"), SubResou
 
 [sub_resource type="Resource" id="Resource_wrnph"]
 script = ExtResource("4_8foky")
+vfx = ExtResource("8_vfx")
 taunt_range = 50.0
 
 [sub_resource type="Resource" id="Resource_nfwq7"]
@@ -68,6 +75,7 @@ effects = Array[ExtResource("3_estf6")]([SubResource("Resource_wrnph")])
 
 [sub_resource type="Resource" id="Resource_kfjre"]
 script = ExtResource("4_8foky")
+vfx = ExtResource("8_vfx")
 taunt_range = 60.0
 
 [sub_resource type="Resource" id="Resource_i2y8f"]
@@ -81,6 +89,7 @@ effects = Array[ExtResource("3_estf6")]([SubResource("Resource_kfjre")])
 
 [sub_resource type="Resource" id="Resource_pyehh"]
 script = ExtResource("4_8foky")
+vfx = ExtResource("8_vfx")
 taunt_range = 50.0
 
 [sub_resource type="Resource" id="Resource_08jqv"]

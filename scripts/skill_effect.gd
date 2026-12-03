@@ -3,6 +3,9 @@ extends Resource
 ## 스킬 효과 부품의 바탕. 스킬 하나는 이 부품 여러 개와 그 수치로 정의한다.
 ## 새 효과 종류는 이 클래스를 이어받아 `scripts/effects/`에 만든다.
 
+## 이펙트 그림 (`data/vfx/`). 없으면 도형 반짝임으로 보인다. 어디에 어떤 크기로 놓는지는 부품마다 다르다.
+@export var vfx: SkillVfx
+
 
 ## 효과를 적용한다.
 func apply(_context: SkillContext) -> void:

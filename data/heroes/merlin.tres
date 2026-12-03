@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/skill_effect.gd" id="3_picwe"]
 [ext_resource type="Script" path="res://scripts/effects/area_damage_effect.gd" id="4_arb8c"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_udhta"]
+[ext_resource type="Resource" path="res://data/vfx/explosion.tres" id="6_vfx"]
 
 [sub_resource type="Resource" id="Resource_i50ni"]
 script = ExtResource("1_yt5a0")
@@ -20,6 +21,7 @@ script = ExtResource("4_arb8c")
 diameter = 40.0
 damage = 100.0
 element = 1
+vfx = ExtResource("6_vfx")
 
 [sub_resource type="Resource" id="Resource_ivdog"]
 script = ExtResource("2_hkpuq")
@@ -36,6 +38,7 @@ script = ExtResource("4_arb8c")
 diameter = 30.0
 damage = 130.0
 element = 1
+vfx = ExtResource("6_vfx")
 
 [sub_resource type="Resource" id="Resource_dpetr"]
 script = ExtResource("2_hkpuq")
@@ -52,6 +55,7 @@ script = ExtResource("4_arb8c")
 diameter = 30.0
 damage = 100.0
 element = 1
+vfx = ExtResource("6_vfx")
 
 [sub_resource type="Resource" id="Resource_7o5pr"]
 script = ExtResource("2_hkpuq")
@@ -67,6 +71,7 @@ script = ExtResource("4_arb8c")
 diameter = 40.0
 damage = 100.0
 element = 1
+vfx = ExtResource("6_vfx")
 
 [sub_resource type="Resource" id="Resource_nrade"]
 script = ExtResource("2_hkpuq")
@@ -82,6 +87,7 @@ script = ExtResource("4_arb8c")
 diameter = 30.0
 damage = 130.0
 element = 1
+vfx = ExtResource("6_vfx")
 
 [sub_resource type="Resource" id="Resource_4k52p"]
 script = ExtResource("2_hkpuq")

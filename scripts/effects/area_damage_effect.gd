@@ -14,7 +14,10 @@ func apply(context: SkillContext) -> void:
 		if context.point.distance_to(monster.get_center()) <= radius + monster.get_radius():
 			var top: Vector2 = monster.get_center() - Vector2(0.0, monster.get_radius())
 			context.fx.add_damage_number(top, monster.take_damage((damage + context.damage_bonus) * context.damage_multiplier, element, false))
-	context.fx.add_circle_flash(context.point, radius, Element.COLORS[element])
+	if vfx != null:
+		context.fx.add_vfx(context.point, radius, vfx)
+	else:
+		context.fx.add_circle_flash(context.point, radius, Element.COLORS[element])
 
 
 func get_aim_radius_px() -> float:

@@ -16,10 +16,18 @@ func apply(context: SkillContext) -> void:
 	match target:
 		Target.SELECTED:
 			if context.target_hero >= 0:
-				context.squad.heal(context.target_hero, amount)
+				_heal(context, context.target_hero)
 		Target.OTHERS:
 			for i: int in context.squad.count():
 				if i != context.target_hero:
-					context.squad.heal(i, amount)
+					_heal(context, i)
 		Target.SELF:
-			context.squad.heal(context.caster_index, amount)
+			_heal(context, context.caster_index)
+
+
+func _heal(context: SkillContext, hero_index: int) -> void:
+	if not context.squad.is_alive(hero_index):
+		return
+	context.squad.heal(hero_index, amount)
+	if vfx != null:
+		context.fx.add_vfx_on_hero(hero_index, vfx)

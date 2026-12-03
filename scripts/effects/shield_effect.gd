@@ -9,3 +9,5 @@ extends SkillEffect
 
 func apply(context: SkillContext) -> void:
 	context.squad.add_shield(context.caster_index, amount, duration)
+	if vfx != null:
+		context.fx.add_vfx_on_hero(context.caster_index, vfx)

@@ -21,7 +21,11 @@ func apply(context: SkillContext) -> void:
 		if closest.distance_to(center) <= half + monster.get_radius():
 			var top: Vector2 = monster.get_center() - Vector2(0.0, monster.get_radius())
 			context.fx.add_damage_number(top, monster.take_damage((damage + context.damage_bonus) * context.damage_multiplier, element, false))
-	context.fx.add_line_flash(from, to, maxf(get_line_width_px(), 1.0), Element.COLORS[element])
+	if vfx != null:
+		# 영웅 자리에서 그 방향으로 날아가는 그림 (피해는 쏘는 순간 들어간다).
+		context.fx.add_vfx_travel(from, to, vfx)
+	else:
+		context.fx.add_line_flash(from, to, maxf(get_line_width_px(), 1.0), Element.COLORS[element])
 
 
 func get_line_width_px() -> float:

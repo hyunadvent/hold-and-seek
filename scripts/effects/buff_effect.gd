@@ -15,5 +15,8 @@ extends SkillEffect
 
 func apply(context: SkillContext) -> void:
 	context.squad.add_buff(attack_bonus, skill_bonus, duration, context.caster_index)
-	context.fx.add_ring_flash(context.squad.get_body_rect(context.caster_index).get_center(),
-			400.0, Color(1.0, 0.85, 0.3))
+	if vfx != null:
+		context.fx.add_vfx_on_hero(context.caster_index, vfx)
+	else:
+		context.fx.add_ring_flash(context.squad.get_body_rect(context.caster_index).get_center(),
+				400.0, Color(1.0, 0.85, 0.3))

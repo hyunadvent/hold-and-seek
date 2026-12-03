@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillVfx" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/skill_vfx.gd" id="1_vfx"]
+[ext_resource type="Texture2D" path="res://assets/vfx/blood_path.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_vfx")
+texture = ExtResource("2_tex")
+frame_size = Vector2i(200, 40)
+columns = 2
+frames = 9
+fps = 15.0
+pivot = Vector2(184, 18)
+loop = true
+travel_speed = 600.0
+fade_time = 0.3

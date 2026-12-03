@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillVfx" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/skill_vfx.gd" id="1_vfx"]
+[ext_resource type="Texture2D" path="res://assets/vfx/radiant_light.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_vfx")
+texture = ExtResource("2_tex")
+frame_size = Vector2i(224, 176)
+columns = 6
+frames = 43
+fps = 15.0
+pivot = Vector2(112, 148)
+blast_radius = 75.0
+start_time = 0.4
+end_time = 2.2
+fade_time = 0.5

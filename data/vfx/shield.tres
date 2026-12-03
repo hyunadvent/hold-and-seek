@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillVfx" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/skill_vfx.gd" id="1_vfx"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shield.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_vfx")
+texture = ExtResource("2_tex")
+frame_size = Vector2i(88, 84)
+columns = 6
+frames = 36
+fps = 15.0
+pivot = Vector2(44, 68)
+loop = true
+end_time = 4.8
+fade_time = 0.6

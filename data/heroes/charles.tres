@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/skill_effect.gd" id="3_mye5u"]
 [ext_resource type="Script" path="res://scripts/effects/line_damage_effect.gd" id="4_4sdua"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_6x0uh"]
+[ext_resource type="Resource" path="res://data/vfx/blood_path.tres" id="7_vfx"]
 
 [sub_resource type="Resource" id="Resource_47bsi"]
 script = ExtResource("1_qidhe")
@@ -16,6 +17,7 @@ projectile_speed = 70.0
 
 [sub_resource type="Resource" id="Resource_5681s"]
 script = ExtResource("4_4sdua")
+vfx = ExtResource("7_vfx")
 width = 3.0
 damage = 300.0
 
@@ -30,6 +32,7 @@ effects = Array[ExtResource("3_mye5u")]([SubResource("Resource_5681s")])
 
 [sub_resource type="Resource" id="Resource_2rb0x"]
 script = ExtResource("4_4sdua")
+vfx = ExtResource("7_vfx")
 width = 1.0
 damage = 200.0
 
@@ -44,6 +47,7 @@ effects = Array[ExtResource("3_mye5u")]([SubResource("Resource_2rb0x")])
 
 [sub_resource type="Resource" id="Resource_hls2l"]
 script = ExtResource("4_4sdua")
+vfx = ExtResource("7_vfx")
 width = 1.0
 damage = 300.0
 

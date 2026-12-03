@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillVfx" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/skill_vfx.gd" id="1_vfx"]
+[ext_resource type="Texture2D" path="res://assets/vfx/taunt.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_vfx")
+texture = ExtResource("2_tex")
+frame_size = Vector2i(288, 208)
+columns = 6
+frames = 49
+fps = 15.0
+pivot = Vector2(144, 164)
+end_time = 1.6
+fade_time = 0.5
+hero_scale = 0.8

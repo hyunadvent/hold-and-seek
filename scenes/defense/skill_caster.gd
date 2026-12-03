@@ -24,6 +24,8 @@ const SELECT_PULSE_HZ: float = 2.0
 const SELECT_BOB_HZ: float = 1.5
 ## 방향 스킬 조준선 길이(px).
 const DIRECTION_PREVIEW_LENGTH: float = 1000.0
+## 영웅에게 붙이는 이펙트 그림(pixelfx)이 기준으로 삼는 사람 키(px). 영웅 키에 맞춰 늘이거나 줄인다.
+const HERO_VFX_HEIGHT: float = 38.0
 
 
 ## 스킬바 한 칸 (영웅 하나의 액티브 스킬).
@@ -206,6 +208,36 @@ func cancel_aim() -> void:
 func add_circle_flash(point: Vector2, radius: float, color: Color) -> void:
 	_flashes.append({"kind": "circle", "point": point, "radius": radius, "color": color,
 			"time": FLASH_TIME, "duration": FLASH_TIME})
+
+
+## 이펙트 그림 (SkillVfx): point에 놓고, 폭발 반지름이 radius(px)가 되게 크기를 맞춘다.
+func add_vfx(point: Vector2, radius: float, vfx: SkillVfx) -> void:
+	add_vfx_at(point, radius / vfx.blast_radius, vfx)
+
+
+## 이펙트 그림을 point에 크기 배율 size로 놓는다. delay초 뒤에 시작한다.
+func add_vfx_at(point: Vector2, size: float, vfx: SkillVfx, angle: float = 0.0, delay: float = 0.0) -> VfxSprite:
+	var sprite: VfxSprite = VfxSprite.new()
+	sprite.setup(vfx, point, size, angle, delay)
+	add_child(sprite)
+	return sprite
+
+
+## 영웅 발밑에 붙는 이펙트 그림 (버프, 치유, 보호막, 도발). 영웅이 움직이면 따라간다.
+func add_vfx_on_hero(hero_index: int, vfx: SkillVfx) -> void:
+	var feet: Callable = func() -> Vector2:
+		var body: Rect2 = _squad.get_body_rect(hero_index)
+		return Vector2(body.get_center().x, body.end.y)
+	var sprite: VfxSprite = add_vfx_at(feet.call(), vfx.hero_scale * _squad.get_body_rect(hero_index).size.y / HERO_VFX_HEIGHT, vfx)
+	sprite.follow = feet
+
+
+## 날아가는 이펙트 그림 (직선 스킬): from에서 to까지 vfx.travel_speed로 간다. 그림은 오른쪽을 보고 있다.
+func add_vfx_travel(from: Vector2, to: Vector2, vfx: SkillVfx) -> void:
+	var sprite: VfxSprite = add_vfx_at(from, vfx.hero_scale, vfx, from.angle_to_point(to))
+	var speed: float = maxf(vfx.travel_speed, 1.0)
+	sprite.velocity = from.direction_to(to) * speed
+	sprite.set_end_time(from.distance_to(to) / speed)
 
 
 func add_ring_flash(point: Vector2, radius: float, color: Color) -> void:

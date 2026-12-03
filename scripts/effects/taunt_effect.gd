@@ -12,4 +12,8 @@ func apply(context: SkillContext) -> void:
 	for monster: Monster in context.monsters:
 		if context.origin.distance_to(monster.get_center()) <= reach + monster.get_radius():
 			monster.taunt(context.caster_index)
-	context.fx.add_ring_flash(context.origin, reach, Color(1.0, 0.4, 0.3))
+	if vfx != null:
+		# 루이 발밑에서 퍼지는 충격파. 크기는 그림의 기본 크기(vfx.hero_scale)로 둔다 (사거리는 화면보다 넓을 수 있다).
+		context.fx.add_vfx_on_hero(context.caster_index, vfx)
+	else:
+		context.fx.add_ring_flash(context.origin, reach, Color(1.0, 0.4, 0.3))

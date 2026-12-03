@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillVfx" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/skill_vfx.gd" id="1_vfx"]
+[ext_resource type="Texture2D" path="res://assets/vfx/explosion.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_vfx")
+texture = ExtResource("2_tex")
+frame_size = Vector2i(300, 240)
+columns = 9
+frames = 82
+fps = 15.0
+pivot = Vector2(150, 196)
+blast_radius = 78.0
+end_time = 2.4
+fade_time = 0.6

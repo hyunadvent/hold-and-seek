@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/skill_effect.gd" id="3_e8rb5"]
 [ext_resource type="Script" path="res://scripts/effects/heal_effect.gd" id="4_d3vi4"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_bl17o"]
+[ext_resource type="Resource" path="res://data/vfx/heal.tres" id="7_vfx"]
 
 [sub_resource type="Resource" id="Resource_tgsl7"]
 script = ExtResource("1_33ewp")
@@ -18,10 +19,12 @@ projectile_speed = 70.0
 
 [sub_resource type="Resource" id="Resource_vhh14"]
 script = ExtResource("4_d3vi4")
+vfx = ExtResource("7_vfx")
 amount = 500.0
 
 [sub_resource type="Resource" id="Resource_w5pmy"]
 script = ExtResource("4_d3vi4")
+vfx = ExtResource("7_vfx")
 amount = 200.0
 target = 1
 
@@ -36,10 +39,12 @@ effects = Array[ExtResource("3_e8rb5")]([SubResource("Resource_vhh14"), SubResou
 
 [sub_resource type="Resource" id="Resource_aajoc"]
 script = ExtResource("4_d3vi4")
+vfx = ExtResource("7_vfx")
 amount = 300.0
 
 [sub_resource type="Resource" id="Resource_dcns3"]
 script = ExtResource("4_d3vi4")
+vfx = ExtResource("7_vfx")
 amount = 200.0
 target = 1
 
@@ -54,6 +59,7 @@ effects = Array[ExtResource("3_e8rb5")]([SubResource("Resource_aajoc"), SubResou
 
 [sub_resource type="Resource" id="Resource_1ajgm"]
 script = ExtResource("4_d3vi4")
+vfx = ExtResource("7_vfx")
 amount = 300.0
 
 [sub_resource type="Resource" id="Resource_cxoaf"]
@@ -67,6 +73,7 @@ effects = Array[ExtResource("3_e8rb5")]([SubResource("Resource_1ajgm")])
 
 [sub_resource type="Resource" id="Resource_gkb38"]
 script = ExtResource("4_d3vi4")
+vfx = ExtResource("7_vfx")
 amount = 500.0
 
 [sub_resource type="Resource" id="Resource_g3r34"]
@@ -80,6 +87,7 @@ effects = Array[ExtResource("3_e8rb5")]([SubResource("Resource_gkb38")])
 
 [sub_resource type="Resource" id="Resource_sp8q0"]
 script = ExtResource("4_d3vi4")
+vfx = ExtResource("7_vfx")
 amount = 300.0
 
 [sub_resource type="Resource" id="Resource_f4t4i"]
