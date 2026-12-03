@@ -11,6 +11,8 @@ extends Resource
 enum Targeting { POINT, INSTANT, HERO, DIRECTION }
 
 @export var display_name: String = ""
+## 스킬 버튼에 보일 16x16 아이콘. 없으면 글자만 보인다.
+@export var icon: Texture2D
 ## 스킬바 설명에 보일 짧은 설명.
 @export_multiline var description: String = ""
 @export var targeting: Targeting = Targeting.POINT

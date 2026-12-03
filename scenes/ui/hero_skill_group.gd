@@ -52,6 +52,7 @@ func setup(hero_index: int, hero: HeroData, caster: SkillCaster, _rules: HeroRul
 		if slot.skill.description != "":
 			tip += "\n" + slot.skill.description
 		_button.tooltip_text = tip
+		_button.icon = slot.skill.icon
 	else:
 		_stage_label.text = "Lv%d" % hero.level
 		_auto_toggle.hide()
@@ -116,7 +117,8 @@ func _refresh() -> void:
 
 func _build_item_button(hero_index: int) -> void:
 	_item_button = Button.new()
-	_item_button.custom_minimum_size = Vector2(60, 13)
+	# 높이 18: 16x16 아이콘이 줄지 않고 들어간다.
+	_item_button.custom_minimum_size = Vector2(60, 18)
 	_item_button.focus_mode = Control.FOCUS_NONE
 	_item_button.add_theme_font_size_override("font_size", 7)
 	_item_button.pressed.connect(func() -> void: _caster.request_aim(_hero_index, true))
@@ -124,6 +126,7 @@ func _build_item_button(hero_index: int) -> void:
 	var slot: SkillCaster.Slot = _caster.get_item_slot(hero_index)
 	_item_button.visible = slot != null
 	if slot != null:
+		_item_button.icon = slot.skill.icon
 		_item_button.tooltip_text = "%s (장비 아이템 스킬)\n%s\n단축키: %d 누른 뒤 스페이스" % [slot.skill.display_name, slot.skill.description, hero_index + 1]
 
 

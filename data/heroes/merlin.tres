@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/effects/area_damage_effect.gd" id="4_arb8c"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_udhta"]
 [ext_resource type="Resource" path="res://data/vfx/explosion.tres" id="6_vfx"]
+[ext_resource type="Texture2D" path="res://assets/icons/skills/explosion.png" id="20_icon"]
 
 [sub_resource type="Resource" id="Resource_i50ni"]
 script = ExtResource("1_yt5a0")
@@ -26,6 +27,7 @@ vfx = ExtResource("6_vfx")
 [sub_resource type="Resource" id="Resource_ivdog"]
 script = ExtResource("2_hkpuq")
 display_name = "익스플로젼"
+icon = ExtResource("20_icon")
 description = "진화 (부여효과 1): 원형 범위 40, 3초 안에 두 번 연속 사용"
 cooldown = 15.0
 cast_range = 70.0
@@ -43,6 +45,7 @@ vfx = ExtResource("6_vfx")
 [sub_resource type="Resource" id="Resource_dpetr"]
 script = ExtResource("2_hkpuq")
 display_name = "익스플로젼"
+icon = ExtResource("20_icon")
 description = "진화 (부여효과 2): 데미지 130, 3초 안에 두 번 연속 사용"
 cooldown = 15.0
 cast_range = 70.0
@@ -60,6 +63,7 @@ vfx = ExtResource("6_vfx")
 [sub_resource type="Resource" id="Resource_7o5pr"]
 script = ExtResource("2_hkpuq")
 display_name = "익스플로젼"
+icon = ExtResource("20_icon")
 description = "화속성 광역 공격 (원형 범위 30), 데미지 100, 사거리 70"
 cooldown = 15.0
 cast_range = 70.0
@@ -76,6 +80,7 @@ vfx = ExtResource("6_vfx")
 [sub_resource type="Resource" id="Resource_nrade"]
 script = ExtResource("2_hkpuq")
 display_name = "익스플로젼"
+icon = ExtResource("20_icon")
 description = "부여효과 1: 원형 범위 40"
 cooldown = 15.0
 cast_range = 70.0
@@ -92,6 +97,7 @@ vfx = ExtResource("6_vfx")
 [sub_resource type="Resource" id="Resource_4k52p"]
 script = ExtResource("2_hkpuq")
 display_name = "익스플로젼"
+icon = ExtResource("20_icon")
 description = "부여효과 2: 데미지 130"
 cooldown = 15.0
 cast_range = 70.0

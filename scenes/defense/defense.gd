@@ -895,11 +895,13 @@ func _refresh_scroll_button() -> void:
 			var skill: SkillData = scrolls[i].skill
 			button.text = skill.display_name if i > 0 else "%s
 Q" % skill.display_name
+			button.icon = skill.icon
 			button.disabled = false
 			button.tooltip_text = skill.description
 			button.modulate = Color(1.0, 0.9, 0.4) if _caster.is_aiming_slot(scrolls[i]) else Color.WHITE
 		else:
 			button.text = "-"
+			button.icon = null
 			button.disabled = true
 			button.tooltip_text = "빈 칸 (룰렛으로 스크롤을 얻으면 들어온다)"
 			button.modulate = Color.WHITE

@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="6_vlfdm"]
 [ext_resource type="Resource" path="res://data/vfx/taunt.tres" id="8_vfx"]
 [ext_resource type="Resource" path="res://data/vfx/shield.tres" id="9_vfx"]
+[ext_resource type="Texture2D" path="res://assets/icons/skills/taunt.png" id="20_icon"]
 
 [sub_resource type="Resource" id="Resource_f4yyq"]
 script = ExtResource("1_6gojq")
@@ -33,6 +34,7 @@ duration = 10.0
 [sub_resource type="Resource" id="Resource_yayrv"]
 script = ExtResource("2_0to8a")
 display_name = "도발의 함성"
+icon = ExtResource("20_icon")
 description = "진화 (부여효과 1): 사거리 60 + 10초간 체력 1500 추가"
 targeting = 1
 cooldown = 20.0
@@ -53,6 +55,7 @@ duration = 10.0
 [sub_resource type="Resource" id="Resource_ncly1"]
 script = ExtResource("2_0to8a")
 display_name = "도발의 함성"
+icon = ExtResource("20_icon")
 description = "진화 (부여효과 2): 쿨타임 15초 + 10초간 체력 1500 추가"
 targeting = 1
 cooldown = 15.0
@@ -67,6 +70,7 @@ taunt_range = 50.0
 [sub_resource type="Resource" id="Resource_nfwq7"]
 script = ExtResource("2_0to8a")
 display_name = "도발의 함성"
+icon = ExtResource("20_icon")
 description = "사거리 50 안의 몬스터들이 루이 쪽으로 온다"
 targeting = 1
 cooldown = 20.0
@@ -81,6 +85,7 @@ taunt_range = 60.0
 [sub_resource type="Resource" id="Resource_i2y8f"]
 script = ExtResource("2_0to8a")
 display_name = "도발의 함성"
+icon = ExtResource("20_icon")
 description = "부여효과 1: 사거리 60"
 targeting = 1
 cooldown = 20.0
@@ -95,6 +100,7 @@ taunt_range = 50.0
 [sub_resource type="Resource" id="Resource_08jqv"]
 script = ExtResource("2_0to8a")
 display_name = "도발의 함성"
+icon = ExtResource("20_icon")
 description = "부여효과 2: 쿨타임 15초"
 targeting = 1
 cooldown = 15.0

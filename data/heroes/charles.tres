@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/effects/line_damage_effect.gd" id="4_4sdua"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_6x0uh"]
 [ext_resource type="Resource" path="res://data/vfx/blood_path.tres" id="7_vfx"]
+[ext_resource type="Texture2D" path="res://assets/icons/skills/blood_path.png" id="20_icon"]
 
 [sub_resource type="Resource" id="Resource_47bsi"]
 script = ExtResource("1_qidhe")
@@ -24,6 +25,7 @@ damage = 300.0
 [sub_resource type="Resource" id="Resource_22vy3"]
 script = ExtResource("2_4blm5")
 display_name = "피의 길"
+icon = ExtResource("20_icon")
 description = "진화: 너비 3 (데미지 300, 쿨타임 25초)"
 targeting = 3
 cooldown = 25.0
@@ -39,6 +41,7 @@ damage = 200.0
 [sub_resource type="Resource" id="Resource_t06uc"]
 script = ExtResource("2_4blm5")
 display_name = "피의 길"
+icon = ExtResource("20_icon")
 description = "영웅 자리에서 고른 방향으로 화면 끝까지, 너비 1, 데미지 200"
 targeting = 3
 cooldown = 30.0
@@ -54,6 +57,7 @@ damage = 300.0
 [sub_resource type="Resource" id="Resource_ss5jy"]
 script = ExtResource("2_4blm5")
 display_name = "피의 길"
+icon = ExtResource("20_icon")
 description = "부여효과: 데미지 300, 쿨타임 25초"
 targeting = 3
 cooldown = 25.0
