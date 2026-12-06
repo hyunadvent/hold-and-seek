@@ -96,30 +96,39 @@ const FRONT = [
   '......onlnnlno......', // 22  옷자락 아래 다리: 가운데 어두운 두 칸이 다리 사이 (오른쪽 모습처럼 너비가 이어진다)
   '......oo.oo.oo......', // 23  발 자리: 8, 11
 ];
-// 뒤: 머리카락만 보이고 넥타이가 없다. 지팡이 쥔 손이 화면 오른쪽 (앞의 반대).
+// 뒤: 앞과 같은 틀(가운데 x 9.5, 머리 12칸)을 뒤에서 본 모습. 머리카락만 보이고 넥타이·옷깃 트임이 없다.
+// 몸통은 앞을 좌우로 뒤집은 것: 늘어뜨린 팔이 화면 왼쪽, 지팡이 쥔 손이 화면 오른쪽.
 const BACK = [
-  '........ooooo.......', // 4
-  '......oojhhhhoo.....', // 5
-  '.....ohhhjhhhhho....', // 6
-  '....ohHhhhhjhhHho...', // 7
-  '....ojhhjhhhhjhho...', // 8
-  '....ojhjhhHhjhhjo...', // 9
-  '....ojjhjhhhjhjjo...', // 10
-  '....ojhjjjhjjjhjo...', // 11
-  '....ojjjhjjjhjjjo...', // 12
-  '....oojjjhjjjhjoo...', // 13
-  '.....oojjjjjjjoo....', // 14
-  '.......ooojooo......', // 15
-  ...RIGHT.slice(12).map((r) => r.replace(/[hj]/g, 'm')), // 16~23 (넥타이 대신 검은 옷)  발 자리: 9, 12
+  '........oooo........', // 4
+  '......oohhhhoo......', // 5
+  '.....ohhhjhhjho.....', // 6
+  '....ohhHhhhhHhho....', // 7
+  '....ojhhhhhhhhjo....', // 8
+  '....ojhhjhhjhhjo....', // 9
+  '....ojhjhhhhjhjo....', // 10
+  '....ojjhjhhjhjjo....', // 11
+  '....ojjjhjjhjjjo....', // 12
+  '....oojjjhhjjjoo....', // 13
+  '.....oojjjjjjoo.....', // 14
+  '.......oojjoo.......', // 15  목덜미 머리카락
+  '......onmllmno......', // 16
+  '.....onnmmmmnno.....', // 17
+  '....ommonmmnommo....', // 18
+  '....osuonnnnommo....', // 19  왼쪽(화면) 손
+  '....ostonllnomoo....', // 20
+  '.....oonnllnnoo.....', // 21
+  '......onlnnlno......', // 22
+  '......oo.oo.oo......', // 23  발 자리: 8, 11
 ];
 const BODY = { front: FRONT, right: RIGHT, back: BACK };
-const FEET = { front: [8, 11], right: [9, 12], back: [9, 12] };
+const FEET = { front: [8, 11], right: [9, 12], back: [8, 11] };
 const SHADOW = ['.....c.........c....', '.....ccccccccccc....', '...ccccccccccccccc..', '....ccccccccccccc...', '......ccccccccc.....']; // 23~27줄 (초안)
 
 // 발: 옷자락 아래 1칸. lift인 발은 옷 속에 들어가 보이지 않는다 (그 자리는 윤곽).
 // 발 아래(24줄): 보통 윤곽. 오른쪽 모습은 초안 그대로 앞쪽 발이 한 칸 더 내려오고(회색), 둘레 윤곽이 빗살처럼 놓인다.
-const FOOT_BELOW = { right: ['o', 'l'] };
-const UNDER = { right: [7, 11, 13] };
+// 앞·뒤: 두 발 모두 한 칸 더 내려오고(회색), 발 사이와 바깥에 윤곽 (오른쪽 모습의 앞쪽 발과 같은 모양).
+const FOOT_BELOW = { right: ['o', 'l'], front: ['l', 'l'], back: ['l', 'l'] };
+const UNDER = { right: [7, 11, 13], front: [7, 9, 10, 12], back: [7, 9, 10, 12] };
 function feet(g, dir, lift = []) {
   const F = blank();
   FEET[dir].forEach((x, i) => putL(F, x, 23, lift.includes(i) ? 'o' : 'n'));
@@ -181,7 +190,7 @@ function arm(g, sx, sy, gx, gy, hs) {
 const BASE = {
   front: { shoulder: [5, 18], grip: [2, 19], tip: [0, -7], side: -1, hs: -1 },
   right: { shoulder: [15, 18], grip: [17, 18], tip: [0, -7], side: 1, hs: 1 },
-  back: { shoulder: [15, 18], grip: [17, 18], tip: [0, -7], side: 1, hs: 1 },
+  back: { shoulder: [14, 18], grip: [17, 19], tip: [0, -7], side: 1, hs: 1 },
 };
 function pose(dir, o = {}) {
   const d = dir === 'left' ? 'right' : dir;
