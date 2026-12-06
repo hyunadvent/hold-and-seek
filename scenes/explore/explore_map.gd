@@ -121,9 +121,10 @@ const FOREST_STONE_MID: Color = Color("b8ada3")
 const FOREST_STONE_DARK: Color = Color("7a7a66")
 const FOREST_OUTLINE: Color = Color("293d47")
 const FOREST_FLOWERS: Array[Color] = [Color("fff5eb"), Color("f08cb4"), Color("ffe047"), Color("8cb4ff")]
+## 물가 타일 16종 (tools/explore_map/lake_tiles.js가 만든다). 칸 네 개의 가운데에 놓이고, 번호는 네 모서리 칸이
+## 호수인지로 정한다 (왼쪽 위 1 + 오른쪽 위 2 + 왼쪽 아래 4 + 오른쪽 아래 8). 물이 아닌 곳은 투명하다.
+const LAKE_SHORE_SHEET: Texture2D = preload("res://assets/tiles/mercana_forest/lake_shore.png")
 ## 둥근 모서리의 띠 (바깥 = 풀밭 쪽부터 두께, 색은 [풀밭, 띠들, 안쪽 땅]). 직선 가장자리 띠와 같은 순서다.
-const LAKE_EDGE: Array[int] = [1, 4, 1]
-const LAKE_EDGE_COLORS: Array[Color] = [FOREST_GRASS, FOREST_GRASS_DARK, FOREST_STONE_MID, FOREST_OUTLINE, FOREST_WATER]
 const ROCK_EDGE: Array[int] = [1, 1, 1]
 const ROCK_EDGE_COLORS: Array[Color] = [FOREST_GRASS, FOREST_GRASS_DARK, FOREST_OUTLINE, FOREST_STONE_DARK, FOREST_STONE_MID]
 const ROAD_EDGE: Array[int] = [2, 1]
@@ -392,6 +393,7 @@ func _draw() -> void:
 				_draw_terrain(cell, rect)
 				if _map.region_at(cell) != REGION_FOREST:
 					draw_rect(rect, COLOR_GRID, false, 1.0)
+	_draw_lake_shores(first, last)
 	# 메르카나의 숲의 나무·바위 같은 물체: 땅을 다 그린 뒤 위 줄부터 그려서 아래 줄 물체가 앞에 보이게 한다
 	# (물체가 칸 위·옆으로 넘쳐도 땅에 덮이지 않는다).
 	for y: int in range(first.y, last.y + 2):
@@ -550,20 +552,6 @@ func _draw_terrain(cell: Vector2i, rect: Rect2) -> void:
 func _draw_forest_ground(cell: Vector2i, rect: Rect2, terrain: int, h: int) -> void:
 	var p: Vector2 = rect.position
 	match terrain:
-		ExploreMapData.Terrain.LAKE:
-			# 물은 한 색이다 (물가에서 먼 칸을 짙게 했더니 칸 모양 그대로 네모로 나뉘어 보였다).
-			draw_rect(rect, FOREST_WATER)
-			# 물결
-			var shift: float = fposmod(_time * 5.0 + (cell.x * 7 + cell.y * 3), 22.0)
-			draw_rect(Rect2(p + Vector2(shift, 9), Vector2(6, 1)), FOREST_WATER_LIGHT)
-			draw_rect(Rect2(p + Vector2(fposmod(shift + 11.0, 22.0) + 4, 22), Vector2(5, 1)), FOREST_WATER_LIGHT)
-			# 물가: 물이 아닌 쪽에 돌 테두리 (타일 그림의 돌 물가처럼)
-			var lake: int = ExploreMapData.Terrain.LAKE
-			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				if _map.terrain_at(cell + side) == lake:
-					continue
-				_draw_stone_rim(p, side, h)
-			_draw_round_corners(cell, p, "lake", [lake], LAKE_EDGE, LAKE_EDGE_COLORS, 12)
 		ExploreMapData.Terrain.ROAD:
 			draw_rect(rect, FOREST_DIRT)
 			var road: int = ExploreMapData.Terrain.ROAD
@@ -628,28 +616,40 @@ func _draw_forest_rock_edges(cell: Vector2i, p: Vector2) -> void:
 	_draw_round_corners(cell, p, "rock", rocky, ROCK_EDGE, ROCK_EDGE_COLORS, 10)
 
 
-## 호숫가 돌 테두리: side 쪽 가장자리에 돌을 한 줄 쌓는다.
-func _draw_stone_rim(p: Vector2, side: Vector2i, h: int) -> void:
-	draw_rect(_side_rect(p, side, 6.0), FOREST_OUTLINE)
-	var band: Rect2 = _side_rect(p, side, 5.0)
-	draw_rect(band, FOREST_STONE_MID)
-	# 돌 한 개씩: 4~6px 마다 밝은 윗면과 이음매
-	var along_x: bool = side.y != 0
-	var length: float = 32.0
-	var at: float = float(h % 3)
-	var i: int = 0
-	while at < length:
-		var size: float = 4.0 + float((h >> i) % 3)
-		var stone: Rect2
-		if along_x:
-			stone = Rect2(Vector2(p.x + at, band.position.y + 1.0), Vector2(size - 1.0, 2.0))
-		else:
-			stone = Rect2(Vector2(band.position.x + 1.0, p.y + at), Vector2(2.0, size - 1.0))
-		draw_rect(stone, FOREST_STONE_LIGHT)
-		at += size
-		i += 1
-	# 땅 쪽 바깥 줄은 풀
-	draw_rect(_side_rect(p, side, 1.0), FOREST_GRASS_DARK)
+## 메르카나의 숲 호수: 칸 네 개의 가운데마다 물가 타일을 놓아 물가가 칸 모양이 아닌 곡선이 되게 한다.
+## 호수 칸의 땅은 풀밭으로 그려 두고(_draw_forest_ground), 그 위에 물과 돌 물가를 덮는다. 안개는 나중에 위에 덮인다.
+func _draw_lake_shores(first: Vector2i, last: Vector2i) -> void:
+	var size: float = float(_map.cell_size)
+	for y: int in range(first.y - 1, last.y + 1):
+		for x: int in range(first.x - 1, last.x + 1):
+			var index: int = 0
+			for k: int in 4:
+				if _is_forest_lake(Vector2i(x + k % 2, y + k / 2)):
+					index |= 1 << k
+			if index == 0:
+				continue
+			var at: Vector2 = Vector2(x, y) * size + Vector2(size, size) * 0.5
+			draw_texture_rect_region(LAKE_SHORE_SHEET, Rect2(at, Vector2(32, 32)), Rect2(index * 32, 0, 32, 32))
+	# 물결: 둘레가 모두 물인 칸에만 (물가 돌에 겹치지 않게)
+	for y: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			var cell: Vector2i = Vector2i(x, y)
+			if not _is_forest_lake(cell) or not GameState.is_revealed(cell):
+				continue
+			var open: bool = true
+			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				if not _is_forest_lake(cell + side):
+					open = false
+			if not open:
+				continue
+			var p: Vector2 = Vector2(cell) * size
+			var shift: float = fposmod(_time * 5.0 + (x * 7 + y * 3), 22.0)
+			draw_rect(Rect2(p + Vector2(shift, 9), Vector2(6, 1)), FOREST_WATER_LIGHT)
+			draw_rect(Rect2(p + Vector2(fposmod(shift + 11.0, 22.0) + 4, 22), Vector2(5, 1)), FOREST_WATER_LIGHT)
+
+
+func _is_forest_lake(cell: Vector2i) -> bool:
+	return _map.has_cell(cell) and _map.terrain_at(cell) == ExploreMapData.Terrain.LAKE and _map.region_at(cell) == REGION_FOREST
 
 
 ## 둥근 모서리: 같은 땅이 아닌 쪽 가장자리 띠(직선)가 만나는 모서리를 곡선으로 다듬는다.
