@@ -359,8 +359,8 @@ func _update_on_wall(i: int, delta: float) -> void:
 
 
 func _draw() -> void:
-	FortressArt.draw_forest(self)
 	FortressArt.draw_field(self)
+	FortressArt.draw_forest(self)
 	FortressArt.draw_wall(self, _time)
 	_draw_ladders()
 	_draw_heroes()

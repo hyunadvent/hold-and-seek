@@ -68,8 +68,8 @@ const COLOR_PATH_SEAM: Color = Color("7a7a66")
 const BANNER_X: Array[int] = [168, 472]
 
 ## 숲 줄: 나무 발 높이 간격과 가로 간격 (px).
-const FOREST_ROW_STEP: int = 13
-const FOREST_TREE_STEP: int = 19
+const FOREST_ROW_STEP: int = 11
+const FOREST_TREE_STEP: int = 15
 
 
 static func _hash(x: int, y: int, salt: int = 0) -> int:
@@ -78,17 +78,34 @@ static func _hash(x: int, y: int, salt: int = 0) -> int:
 	return absi(h ^ (h >> 16))
 
 
-## 위쪽 숲 (몬스터가 나오는 곳): 풀밭 위에 숲 타일 그림의 나무를 빽빽하게, 위 줄부터 그려 아래 줄이 앞에 온다.
+## 숲 아래 가장자리 (사용자 요청: 일자로 끊기지 않게): 나무 발이 이 높이까지 온다. 크기가 다른 물결 셋을 겹쳐
+## 숲이 들판 쪽으로 불쑥 나오거나 들어간다. [임시] 높이 FIELD_TOP + 8, 물결 폭 ±약 18px.
+static func forest_edge_y(x: float) -> float:
+	return Battlefield.FIELD_TOP + 8.0 + 9.0 * sin(x * 0.019 + 1.3) + 6.0 * sin(x * 0.053 + 0.4) + 3.0 * sin(x * 0.131 + 2.2)
+
+
+## 위쪽 숲 (몬스터가 나오는 곳): 숲 타일 그림의 나무를 빽빽하게, 위 줄부터 그려 아래 줄이 앞에 온다.
+## 들판(draw_field)을 먼저 그린 뒤 그린다 (가장자리 나무가 들판 위로 나오므로).
+## 줄마다 가로로 엇갈리고 나무마다 조금씩 비켜 서서 줄지어 심은 것처럼 보이지 않게 한다.
+## 아래 가장자리(forest_edge_y)는 구불구불하고, 가장자리 가까이는 듬성듬성하며, 그 앞 들판에 나무가 드문드문 나와 선다.
 static func draw_forest(canvas: CanvasItem) -> void:
 	var width: int = Battlefield.SCREEN_WIDTH
 	canvas.draw_rect(Rect2(0, Battlefield.FOREST_TOP, width, Battlefield.FIELD_TOP - Battlefield.FOREST_TOP), ForestTiles.GRASS)
 	var row: int = 0
-	for feet_y: int in range(Battlefield.FOREST_TOP + 12, Battlefield.FIELD_TOP + 4, FOREST_ROW_STEP):
-		var shift: int = (row % 2) * 6
-		for x: int in range(-8 + shift, width + 8, FOREST_TREE_STEP):
+	for feet_y: int in range(Battlefield.FOREST_TOP + 12, Battlefield.FIELD_TOP + 52, FOREST_ROW_STEP):
+		var shift: int = _hash(row, 5, 3) % FOREST_TREE_STEP
+		for x: int in range(-12 + shift, width + 12, FOREST_TREE_STEP):
 			var h: int = _hash(x, feet_y)
+			var foot: Vector2 = Vector2(x + (h >> 5) % 9 - 4, feet_y + (h >> 9) % 5 - 2)
+			var edge: float = forest_edge_y(foot.x)
 			var tree: Rect2i = ForestTiles.TREES[h % ForestTiles.TREES.size()]
-			var foot: Vector2 = Vector2(x + (h >> 5) % 5 - 2, feet_y + (h >> 9) % 3)
+			if foot.y > edge + 2.0:
+				# 숲 앞 들판: 가장자리에서 30px 안쪽에 가끔 작은 나무가 혼자 선다.
+				if foot.y > edge + 30.0 or (h >> 13) % 100 >= 7:
+					continue
+				tree = ForestTiles.PINE_SMALL if (h >> 3) % 2 == 0 else ForestTiles.TREE_OAK
+			elif foot.y > edge - 8.0 and (h >> 13) % 100 < 30:
+				continue
 			canvas.draw_texture_rect_region(ForestTiles.SHEET,
 					Rect2(foot - Vector2(tree.size.x * 0.5, tree.size.y).round(), tree.size), tree)
 		row += 1
