@@ -305,11 +305,22 @@ func _open_hero_pick(slot: int) -> void:
 	for k: int in _hero_setup.get_unplaced():
 		var hero: HeroData = config.heroes[k]
 		var line: HBoxContainer = HBoxContainer.new()
-		var swatch: ColorRect = ColorRect.new()
-		swatch.color = hero.color
-		swatch.custom_minimum_size = Vector2(8, 8)
-		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(swatch)
+		if hero.portrait != null:
+			# 얼굴 그림 (16x16을 2배로, 픽셀이 고르게)
+			var face: TextureRect = TextureRect.new()
+			face.texture = hero.portrait
+			face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			face.custom_minimum_size = Vector2(32, 32)
+			face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.add_child(face)
+		else:
+			var swatch: ColorRect = ColorRect.new()
+			swatch.color = hero.color
+			swatch.custom_minimum_size = Vector2(8, 8)
+			swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.add_child(swatch)
 		var pick: Button = Button.new()
 		pick.text = "%s (%s Lv%d)" % [hero.display_name, hero.role, hero.level]
 		pick.focus_mode = Control.FOCUS_NONE
