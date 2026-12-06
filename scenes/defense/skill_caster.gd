@@ -250,10 +250,11 @@ func add_vfx_at(point: Vector2, size: float, vfx: SkillVfx, angle: float = 0.0, 
 
 ## 영웅 발밑에 붙는 이펙트 그림 (버프, 치유, 보호막, 도발). 영웅이 움직이면 따라간다.
 func add_vfx_on_hero(hero_index: int, vfx: SkillVfx) -> void:
+	# 영웅 그림의 발밑과 키에 맞춘다 (그림이 없으면 몸 사각형).
 	var feet: Callable = func() -> Vector2:
-		var body: Rect2 = _squad.get_body_rect(hero_index)
-		return Vector2(body.get_center().x, body.end.y)
-	var sprite: VfxSprite = add_vfx_at(feet.call(), vfx.hero_scale * _squad.get_body_rect(hero_index).size.y / HERO_VFX_HEIGHT, vfx)
+		return _squad.get_vfx_anchor(hero_index)["feet"]
+	var height: float = float(_squad.get_vfx_anchor(hero_index)["height"])
+	var sprite: VfxSprite = add_vfx_at(feet.call(), vfx.hero_scale * height / HERO_VFX_HEIGHT, vfx)
 	sprite.follow = feet
 
 

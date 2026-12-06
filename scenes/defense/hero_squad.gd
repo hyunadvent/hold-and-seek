@@ -260,17 +260,19 @@ func _update_buff_auras() -> void:
 			sprite.set_end_time(INF)
 			add_child(sprite)
 			_buff_auras[i] = sprite
-		# 영웅 그림이 있으면 그림의 발밑과 크기에, 없으면 몸 사각형에 맞춘다.
-		var height: float = 0.0
-		if _heroes[i].data.sprite_frames != null:
-			var anchor: Dictionary = get_sprite_anchor(i)
-			sprite.position = anchor["feet"]
-			height = HERO_SPRITE_HEIGHT * float(anchor["scale"])
-		else:
-			var body: Rect2 = get_body_rect(i)
-			sprite.position = Vector2(body.get_center().x, body.end.y)
-			height = body.size.y
-		sprite.scale = Vector2.ONE * vfx.hero_scale * height / BUFF_VFX_HEIGHT
+		var anchor: Dictionary = get_vfx_anchor(i)
+		sprite.position = anchor["feet"]
+		sprite.scale = Vector2.ONE * vfx.hero_scale * float(anchor["height"]) / BUFF_VFX_HEIGHT
+
+
+## 영웅 몸에 붙는 이펙트를 놓는 곳: {"feet": 발밑, "height": 보이는 키(px)}.
+## 영웅 그림이 있으면 그림의 발밑과 키에, 없으면 몸 사각형에 맞춘다 (버프 기운, 치유·보호막 그림).
+func get_vfx_anchor(hero_index: int) -> Dictionary:
+	if _heroes[hero_index].data.sprite_frames != null:
+		var anchor: Dictionary = get_sprite_anchor(hero_index)
+		return { "feet": anchor["feet"], "height": HERO_SPRITE_HEIGHT * float(anchor["scale"]) }
+	var body: Rect2 = get_body_rect(hero_index)
+	return { "feet": Vector2(body.get_center().x, body.end.y), "height": body.size.y }
 
 
 ## 영웅 그림이 놓인 곳: {"feet": 발밑, "scale": 그림 배율}. 탐색 전투는 따로 정한다 (BattleSquad).
