@@ -42,9 +42,12 @@ const SHEET_HAY: Rect2i = Rect2i(140, 410, 18, 11)
 const SHEET_RUBBLE: Rect2i = Rect2i(158, 410, 22, 12)
 const SHEET_RUBBLE_SMALL: Rect2i = Rect2i(180, 410, 12, 7)
 
-## 성벽 세로 배치: 흉벽 12px, 통로 34px, 안쪽 벽 10px (WALL_TOP 248 ~ WALL_BOTTOM 304).
+## 성벽 세로 배치: 흉벽 12px, 통로 34px, 안쪽 벽 10px (WALL_TOP 248 ~ WALL_BOTTOM 304). 안쪽 벽 그림은 INNER_EXTRA만큼 더 내려 그린다.
 const PARAPET_HEIGHT: int = 12
 const WALKWAY_HEIGHT: int = 34
+## 안쪽 벽을 WALL_BOTTOM 아래로 더 그리는 높이 (그림만. 판정은 WALL_BOTTOM 그대로). [임시] 안뜰 물건(맨 위 y 312)을 가리지 않는 8px.
+const INNER_EXTRA: int = 8
+const COLOR_INNER_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.22)
 ## [임시] 횃불을 꽂는 흉벽 돌출부의 가로 위치 (영웅 자리 사이).
 const TORCH_X: Array[int] = [162, 274, 354, 466]
 ## 긴 육각형 성채 (사용자 요청: 직사각형이 어색하다, 긴 육각형처럼 실제 같은 모양으로). 디펜스 화면 좌표.
@@ -292,6 +295,14 @@ static func _draw_north_wall(canvas: CanvasItem, time: float, ruined: bool) -> v
 	for x: int in range(0, width, SHEET_INNER.size.x):
 		var inner: Rect2i = _pick(SHEET_INNER, SHEET_INNER_RUINED, ruined, x, inner_top, 43)
 		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, inner_top), inner.size), inner)
+	# 안쪽 벽 아래 (사용자 요청: 통로 바로 밑에 안뜰이 보여 벽이 얇아 보였다): 벽돌 면을 INNER_EXTRA px 더 내려
+	# 벽 높이가 보이게 한다. 벽돌이 엇갈리게 반 장 비켜 놓고, 아래에 안뜰로 지는 그림자를 둔다.
+	var extra_top: int = inner_top + SHEET_INNER.size.y
+	for x: int in range(-(SHEET_INNER.size.x >> 1), width, SHEET_INNER.size.x):
+		var inner: Rect2i = _pick(SHEET_INNER, SHEET_INNER_RUINED, ruined, x, extra_top, 44)
+		var part: Rect2i = Rect2i(inner.position, Vector2i(inner.size.x, INNER_EXTRA))
+		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, extra_top), part.size), part)
+	canvas.draw_rect(Rect2(0, extra_top + INNER_EXTRA, width, 2), COLOR_INNER_SHADOW)
 	var banner: Rect2i = SHEET_BANNER_TORN if ruined else SHEET_BANNER
 	for x: int in BANNER_X:
 		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x - banner.size.x * 0.5, inner_top + 1), banner.size), banner)
