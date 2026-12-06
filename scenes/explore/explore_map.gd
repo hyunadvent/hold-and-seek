@@ -112,9 +112,6 @@ const FOREST_GROUND_PROPS: Array[Rect2i] = [SHEET_BUSH, SHEET_BUSH, SHEET_MUSHRO
 const FOREST_GRASS: Color = Color("b8e03d")
 const FOREST_GRASS_DARK: Color = Color("9cc43a")
 const FOREST_GRASS_LIGHT: Color = Color("d6eb3d")
-const FOREST_FLOOR: Color = Color("b0d93c")
-const FOREST_FLOOR_DARK: Color = Color("9cc43a")
-const FOREST_WATER_DEEP: Color = Color("34a8d6")
 const FOREST_DIRT: Color = Color("e0a352")
 const FOREST_DIRT_DARK: Color = Color("b88f29")
 const FOREST_WATER: Color = Color("3db8e0")
@@ -124,6 +121,14 @@ const FOREST_STONE_MID: Color = Color("b8ada3")
 const FOREST_STONE_DARK: Color = Color("7a7a66")
 const FOREST_OUTLINE: Color = Color("293d47")
 const FOREST_FLOWERS: Array[Color] = [Color("fff5eb"), Color("f08cb4"), Color("ffe047"), Color("8cb4ff")]
+## 둥근 모서리의 띠 (바깥 = 풀밭 쪽부터 두께, 색은 [풀밭, 띠들, 안쪽 땅]). 직선 가장자리 띠와 같은 순서다.
+const LAKE_EDGE: Array[int] = [1, 4, 1]
+const LAKE_EDGE_COLORS: Array[Color] = [FOREST_GRASS, FOREST_GRASS_DARK, FOREST_STONE_MID, FOREST_OUTLINE, FOREST_WATER]
+const ROCK_EDGE: Array[int] = [1, 1, 1]
+const ROCK_EDGE_COLORS: Array[Color] = [FOREST_GRASS, FOREST_GRASS_DARK, FOREST_OUTLINE, FOREST_STONE_DARK, FOREST_STONE_MID]
+const ROAD_EDGE: Array[int] = [2, 1]
+const ROAD_EDGE_COLORS: Array[Color] = [FOREST_GRASS, FOREST_GRASS, FOREST_DIRT_DARK, FOREST_DIRT]
+const CORNER_DIRS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
 # 지형 색 (임시 그림). 땅 색은 지역마다 [밝은 칸, 어두운 칸]: 헬그림, 잃어버린 수도, 메르카나의 숲.
 const TERRAIN_GROUND: Array = [
 	[Color("8a5a44"), Color("82543f")],
@@ -179,6 +184,8 @@ var _follower_feet: Array[Vector2] = []
 ## 주인공이 지나간 길: [시간, 발 위치] 목록.
 var _trail: Array[Array] = []
 var _time: float = 0.0
+## 둥근 모서리 구간 (_corner_runs)
+var _corner_cache: Dictionary = {}
 ## 옆 칸 테두리를 보일지 (저절로 걷는 동안에는 숨긴다).
 var show_steps: bool = true
 ## 일행의 크기 배율. 성벽에 오르며 디펜스 영웅과 같은 크기 비율(_wall_person_scale)로 바뀌고, 성벽에서 내려가며 1로 돌아온다.
@@ -544,12 +551,8 @@ func _draw_forest_ground(cell: Vector2i, rect: Rect2, terrain: int, h: int) -> v
 	var p: Vector2 = rect.position
 	match terrain:
 		ExploreMapData.Terrain.LAKE:
-			# 물가에서 먼 칸은 조금 짙다.
-			var deep: bool = true
-			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				if _map.terrain_at(cell + side * 2) != ExploreMapData.Terrain.LAKE or _map.terrain_at(cell + side) != ExploreMapData.Terrain.LAKE:
-					deep = false
-			draw_rect(rect, FOREST_WATER_DEEP if deep else FOREST_WATER)
+			# 물은 한 색이다 (물가에서 먼 칸을 짙게 했더니 칸 모양 그대로 네모로 나뉘어 보였다).
+			draw_rect(rect, FOREST_WATER)
 			# 물결
 			var shift: float = fposmod(_time * 5.0 + (cell.x * 7 + cell.y * 3), 22.0)
 			draw_rect(Rect2(p + Vector2(shift, 9), Vector2(6, 1)), FOREST_WATER_LIGHT)
@@ -560,6 +563,7 @@ func _draw_forest_ground(cell: Vector2i, rect: Rect2, terrain: int, h: int) -> v
 				if _map.terrain_at(cell + side) == lake:
 					continue
 				_draw_stone_rim(p, side, h)
+			_draw_round_corners(cell, p, "lake", [lake], LAKE_EDGE, LAKE_EDGE_COLORS, 12)
 		ExploreMapData.Terrain.ROAD:
 			draw_rect(rect, FOREST_DIRT)
 			var road: int = ExploreMapData.Terrain.ROAD
@@ -572,40 +576,25 @@ func _draw_forest_ground(cell: Vector2i, rect: Rect2, terrain: int, h: int) -> v
 			for i: int in 3:
 				var dot: int = _cell_hash(cell.x, cell.y, i + 31)
 				draw_rect(Rect2(p + Vector2(dot % 22 + 5, (dot >> 5) % 22 + 5), Vector2(2, 1)), FOREST_DIRT_DARK)
+			_draw_round_corners(cell, p, "road", [road], ROAD_EDGE, ROAD_EDGE_COLORS, 10)
 		ExploreMapData.Terrain.CAVE:
-			draw_rect(rect, FOREST_GRASS)
-			draw_rect(Rect2(p + Vector2(1, 3), Vector2(30, 28)), FOREST_OUTLINE)
-			draw_rect(Rect2(p + Vector2(2, 4), Vector2(28, 26)), FOREST_STONE_MID)
+			# 바위 지대와 같은 돌바닥 위에 입구만 (따로 네모 돌덩이로 그리면 바위 지대 안에서 칸이 드러난다)
+			_draw_forest_rock(cell, rect)
 			draw_rect(Rect2(p + Vector2(4, 5), Vector2(14, 4)), FOREST_STONE_LIGHT)
 			draw_rect(Rect2(p + Vector2(22, 8), Vector2(6, 3)), FOREST_STONE_LIGHT)
 			draw_rect(Rect2(p + Vector2(9, 13), Vector2(14, 18)), FOREST_OUTLINE)
 			draw_rect(Rect2(p + Vector2(11, 11), Vector2(10, 3)), FOREST_OUTLINE)
 			draw_rect(Rect2(p + Vector2(10, 14), Vector2(12, 17)), COLOR_CAVE)
-			draw_rect(Rect2(p + Vector2(2, 28), Vector2(28, 2)), FOREST_STONE_DARK)
-			# 입구의 풀
-			draw_rect(Rect2(p + Vector2(4, 26), Vector2(4, 4)), FOREST_GRASS_DARK)
-			draw_rect(Rect2(p + Vector2(24, 25), Vector2(4, 5)), FOREST_GRASS_DARK)
 		ExploreMapData.Terrain.ROCK:
-			# 바위 지대: 돌바닥. 바위가 아닌 쪽 가장자리는 어두운 테두리와 풀.
-			draw_rect(rect, FOREST_STONE_MID)
+			_draw_forest_rock(cell, rect)
 			for i: int in 3:
 				var dot: int = _cell_hash(cell.x, cell.y, i + 51)
 				draw_rect(Rect2(p + Vector2(dot % 22 + 3, (dot >> 5) % 22 + 3), Vector2(6, 3)), FOREST_STONE_LIGHT)
 				draw_rect(Rect2(p + Vector2(dot % 22 + 3, (dot >> 5) % 22 + 6), Vector2(6, 1)), FOREST_STONE_DARK)
-			var rock: int = ExploreMapData.Terrain.ROCK
-			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				var next: int = _map.terrain_at(cell + side)
-				if next == rock or next == ExploreMapData.Terrain.CAVE:
-					continue
-				draw_rect(_side_rect(p, side, 3.0), FOREST_STONE_DARK)
-				draw_rect(_side_rect(p, side, 2.0), FOREST_OUTLINE)
-				draw_rect(_side_rect(p, side, 1.0), FOREST_GRASS_DARK)
-		ExploreMapData.Terrain.FOREST:
-			draw_rect(rect, FOREST_FLOOR)
-			if h % 3 == 0:
-				draw_rect(Rect2(p + Vector2(h % 20 + 4, 26), Vector2(6, 2)), FOREST_FLOOR_DARK)
+			_draw_forest_rock_edges(cell, p)
 		_:
-			# 풀밭 (바위 칸도 땅은 풀밭이다)
+			# 풀밭. 숲 칸도 바닥은 같은 풀밭이고 나무(배경이 투명한 타일 그림)만 위에 얹는다:
+			# 바닥 색이 다르면 칸 경계가 1자로 드러나기 때문이다.
 			draw_rect(rect, FOREST_GRASS)
 			for i: int in 2 + h % 3:
 				var dot: int = _cell_hash(cell.x, cell.y, i + 41)
@@ -618,6 +607,25 @@ func _draw_forest_ground(cell: Vector2i, rect: Rect2, terrain: int, h: int) -> v
 				var spot: Vector2 = p + Vector2((h >> 3) % 22 + 5, (h >> 6) % 20 + 6)
 				draw_rect(Rect2(spot, Vector2(2, 2)), FOREST_FLOWERS[(h >> 2) % FOREST_FLOWERS.size()])
 				draw_rect(Rect2(spot + Vector2(5, 3), Vector2(2, 2)), FOREST_FLOWERS[(h >> 5) % FOREST_FLOWERS.size()])
+
+
+## 바위 지대(동굴 입구 칸 포함)의 돌바닥.
+func _draw_forest_rock(cell: Vector2i, rect: Rect2) -> void:
+	draw_rect(rect, FOREST_STONE_MID)
+	if _map.terrain_at(cell) == ExploreMapData.Terrain.CAVE:
+		_draw_forest_rock_edges(cell, rect.position)
+
+
+## 바위 지대 가장자리: 바위·동굴이 아닌 쪽에 어두운 테두리와 풀, 모서리는 둥글게.
+func _draw_forest_rock_edges(cell: Vector2i, p: Vector2) -> void:
+	var rocky: Array = [ExploreMapData.Terrain.ROCK, ExploreMapData.Terrain.CAVE]
+	for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if rocky.has(_map.terrain_at(cell + side)):
+			continue
+		draw_rect(_side_rect(p, side, 3.0), FOREST_STONE_DARK)
+		draw_rect(_side_rect(p, side, 2.0), FOREST_OUTLINE)
+		draw_rect(_side_rect(p, side, 1.0), FOREST_GRASS_DARK)
+	_draw_round_corners(cell, p, "rock", rocky, ROCK_EDGE, ROCK_EDGE_COLORS, 10)
 
 
 ## 호숫가 돌 테두리: side 쪽 가장자리에 돌을 한 줄 쌓는다.
@@ -642,6 +650,70 @@ func _draw_stone_rim(p: Vector2, side: Vector2i, h: int) -> void:
 		i += 1
 	# 땅 쪽 바깥 줄은 풀
 	draw_rect(_side_rect(p, side, 1.0), FOREST_GRASS_DARK)
+
+
+## 둥근 모서리: 같은 땅이 아닌 쪽 가장자리 띠(직선)가 만나는 모서리를 곡선으로 다듬는다.
+## 바깥 모서리(위·옆이 모두 다른 땅)는 반지름 radius로 깎아 바깥을 풀밭으로 칠하고, 안쪽 모서리(위·옆은 같고
+## 대각선만 다른 땅)는 모서리 점을 중심으로 띠를 둥글게 이어 칸 경계가 1자로 꺾이지 않게 한다.
+## thickness: 바깥(다른 땅 쪽)부터 띠 두께들. colors: [바깥 땅, 띠들 …, 안쪽 땅] (thickness보다 2개 많다).
+func _draw_round_corners(cell: Vector2i, p: Vector2, style: String, same: Array, thickness: Array[int], colors: Array[Color], radius: int) -> void:
+	for corner: Vector2i in CORNER_DIRS:
+		var side_x: bool = same.has(_map.terrain_at(cell + Vector2i(corner.x, 0)))
+		var side_y: bool = same.has(_map.terrain_at(cell + Vector2i(0, corner.y)))
+		var runs: Array[PackedInt32Array]
+		if not side_x and not side_y:
+			runs = _corner_runs(style + "_out", thickness, radius, true)
+		elif side_x and side_y and not same.has(_map.terrain_at(cell + corner)):
+			runs = _corner_runs(style + "_in", thickness, radius, false)
+		else:
+			continue
+		for run: PackedInt32Array in runs:
+			var x: int = run[1] if corner.x < 0 else 32 - run[1] - run[2]
+			var y: int = run[0] if corner.y < 0 else 31 - run[0]
+			draw_rect(Rect2(p + Vector2(x, y), Vector2(run[2], 1)), colors[run[3]])
+
+
+## 왼쪽 위 모서리의 줄마다 같은 색 구간 [줄, 시작, 길이, 색 번호] (다른 모서리는 거울로 쓴다). 한 번 계산해 둔다.
+## 바깥 모서리: 중심 (radius, radius) 원의 안쪽으로 들어온 깊이로 띠를 고른다. 원 밖은 바깥 땅(0).
+## 안쪽 모서리: 모서리 점 (0, 0)에서 떨어진 거리로 띠를 고른다. 띠보다 멀면 그리지 않는다.
+func _corner_runs(key: String, thickness: Array[int], radius: int, outer: bool) -> Array[PackedInt32Array]:
+	if _corner_cache.has(key):
+		return _corner_cache[key]
+	var total: int = 0
+	for t: int in thickness:
+		total += t
+	var size: int = radius if outer else total
+	var runs: Array[PackedInt32Array] = []
+	for j: int in size:
+		var start: int = 0
+		var current: int = -1
+		for i: int in size + 1:
+			var index: int = -1
+			if i < size:
+				var depth: float
+				if outer:
+					depth = float(radius) - Vector2(radius - i - 0.5, radius - j - 0.5).length()
+				else:
+					depth = Vector2(i + 0.5, j + 0.5).length()
+				if outer and depth < 0.0:
+					index = 0
+				elif not outer and depth >= float(total):
+					index = -1
+				else:
+					index = thickness.size() + 1
+					var acc: float = 0.0
+					for k: int in thickness.size():
+						acc += thickness[k]
+						if depth < acc:
+							index = k + 1
+							break
+			if index != current:
+				if current >= 0:
+					runs.append(PackedInt32Array([j, start, i - start, current]))
+				start = i
+				current = index
+	_corner_cache[key] = runs
+	return runs
 
 
 ## 칸의 side 쪽 가장자리에 붙은 두께 thickness의 띠.
