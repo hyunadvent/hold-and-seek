@@ -109,8 +109,8 @@ const COLOR_SCORCHED_DARK: Color = Color("241f1a")
 const COLOR_EMBER: Color = Color("e0662a")
 const COLOR_METAL: Color = Color("b8bcc4")
 const COLOR_DEBRIS_WOOD: Color = Color("6a4a2a")
-const COLOR_SHIELD: Color = Color("5a4a7a")
-const COLOR_SHIELD_LIGHT: Color = Color("7a6a9a")
+const COLOR_SHIELD: Color = Color("6a5a48")
+const COLOR_SHIELD_LIGHT: Color = Color("8a7a62")
 const COLOR_BANNER: Color = Color("8a2a2a")
 const COLOR_SAND_A: Color = Color("d9b979")
 const COLOR_SAND_B: Color = Color("d2b273")
@@ -120,9 +120,9 @@ const COLOR_RED_RIVER: Color = Color("8a1c1c")
 const COLOR_RED_RIVER_LIGHT: Color = Color("c8452e")
 const COLOR_BRIDGE: Color = Color("8a6038")
 const COLOR_BRIDGE_DARK: Color = Color("553a20")
-const COLOR_MAGIC_WALL: Color = Color("2e2438")
+const COLOR_MAGIC_WALL: Color = Color("4a3560")
 const COLOR_MAGIC_WALL_DARK: Color = Color("1a1422")
-const COLOR_MAGIC_ROOF: Color = Color("4a3a5e")
+const COLOR_MAGIC_ROOF: Color = Color("7a5aa0")
 const COLOR_MAGIC_GLOW: Color = Color("c05ae0")
 const COLOR_MAGIC_CRYSTAL: Color = Color("e090ff")
 
@@ -448,7 +448,7 @@ func _draw_terrain(cell: Vector2i, rect: Rect2) -> void:
 				draw_rect(Rect2(p + Vector2(14, 21), Vector2(4, 4)), Color(COLOR_MAGIC_GLOW, 0.5 + 0.3 * sin(_time * 2.0 + x)))
 		ExploreMapData.Terrain.RUIN:
 			draw_rect(rect, COLOR_RUIN_FLOOR)
-			_draw_ruin(p, h)
+			_draw_ruin(cell, p, h)
 		ExploreMapData.Terrain.WALL_RUIN:
 			draw_rect(rect, base)
 			_draw_wall_ruin(p, h)
@@ -520,20 +520,53 @@ func _draw_boulder(p: Vector2, h: int, color: Color, dark: Color) -> void:
 		draw_rect(Rect2(p + Vector2(24, 28), Vector2(6, 2)), dark)
 
 
-## 무너진 건물: 벽 조각 두세 개와 떨어진 돌, 부러진 들보.
-func _draw_ruin(p: Vector2, h: int) -> void:
-	var tall: int = 10 + h % 8
-	draw_rect(Rect2(p + Vector2(1, 32 - tall - 4), Vector2(9, tall)), COLOR_RUIN_WALL)
-	draw_rect(Rect2(p + Vector2(1, 32 - tall - 4), Vector2(9, 2)), COLOR_RUIN_WALL_LIGHT)
-	draw_rect(Rect2(p + Vector2(1, 28), Vector2(30, 3)), COLOR_RUIN_WALL_DARK)
-	var tall2: int = 6 + (h >> 3) % 10
-	draw_rect(Rect2(p + Vector2(20, 32 - tall2 - 4), Vector2(10, tall2)), COLOR_RUIN_WALL)
-	draw_rect(Rect2(p + Vector2(20, 32 - tall2 - 4), Vector2(10, 2)), COLOR_RUIN_WALL_LIGHT)
-	draw_rect(Rect2(p + Vector2(12, 22), Vector2(5, 4)), COLOR_RUIN_WALL)
-	if h % 2 == 0:
+## 무너진 건물: 이어진 건물 칸은 한 채로 보이게, 바깥쪽 둘레에만 벽을 세운다. 벽은 높이가 들쭉날쭉하고 군데군데 무너져 있다.
+## 안쪽은 돌 부스러기와 부러진 들보가 흩어진 바닥.
+func _draw_ruin(cell: Vector2i, p: Vector2, h: int) -> void:
+	var ruin: int = ExploreMapData.Terrain.RUIN
+	var up: bool = _map.terrain_at(cell + Vector2i.UP) == ruin
+	var down: bool = _map.terrain_at(cell + Vector2i.DOWN) == ruin
+	var left: bool = _map.terrain_at(cell + Vector2i.LEFT) == ruin
+	var right: bool = _map.terrain_at(cell + Vector2i.RIGHT) == ruin
+	# 바닥의 돌 부스러기
+	for i: int in 3:
+		var dot: int = _cell_hash(cell.x, cell.y, i + 21)
+		draw_rect(Rect2(p + Vector2(dot % 24 + 4, (dot >> 5) % 20 + 6), Vector2(3 + dot % 3, 2)), COLOR_RUIN_WALL_DARK)
+	if h % 3 == 0:
 		# 부러진 들보 (불탄 나무)
-		draw_rect(Rect2(p + Vector2(8, 10), Vector2(16, 2)), COLOR_SCORCHED_DARK)
-		draw_rect(Rect2(p + Vector2(10, 12), Vector2(2, 2)), COLOR_SCORCHED_DARK)
+		draw_rect(Rect2(p + Vector2(6 + h % 8, 14), Vector2(14, 2)), COLOR_SCORCHED_DARK)
+		draw_rect(Rect2(p + Vector2(8 + h % 8, 16), Vector2(2, 2)), COLOR_SCORCHED_DARK)
+	# 뒤쪽(위) 벽: 정면이 보이도록 높게, 윗면은 밝게. 칸마다 높이가 달라 무너진 모습이 된다.
+	if not up:
+		var tall: int = 6 + h % 12
+		if (h >> 4) % 4 != 0:
+			draw_rect(Rect2(p + Vector2(0, 0), Vector2(32, tall)), COLOR_RUIN_WALL)
+			draw_rect(Rect2(p + Vector2(0, 0), Vector2(32, 2)), COLOR_RUIN_WALL_LIGHT)
+			draw_rect(Rect2(p + Vector2(0, tall), Vector2(32, 2)), COLOR_RUIN_WALL_DARK)
+			if h % 4 == 1:
+				# 창 자리
+				draw_rect(Rect2(p + Vector2(12, 4), Vector2(6, maxi(tall - 6, 2))), COLOR_RUIN_WALL_DARK)
+		else:
+			draw_rect(Rect2(p + Vector2(4, tall - 2), Vector2(12, 4)), COLOR_RUIN_WALL)
+	# 옆벽: 얇은 벽 윗면
+	if not left:
+		var gap: bool = (h >> 7) % 4 == 0
+		draw_rect(Rect2(p, Vector2(4, 16 if gap else 30)), COLOR_RUIN_WALL)
+		draw_rect(Rect2(p, Vector2(2, 16 if gap else 30)), COLOR_RUIN_WALL_LIGHT)
+	if not right:
+		var gap_r: bool = (h >> 9) % 4 == 0
+		draw_rect(Rect2(p + Vector2(28, 0), Vector2(4, 14 if gap_r else 30)), COLOR_RUIN_WALL)
+		draw_rect(Rect2(p + Vector2(30, 0), Vector2(2, 14 if gap_r else 30)), COLOR_RUIN_WALL_LIGHT)
+	# 앞쪽(아래) 벽: 낮은 벽 조각과 무너져 내린 돌
+	if not down:
+		var low: int = 3 + (h >> 2) % 4
+		if (h >> 11) % 3 != 0:
+			draw_rect(Rect2(p + Vector2(0, 32 - low - 2), Vector2(32, low)), COLOR_RUIN_WALL)
+			draw_rect(Rect2(p + Vector2(0, 32 - low - 2), Vector2(32, 1)), COLOR_RUIN_WALL_LIGHT)
+		else:
+			draw_rect(Rect2(p + Vector2(h % 18 + 2, 26), Vector2(6, 4)), COLOR_RUIN_WALL)
+			draw_rect(Rect2(p + Vector2(h % 18 + 9, 28), Vector2(4, 3)), COLOR_RUIN_WALL_DARK)
+		draw_rect(Rect2(p + Vector2(0, 30), Vector2(32, 2)), COLOR_RUIN_WALL_DARK)
 
 
 ## 무너진 성벽: 성가퀴가 군데군데 빠진 돌벽.

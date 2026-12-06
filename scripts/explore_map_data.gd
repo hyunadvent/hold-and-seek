@@ -170,10 +170,16 @@ func blocked_notice(cell: Vector2i) -> String:
 
 
 ## 칸이 어느 지역인지 (맨 위 지역이 0). 지역이 없으면 0.
+## 경계는 region_height줄마다이고, 가로로 가며 위로 0~10칸 구불구불하다 (region_wobble, 지형 도구와 같은 식).
 func region_at(cell: Vector2i) -> int:
 	if region_height <= 0 or region_names.is_empty():
 		return 0
-	return clampi(cell.y / region_height, 0, region_names.size() - 1)
+	return clampi((cell.y + region_wobble(cell.x)) / region_height, 0, region_names.size() - 1)
+
+
+## 지역 경계가 위로 올라가는 칸수 (0~10). `tools/explore_map/build.js`의 wobble과 같아야 한다.
+static func region_wobble(x: int) -> int:
+	return 5 + floori(3.0 * sin(x * 0.13) + 2.0 * sin(x * 0.31 + 1.0) + 0.5)
 
 
 func region_name_at(cell: Vector2i) -> String:
