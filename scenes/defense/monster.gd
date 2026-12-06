@@ -28,6 +28,11 @@ const SLIDE_MIN_SLOPE: float = 0.2
 const HERO_HALF_WIDTH: float = 10.0
 ## 성벽 위 영웅의 몸 가운데 높이. 원거리 몬스터는 여기까지 사거리가 닿는 곳에서 멈춘다.
 const HERO_LINE_Y: float = Battlefield.WALL_FEET_Y - 16.0
+## 숲을 나오거나 들어갈 때 나타나고 사라지는 시간 (연출 값).
+const FOREST_FADE_TIME: float = 0.25
+
+## 숲 속의 지상 몬스터(보스 제외)는 나무에 가려 보이지 않는다 (사용자 요청). 보이는 정도 0~1, 음수는 아직 정하지 않음.
+var _forest_alpha: float = -1.0
 
 var _data: MonsterData
 var _move_speed: float = 0.0
@@ -120,6 +125,7 @@ func get_taunt_hero() -> int:
 func _process(delta: float) -> void:
 	if _data == null:
 		return
+	_update_forest_cover(delta)
 	_update_boss_skill(delta)
 	if _taunt_hero >= 0:
 		_taunt_age += delta
@@ -332,6 +338,25 @@ func _draw() -> void:
 	if _taunt_hero >= 0:
 		# 도발당한 몬스터는 머리 위에 붉은 분노 표식.
 		TauntMark.draw(self, Vector2(0, top - 2), _taunt_age)
+
+
+func _ready() -> void:
+	# 나온 첫 화면부터 숲에 가려지게 한다 (첫 _process보다 먼저 그려진다).
+	if _data != null:
+		_update_forest_cover(0.0)
+
+
+## 숲 속(FortressArt.is_in_forest, 숲 속 길은 아니다)에 있는 지상 몬스터는 보이지 않고, 숲을 벗어나면 나타난다.
+## 보스와 비행 몬스터는 늘 보인다. 보이는 것만 바뀌고 공격하고 맞는 것은 그대로다.
+func _update_forest_cover(delta: float) -> void:
+	var hidden: bool = _data.movement == MonsterData.Movement.GROUND and not (_data is BossData) \
+			and FortressArt.is_in_forest(position)
+	var target: float = 0.0 if hidden else 1.0
+	if _forest_alpha < 0.0:
+		_forest_alpha = target
+	else:
+		_forest_alpha = move_toward(_forest_alpha, target, delta / FOREST_FADE_TIME)
+	modulate.a = _forest_alpha
 
 
 ## 보스: 액티브 스킬을 쿨타임마다 쓴다.
