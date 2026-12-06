@@ -12,12 +12,18 @@ const SHEET_INNER: Rect2i = Rect2i(48, 0, 16, 10)
 const SHEET_LADDER: Rect2i = Rect2i(64, 0, 12, 5)
 const SHEET_TORCH: Array[Rect2i] = [Rect2i(76, 0, 6, 12), Rect2i(82, 0, 6, 12)]
 const SHEET_BANNER: Rect2i = Rect2i(88, 0, 10, 22)
+const SHEET_TOWER: Rect2i = Rect2i(98, 0, 40, 92)
+const SHEET_TOWER_FLAG: Array[Rect2i] = [Rect2i(138, 0, 12, 18), Rect2i(150, 0, 12, 18)]
 
 ## 성벽 세로 배치: 흉벽 12px, 통로 34px, 안쪽 벽 10px (WALL_TOP 248 ~ WALL_BOTTOM 304).
 const PARAPET_HEIGHT: int = 12
 const WALKWAY_HEIGHT: int = 34
-## [임시] 횃불을 꽂는 흉벽 돌출부의 가로 위치 (영웅 자리 사이와 양 끝 쪽).
-const TORCH_X: Array[int] = [50, 162, 274, 354, 466, 578]
+## [임시] 횃불을 꽂는 흉벽 돌출부의 가로 위치 (영웅 자리 사이).
+const TORCH_X: Array[int] = [162, 274, 354, 466]
+## 성벽 양 끝의 탑 (사용자 요청): 왼쪽 끝 x. 사다리(14, 626)의 안쪽, 첫·끝 영웅 자리(112, 528)의 바깥이다.
+## 탑은 성벽보다 TOWER_RISE px 앞(몬스터 쪽)으로 나와 있고, 통로 높이는 옆이 트여 영웅이 그대로 지나간다.
+const TOWER_X: Array[int] = [24, 576]
+const TOWER_RISE: int = 30
 ## [임시] 안쪽 벽에 거는 깃발의 가로 중심. 디펜스 화면에서는 스킬바에 가려지고 탐색 맵에서 보인다.
 const BANNER_X: Array[int] = [168, 472]
 
@@ -68,7 +74,7 @@ static func draw_field(canvas: CanvasItem) -> void:
 				canvas.draw_rect(Rect2(spot, Vector2(2, 2)), ForestTiles.FLOWERS[(h >> 2) % ForestTiles.FLOWERS.size()])
 
 
-## 성벽: 흉벽(위쪽 가장자리) → 판석 통로 → 안쪽 벽돌 면. 흉벽 돌출부에 횃불, 안쪽 벽에 깃발.
+## 성벽: 흉벽(위쪽 가장자리) → 판석 통로 → 안쪽 벽돌 면. 양 끝에 탑, 흉벽 돌출부에 횃불, 안쪽 벽에 깃발.
 static func draw_wall(canvas: CanvasItem, time: float) -> void:
 	var width: int = Battlefield.SCREEN_WIDTH
 	var top: int = Battlefield.WALL_TOP
@@ -82,6 +88,12 @@ static func draw_wall(canvas: CanvasItem, time: float) -> void:
 		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, inner_top), SHEET_INNER.size), SHEET_INNER)
 	for x: int in BANNER_X:
 		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x - SHEET_BANNER.size.x * 0.5, inner_top + 1), SHEET_BANNER.size), SHEET_BANNER)
+	for i: int in TOWER_X.size():
+		var tower: Vector2 = Vector2(TOWER_X[i], top - TOWER_RISE)
+		canvas.draw_texture_rect_region(SHEET, Rect2(tower, SHEET_TOWER.size), SHEET_TOWER)
+		# 탑 위 깃발 [임시]: 북쪽 흉벽 바로 안쪽에 깃대를 세운다.
+		var flag: Rect2i = SHEET_TOWER_FLAG[int(time * 3.0 + i * 0.5) % 2]
+		canvas.draw_texture_rect_region(SHEET, Rect2(tower + Vector2(9, -5), flag.size), flag)
 	for i: int in TORCH_X.size():
 		# 불꽃 두 장을 번갈아 (횃불마다 조금씩 어긋나게)
 		var frame: Rect2i = SHEET_TORCH[int(time * 5.0 + i * 0.7) % 2]
