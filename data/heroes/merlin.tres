@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/effects/area_damage_effect.gd" id="4_arb8c"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_udhta"]
 [ext_resource type="Resource" path="res://data/vfx/explosion.tres" id="6_vfx"]
+[ext_resource type="Resource" path="res://data/vfx/mana_ball.tres" id="8_shot"]
 [ext_resource type="Texture2D" path="res://assets/icons/skills/explosion.png" id="20_icon"]
 [ext_resource type="SpriteFrames" path="res://assets/characters/merlin/merlin_frames.tres" id="21_frames"]
 [ext_resource type="Texture2D" path="res://assets/characters/merlin/merlin_portrait.png" id="22_face"]
@@ -18,6 +19,7 @@ attack_range = 30.0
 area = 2.0
 cooldown = 1.0
 projectile_speed = 70.0
+vfx = ExtResource("8_shot")
 
 [sub_resource type="Resource" id="Resource_1i6m1"]
 script = ExtResource("4_arb8c")

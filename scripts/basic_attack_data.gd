@@ -24,7 +24,9 @@ enum Shape { SEMICIRCLE, RECT }
 @export var cooldown: float = 0.0
 ## 원거리 투사체 속도(단위/초). 설계에 없어 임시로 정한 값이다.
 @export var projectile_speed: float = 0.0
-## 근접 공격 이펙트 그림. 있으면 범위 테두리 대신 이것을 보여 준다.
+## 공격 이펙트 그림.
+## 원거리: 투사체 그림. 오른쪽을 보는 되풀이 그림이고, 날아가는 쪽으로 돌린다. pivot = 투사체 자리(화살촉 등), 크기 = hero_scale배.
+## 근접: 있으면 범위 테두리 대신 이것을 보여 준다.
 ## SkillVfx.pivot = 공격이 나가는 점(손끝, 휘두르는 원의 가운데), blast_radius = 그 점에서 이펙트 끝까지의 길이(시트 px).
 ## 오른쪽을 보는 그림이어야 하고, 바라보는 방향으로 돌려 그리며 크기는 공격 범위 길이에 맞춘다.
 @export var vfx: SkillVfx

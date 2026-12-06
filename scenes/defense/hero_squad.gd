@@ -480,7 +480,7 @@ func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 	var sprite: Dictionary = _battlefield().get_hero_sprite_point(hero_index)
 	projectile.position = HeroSprite.attack_point(_heroes[hero_index].data, sprite["dir"], sprite["feet"], sprite["scale"], origin)
 	projectile.setup(target, damage, attack.element, Units.to_px(attack.projectile_speed),
-			Units.to_px(attack.area) * 0.5, _monsters)
+			Units.to_px(attack.area) * 0.5, _monsters, attack.vfx)
 	_battlefield().add_child(projectile)
 	return true
 

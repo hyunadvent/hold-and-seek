@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/effects/line_damage_effect.gd" id="4_4sdua"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_6x0uh"]
 [ext_resource type="Resource" path="res://data/vfx/blood_path.tres" id="7_vfx"]
+[ext_resource type="Resource" path="res://data/vfx/arrow.tres" id="8_shot"]
 [ext_resource type="Texture2D" path="res://assets/icons/skills/blood_path.png" id="20_icon"]
 [ext_resource type="SpriteFrames" path="res://assets/characters/charles/charles_frames.tres" id="21_frames"]
 [ext_resource type="Texture2D" path="res://assets/characters/charles/charles_portrait.png" id="22_face"]
@@ -17,6 +18,7 @@ damage = 100.0
 attack_range = 50.0
 cooldown = 0.5
 projectile_speed = 70.0
+vfx = ExtResource("8_shot")
 
 [sub_resource type="Resource" id="Resource_5681s"]
 script = ExtResource("4_4sdua")

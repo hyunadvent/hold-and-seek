@@ -64,6 +64,10 @@
       바라보는 방향으로 돌린다 (왼쪽은 거울). 그림이 없으면 예전처럼 범위 테두리를 그린다.
       [임시] 크리스 깃발 공격: 찌르기(melee/thrust, reach 27). 루이 창 공격: 초승달 베기(melee/sword-slash, radius 21).
       클레어 메이스: 둔기 타격(impacts/blunt-hit, 돌리지 않고 반지름 절반 앞에).
+    - 원거리 기본 공격 (사용자 요청): 같은 `BasicAttackData.vfx`에 투사체 그림(되풀이)을 넣으면 점·선 대신 그 그림이
+      날아가는 쪽으로 돌아 가며 날아간다 (`HeroProjectile`). pivot = 투사체 자리, 크기 = `hero_scale`배.
+      [임시] 멀린 마나 볼: 파랗게(ice 색) 칠한 플라스마 탄(projectiles/plasma-shot, 0.4배).
+      찰스 활 공격: 화살(projectiles/arrow, 0.5배).
   - 예외 (사용자 요청): 스킬 아이콘은 사용자가 넣은 `assets/Free - Raven Fantasy Icons`(묶음 원본, 커밋 안 함)에서
     16x16 개별 파일을 골라 `assets/icons/skills/`에 복사해 쓴다. SkillData `icon`에 넣으면 스킬바·장비 스킬·스크롤 버튼에 보인다.
     지금 ([임시] 고르기는 내가 했다, 괄호는 묶음 번호 faN):
