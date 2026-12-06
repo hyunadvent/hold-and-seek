@@ -28,8 +28,9 @@ const WALL_FEET_Y: float = WALL_BOTTOM - 12
 const FIELD_FEET_Y: float = WALL_TOP - 2
 ## 전장에서 영웅이 걸어갈 수 있는 가장 위쪽 발 높이.
 const FIELD_FEET_MIN_Y: float = FIELD_TOP + 16
-## 사다리: 성벽 양쪽 끝. 성벽 앞 전장에서 성벽 위 통로까지 걸쳐 있다.
-const LADDER_X: Array[float] = [14.0, 626.0]
+## 사다리: 성벽 양쪽 끝(모서리 탑 바로 안쪽). 성벽 앞 전장에서 성벽 위 통로까지 걸쳐 있다.
+## (처음 14, 626이었는데 사각형 성채의 모서리 탑 자리를 비우려고 안쪽으로 옮겼다. 탐색 맵에서 사다리 칸은 그대로다.)
+const LADDER_X: Array[float] = [52.0, 588.0]
 const LADDER_HALF_WIDTH: float = 6.0
 const LADDER_TOP_Y: float = WALL_TOP - 14
 const LADDER_BOTTOM_Y: float = WALL_BOTTOM - 8
@@ -369,7 +370,7 @@ func _draw_ladders() -> void:
 	# 영웅을 골랐을 때는 사다리가 밝게 깜빡여 누를 곳을 알려 준다.
 	var pulse: float = 0.5 + 0.5 * sin(_time * TAU * 2.0)
 	for x: float in LADDER_X:
-		FortressArt.draw_ladder(self, x, LADDER_TOP_Y, LADDER_BOTTOM_Y, pulse if _move_selected >= 0 else 0.0, COLOR_MOVE_SELECT)
+		FortressArt.draw_ladder_tips(self, x, WALL_TOP + 2, pulse if _move_selected >= 0 else 0.0, COLOR_MOVE_SELECT)
 
 
 func _draw_heroes() -> void:

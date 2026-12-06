@@ -48,8 +48,6 @@ const COLOR_WALL_MERLON: Color = Color("b9b9c2")
 const COLOR_WALL_WALK: Color = Color("8e8e9a")
 const COLOR_WALL_EDGE: Color = Color("5c5c6a")
 const COLOR_WALL_LINE: Color = Color("74747f")
-## 성채 뒤쪽(성 안쪽) 사다리 길이 (성벽 아래끝부터, 디펜스 화면 px).
-const BACK_LADDER_LENGTH: float = 36.0
 ## 탐색 사람 / 디펜스 영웅 = 20 / 32 = 0.625는 디펜스의 성벽 앞 크기(hero_rules.field_scale)와 같은 비율이다.
 ## 디펜스 영웅 높이(32)와 탐색 사람 높이(20). 성벽 위 일행 크기 배율 = 성채 배율 x 32 / 20 (성채 배율 0.625면 1, 크기가 바뀌지 않는다).
 const DEFENSE_HERO_HEIGHT: float = 32.0
@@ -384,13 +382,12 @@ func _draw() -> void:
 					draw_rect(rect, COLOR_GRID, false, 1.0)
 	_draw_lake_shores(first, last)
 	# 성채(디펜스 장소)는 맵 물체보다 먼저 그린다: 성벽 바로 위 칸의 나무가 성벽에 잘리지 않고 겹쳐 보이게.
-	# 성벽 자리 칸의 맵 물체는 그리지 않는다.
+	# 성채 자리(사각형 성벽과 안뜰) 칸의 맵 물체는 그리지 않는다.
 	var place_rects: Array[Rect2] = []
 	for wall: Vector2i in [_map.first_wall, _map.last_wall]:
 		var origin: Vector2 = _map.get_wall_origin(wall)
 		_draw_defense_place(origin, _map.place_scale)
-		place_rects.append(Rect2(origin + Vector2(0, Battlefield.WALL_TOP) * _map.place_scale,
-				Vector2(Battlefield.SCREEN_WIDTH, Battlefield.WALL_BOTTOM + BACK_LADDER_LENGTH - Battlefield.WALL_TOP) * _map.place_scale))
+		place_rects.append(Rect2(origin + FortressArt.FOOTPRINT.position * _map.place_scale, FortressArt.FOOTPRINT.size * _map.place_scale))
 	# 메르카나의 숲의 나무·바위 같은 물체: 땅을 다 그린 뒤 위 줄부터 그려서 아래 줄 물체가 앞에 보이게 한다
 	# (물체가 칸 위·옆으로 넘쳐도 땅에 덮이지 않는다).
 	for y: int in range(first.y, last.y + 2):
@@ -925,9 +922,9 @@ func _draw_defense_place(origin: Vector2, scale: float) -> void:
 	# 줄여 그린 나무는 맵 나무보다 작아 띠처럼 드러났고, 들판은 보급로를 1자로 끊었다. 성벽과 사다리만 그린다.
 	FortressArt.draw_wall(self, _time)
 	for x: float in Battlefield.LADDER_X:
-		FortressArt.draw_ladder(self, x, Battlefield.LADDER_TOP_Y, Battlefield.LADDER_BOTTOM_Y)
-		# 뒤쪽(성 안쪽) 사다리: 성벽 아래끝에서 성 안 땅으로 내려간다 (디펜스 화면에서는 스킬바에 가려 보이지 않는다).
-		FortressArt.draw_ladder(self, x, Battlefield.WALL_BOTTOM - 8.0, Battlefield.WALL_BOTTOM + BACK_LADDER_LENGTH)
+		# 사다리는 위에서 보면 꼭지 둘만 보인다: 앞쪽(성 밖)은 흉벽 바깥 끝, 뒤쪽(안뜰로 내려가는 것)은 안쪽 벽 위끝.
+		FortressArt.draw_ladder_tips(self, x, Battlefield.WALL_TOP + 2)
+		FortressArt.draw_ladder_tips(self, x, Battlefield.WALL_BOTTOM - 11)
 	draw_set_transform(Vector2.ZERO)
 
 

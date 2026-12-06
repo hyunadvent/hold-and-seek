@@ -9,21 +9,46 @@ const SHEET: Texture2D = preload("res://assets/tiles/fortress/sheet.png")
 const SHEET_PARAPET: Rect2i = Rect2i(0, 0, 16, 12)
 const SHEET_WALKWAY: Rect2i = Rect2i(16, 0, 32, 34)
 const SHEET_INNER: Rect2i = Rect2i(48, 0, 16, 10)
-const SHEET_LADDER: Rect2i = Rect2i(64, 0, 12, 5)
 const SHEET_TORCH: Array[Rect2i] = [Rect2i(76, 0, 6, 12), Rect2i(82, 0, 6, 12)]
 const SHEET_BANNER: Rect2i = Rect2i(88, 0, 10, 22)
-const SHEET_TOWER: Rect2i = Rect2i(98, 0, 40, 92)
 const SHEET_TOWER_FLAG: Array[Rect2i] = [Rect2i(138, 0, 12, 18), Rect2i(150, 0, 12, 18)]
+const SHEET_CORNER_TOWER: Rect2i = Rect2i(0, 92, 48, 58)
+const SHEET_WEST_WALL: Rect2i = Rect2i(48, 92, 32, 16)
+const SHEET_EAST_WALL: Rect2i = Rect2i(80, 92, 32, 16)
+const SHEET_SOUTH_WALL: Rect2i = Rect2i(112, 92, 16, 66)
+const SHEET_GATE_TOWER: Rect2i = Rect2i(128, 92, 28, 40)
+const SHEET_CASTLE: Rect2i = Rect2i(0, 160, 288, 184)
 
 ## 성벽 세로 배치: 흉벽 12px, 통로 34px, 안쪽 벽 10px (WALL_TOP 248 ~ WALL_BOTTOM 304).
 const PARAPET_HEIGHT: int = 12
 const WALKWAY_HEIGHT: int = 34
 ## [임시] 횃불을 꽂는 흉벽 돌출부의 가로 위치 (영웅 자리 사이).
 const TORCH_X: Array[int] = [162, 274, 354, 466]
-## 성벽 양 끝의 탑 (사용자 요청): 왼쪽 끝 x. 사다리(14, 626)의 안쪽, 첫·끝 영웅 자리(112, 528)의 바깥이다.
-## 탑은 성벽보다 TOWER_RISE px 앞(몬스터 쪽)으로 나와 있고, 통로 높이는 옆이 트여 영웅이 그대로 지나간다.
-const TOWER_X: Array[int] = [24, 576]
-const TOWER_RISE: int = 30
+## 사각형 성채 (디펜스 화면 좌표). 북쪽 성벽에서 남쪽 성벽 바깥까지 탐색 맵 8칸(사용자 지정) = 8 x 32 / place_scale(0.625) ≈ 410px.
+const FORTRESS_BOTTOM: int = 656
+## 서·동쪽 성벽 두께, 남쪽 성벽 위끝 (남쪽 성벽 56px + 바깥 벽돌 면 10px가 FORTRESS_BOTTOM 넘어 666까지).
+const SIDE_WALL: int = 32
+const SOUTH_WALL_TOP: int = 600
+## 남쪽 성문 (트인 곳, 가운데). 후퇴 길이 이 문으로 나간다.
+const GATE_LEFT: int = 288
+const GATE_RIGHT: int = 352
+## 네 귀퉁이 탑의 왼쪽 위 (48x48 꼭대기 + 남쪽 면). 사다리(52, 588)는 북쪽 두 탑 바로 안쪽에 걸친다.
+const CORNER_TOWERS: Array[Vector2] = [Vector2(-8, 236), Vector2(600, 236), Vector2(-8, 592), Vector2(600, 592)]
+## [임시] 안뜰 가운데의 성 (왼쪽 위). 후퇴 길(서쪽 성벽 안쪽 → 성 남쪽 → 성문)을 막지 않는다.
+const CASTLE_X: int = 176
+const CASTLE_Y: int = 336
+## 그림 전체가 차지하는 곳 (흉벽 위 깃발·횃불부터 남쪽 성벽 바깥 면까지). 탐색 맵이 이 안의 맵 물체를 그리지 않는다.
+const FOOTPRINT: Rect2 = Rect2(-8, 222, 656, 444)
+## 사다리 꼭지 둘의 간격 (가운데에서 좌우로).
+const LADDER_TIP_GAP: float = 4.0
+const COLOR_LADDER_WOOD: Color = Color("8a5a2b")
+const COLOR_LADDER_LIGHT: Color = Color("c98a4b")
+const COLOR_LADDER_OUTLINE: Color = Color("293d47")
+## [임시] 안뜰 다진 흙과 판석 길.
+const COLOR_COURTYARD: Color = Color("cdb084")
+const COLOR_COURTYARD_DARK: Color = Color("b39466")
+const COLOR_PATH: Color = Color("b8ada3")
+const COLOR_PATH_SEAM: Color = Color("7a7a66")
 ## [임시] 안쪽 벽에 거는 깃발의 가로 중심. 디펜스 화면에서는 스킬바에 가려지고 탐색 맵에서 보인다.
 const BANNER_X: Array[int] = [168, 472]
 
@@ -74,8 +99,24 @@ static func draw_field(canvas: CanvasItem) -> void:
 				canvas.draw_rect(Rect2(spot, Vector2(2, 2)), ForestTiles.FLOWERS[(h >> 2) % ForestTiles.FLOWERS.size()])
 
 
-## 성벽: 흉벽(위쪽 가장자리) → 판석 통로 → 안쪽 벽돌 면. 양 끝에 탑, 흉벽 돌출부에 횃불, 안쪽 벽에 깃발.
+## 성채 전체 (사용자 요청: 위에서 보면 사각형이고 안쪽은 성): 북쪽 성벽(디펜스에서 영웅이 서는 곳) + 서·동·남쪽 성벽,
+## 네 귀퉁이 탑, 남쪽 성문과 성문 탑, 안뜰과 가운데의 성. 디펜스 화면에서는 북쪽 성벽 아래가 스킬바에 가려진다.
 static func draw_wall(canvas: CanvasItem, time: float) -> void:
+	_draw_courtyard(canvas)
+	canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(CASTLE_X, CASTLE_Y), SHEET_CASTLE.size), SHEET_CASTLE)
+	_draw_side_walls(canvas)
+	_draw_south_wall(canvas)
+	_draw_north_wall(canvas, time)
+	for i: int in CORNER_TOWERS.size():
+		var tower: Vector2 = CORNER_TOWERS[i]
+		canvas.draw_texture_rect_region(SHEET, Rect2(tower, SHEET_CORNER_TOWER.size), SHEET_CORNER_TOWER)
+		# 탑 위 깃발 [임시]: 북쪽 흉벽 바로 안쪽에 깃대를 세운다.
+		var flag: Rect2i = SHEET_TOWER_FLAG[int(time * 3.0 + i * 0.5) % 2]
+		canvas.draw_texture_rect_region(SHEET, Rect2(tower + Vector2(10, -9), flag.size), flag)
+
+
+## 북쪽 성벽: 흉벽(몬스터 쪽 가장자리) → 판석 통로 → 안쪽 벽돌 면. 흉벽 돌출부에 횃불, 안쪽 벽에 깃발.
+static func _draw_north_wall(canvas: CanvasItem, time: float) -> void:
 	var width: int = Battlefield.SCREEN_WIDTH
 	var top: int = Battlefield.WALL_TOP
 	var walk_top: int = top + PARAPET_HEIGHT
@@ -88,26 +129,64 @@ static func draw_wall(canvas: CanvasItem, time: float) -> void:
 		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, inner_top), SHEET_INNER.size), SHEET_INNER)
 	for x: int in BANNER_X:
 		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x - SHEET_BANNER.size.x * 0.5, inner_top + 1), SHEET_BANNER.size), SHEET_BANNER)
-	for i: int in TOWER_X.size():
-		var tower: Vector2 = Vector2(TOWER_X[i], top - TOWER_RISE)
-		canvas.draw_texture_rect_region(SHEET, Rect2(tower, SHEET_TOWER.size), SHEET_TOWER)
-		# 탑 위 깃발 [임시]: 북쪽 흉벽 바로 안쪽에 깃대를 세운다.
-		var flag: Rect2i = SHEET_TOWER_FLAG[int(time * 3.0 + i * 0.5) % 2]
-		canvas.draw_texture_rect_region(SHEET, Rect2(tower + Vector2(9, -5), flag.size), flag)
 	for i: int in TORCH_X.size():
 		# 불꽃 두 장을 번갈아 (횃불마다 조금씩 어긋나게)
 		var frame: Rect2i = SHEET_TORCH[int(time * 5.0 + i * 0.7) % 2]
 		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(TORCH_X[i], top - 6), frame.size), frame)
 
 
-## 사다리: x를 가운데로 top부터 bottom까지 사다리 타일을 이어 붙인다. highlight(0~1)만큼 밝게 깜빡인다 (누를 곳 알림).
-static func draw_ladder(canvas: CanvasItem, x: float, top: float, bottom: float, highlight: float = 0.0, highlight_color: Color = Color.WHITE) -> void:
-	var w: float = SHEET_LADDER.size.x
-	var y: float = top
-	while y < bottom:
-		var h: float = minf(SHEET_LADDER.size.y, bottom - y)
-		canvas.draw_texture_rect_region(SHEET, Rect2(x - w * 0.5, y, w, h),
-				Rect2(SHEET_LADDER.position, Vector2(w, h)))
-		y += SHEET_LADDER.size.y
-	if highlight > 0.0:
-		canvas.draw_rect(Rect2(x - w * 0.5, top, w, bottom - top), Color(highlight_color, 0.55 * highlight))
+## 서·동쪽 성벽: 북쪽 성벽 아래부터 남쪽 성벽까지 세로로.
+static func _draw_side_walls(canvas: CanvasItem) -> void:
+	var x_east: int = Battlefield.SCREEN_WIDTH - SIDE_WALL
+	var y: int = Battlefield.WALL_BOTTOM
+	while y < SOUTH_WALL_TOP:
+		var h: int = mini(SHEET_WEST_WALL.size.y, SOUTH_WALL_TOP - y)
+		canvas.draw_texture_rect_region(SHEET, Rect2(0, y, SIDE_WALL, h), Rect2(SHEET_WEST_WALL.position, Vector2(SIDE_WALL, h)))
+		canvas.draw_texture_rect_region(SHEET, Rect2(x_east, y, SIDE_WALL, h), Rect2(SHEET_EAST_WALL.position, Vector2(SIDE_WALL, h)))
+		y += SHEET_WEST_WALL.size.y
+
+
+## 남쪽 성벽: 가운데에 성문(트인 곳)과 양옆 성문 탑.
+static func _draw_south_wall(canvas: CanvasItem) -> void:
+	for x: int in range(0, Battlefield.SCREEN_WIDTH, SHEET_SOUTH_WALL.size.x):
+		if x + SHEET_SOUTH_WALL.size.x > GATE_LEFT and x < GATE_RIGHT:
+			continue
+		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, SOUTH_WALL_TOP), SHEET_SOUTH_WALL.size), SHEET_SOUTH_WALL)
+	for x: int in [GATE_LEFT - SHEET_GATE_TOWER.size.x + 4, GATE_RIGHT - 4]:
+		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, SOUTH_WALL_TOP - 8), SHEET_GATE_TOWER.size), SHEET_GATE_TOWER)
+
+
+## 안뜰: 다진 흙바닥, 성문에서 성 문까지 판석 길.
+static func _draw_courtyard(canvas: CanvasItem) -> void:
+	var top: int = Battlefield.WALL_BOTTOM
+	var bottom: int = FORTRESS_BOTTOM
+	canvas.draw_rect(Rect2(SIDE_WALL, top, Battlefield.SCREEN_WIDTH - SIDE_WALL * 2, bottom - top), COLOR_COURTYARD)
+	for y: int in range(top, bottom, 16):
+		for x: int in range(SIDE_WALL, Battlefield.SCREEN_WIDTH - SIDE_WALL, 16):
+			var h: int = _hash(x, y, 23)
+			if h % 3 == 0:
+				canvas.draw_rect(Rect2(x + h % 11 + 2, y + (h >> 4) % 11 + 2, 3, 1), COLOR_COURTYARD_DARK)
+	# 판석 길 (성 문 아래 → 성문 밖까지)
+	var path_left: int = int(Battlefield.SCREEN_WIDTH * 0.5) - 16
+	var path_top: int = CASTLE_Y + SHEET_CASTLE.size.y - 2
+	for y: int in range(path_top, bottom, 8):
+		var shift: int = 8 if ((y - path_top) >> 3) % 2 == 1 else 0
+		for x: int in range(path_left - shift, path_left + 32, 16):
+			var stone: Rect2 = Rect2(x, y, 16, 8).intersection(Rect2(path_left, path_top, 32, bottom - path_top))
+			if stone.size.x <= 0.0:
+				continue
+			canvas.draw_rect(stone, COLOR_PATH)
+			canvas.draw_rect(Rect2(stone.position + Vector2(0, stone.size.y - 1), Vector2(stone.size.x, 1)), COLOR_PATH_SEAM)
+			canvas.draw_rect(Rect2(stone.position + Vector2(stone.size.x - 1, 0), Vector2(1, stone.size.y)), COLOR_PATH_SEAM)
+
+
+## 사다리: 위에서 보면 성벽 위로 나온 꼭지 둘만 둥글게 보인다 (사용자 요청). (x, y)는 두 꼭지의 가운데.
+## highlight(0~1)만큼 꼭지 둘레가 밝게 깜빡인다 (누를 곳 알림).
+static func draw_ladder_tips(canvas: CanvasItem, x: float, y: float, highlight: float = 0.0, highlight_color: Color = Color.WHITE) -> void:
+	for dx: float in [-LADDER_TIP_GAP, LADDER_TIP_GAP]:
+		var tip: Vector2 = Vector2(x + dx, y)
+		if highlight > 0.0:
+			canvas.draw_circle(tip, 4.5, Color(highlight_color, 0.7 * highlight))
+		canvas.draw_circle(tip, 2.5, COLOR_LADDER_OUTLINE)
+		canvas.draw_circle(tip, 1.5, COLOR_LADDER_WOOD)
+		canvas.draw_rect(Rect2(tip + Vector2(-1, -1), Vector2(1, 1)), COLOR_LADDER_LIGHT)

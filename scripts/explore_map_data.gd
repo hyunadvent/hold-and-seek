@@ -131,14 +131,14 @@ func get_first_wall_cells() -> Rect2i:
 	return get_wall_cells(first_wall)
 
 
-## 성채의 디펜스 장소(숲 위끝부터 성벽 아래끝까지)가 걸친 칸들의 범위.
+## 성채의 디펜스 장소(숲 위끝부터 사각형 성채의 남쪽 성벽까지)가 걸친 칸들의 범위 (맵 안쪽만).
 func get_wall_cells(wall: Vector2i) -> Rect2i:
 	var origin: Vector2 = get_wall_origin(wall)
 	var s: float = place_scale
 	var top_left: Vector2i = Vector2i(floori(origin.x / cell_size), floori((origin.y + Battlefield.FOREST_TOP * s) / cell_size))
 	var bottom_right: Vector2i = Vector2i(floori((origin.x + Battlefield.SCREEN_WIDTH * s - 1) / cell_size),
-			floori((origin.y + Battlefield.WALL_BOTTOM * s - 1) / cell_size))
-	return Rect2i(top_left, bottom_right - top_left + Vector2i.ONE)
+			floori((origin.y + FortressArt.FOOTPRINT.end.y * s - 1) / cell_size))
+	return Rect2i(top_left, bottom_right - top_left + Vector2i.ONE).intersection(Rect2i(0, 0, width, height))
 
 
 func is_water(cell: Vector2i) -> bool:
