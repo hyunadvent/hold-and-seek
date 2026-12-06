@@ -73,7 +73,7 @@ const BODY = {
     '...okjhkjhhkjko...', // 12
     '...okskssssksko...', // 13
     '...oksnnssnnsko...', // 14
-    '...okswrsswrsko...', // 15
+    '...okswrssrwsko...', // 15  오른쪽 눈은 눈동자가 안쪽 (앞을 보는 느낌, 사용자 수정)
     '....otssssssto....', // 16
     '.....onnnnnno.....', // 17
     '...oBCFBAABFDEo...', // 18
