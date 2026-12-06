@@ -1,4 +1,4 @@
-// 멀린 스프라이트 만들기 (사용자 초안: 앞모습, 오른손에 지팡이).
+// 멀린 스프라이트 만들기 (사용자 초안: 오른쪽 모습, 앞쪽 손에 지팡이).
 // 부품을 나눠 그리고 동작마다 겹친다: 그림자 → 몸(머리·몸통·안 쓰는 팔) → 발 → 지팡이 → 지팡이 쥔 팔·손.
 // 지팡이는 "쥔 곳"(손)과 "지팡이 위 끝"으로 놓는다. 손 위치와 끝 방향만 바꾸면 새 자세가 된다.
 // 칸 64x48 (크리스와 같다), 발밑 가운데가 기준점 (x 32, y 41). 왼쪽은 오른쪽을 뒤집는다.
@@ -46,8 +46,9 @@ function line(x0, y0, x1, y1) {
 const mirror = (g) => g.map((r) => [...r].reverse());
 
 // ---------- 부품: 몸 (머리·몸통·지팡이를 쥐지 않은 팔). 4~23줄 ----------
-// 23줄은 옷자락 아래 윤곽이고, 발이 나올 자리는 비워 둔다 (발은 legs가 그린다).
-const HEAD_FRONT = [
+// 23줄은 옷자락 아래 윤곽이고, 발이 나올 자리는 비워 둔다 (발은 feet가 그린다).
+// 초안 = 오른쪽 모습 (몸이 오른쪽으로 살짝 돌아 있고, 앞쪽 손이 화면 오른쪽에서 지팡이를 쥔다).
+const RIGHT = [
   '.........oooo.......', // 4
   '.......oojhhho......', // 5
   '......ohhhjhhho.....', // 6
@@ -60,65 +61,52 @@ const HEAD_FRONT = [
   '....ojttswgssgsoo...', // 13
   '.....oojtssssstoo...', // 14
   '.......oootttoo.....', // 15
+  '......onmlomolo.....', // 16
+  '.....onnoolhlono....', // 17
+  '....ommonnhjhnom....', // 18  뒤쪽 팔(늘어뜨림)과 앞쪽 소매 시작
+  '....osuonnjojno.....', // 19
+  '....ostonllnlnoo....', // 20
+  '.....oonnllnlno.....', // 21
+  '......onllnnolo.....', // 22
+  '......ooo.oo.oo.....', // 23  발 자리: 9, 12
 ];
-const BODY = {
-  front: [
-    ...HEAD_FRONT,
-    '......onmlomolo.....', // 16
-    '.....onnoolhlono....', // 17
-    '....ommonnhjhnom....', // 18  왼쪽 팔(늘어뜨림)과 오른쪽 소매 시작
-    '....osuonnjojno.....', // 19
-    '....ostonllnlnoo....', // 20
-    '.....oonnllnlno.....', // 21
-    '......onllnnolo.....', // 22
-    '......ooo.oo.oo.....', // 23  발 자리: 9, 12
-  ],
-  right: [ // 오른쪽을 본다: 얼굴과 눈 하나가 오른쪽, 머리카락이 뒤(왼쪽)를 덮는다
-    '.........oooo.......', // 4
-    '.......oojhhho......', // 5
-    '......ohhhjhhho.....', // 6
-    '.....ohhhhhjHhHo....', // 7
-    '....ojhhhhhhjjhHo...', // 8
-    '....ojjhhjHhhjhho...', // 9
-    '....ojjhjhhjhhtto...', // 10
-    '....ojjhjjhjtttso...', // 11
-    '....ojjjhjtteesto...', // 12
-    '....ojjjjtsswgsso...', // 13
-    '.....oojjtsssstoo...', // 14
-    '.......oootttoo.....', // 15
-    '.......onmmlhoo.....', // 16
-    '......onnmmlhjo.....', // 17
-    '......onnmmlhjo.....', // 18
-    '......onnmmlnjo.....', // 19
-    '......onnmmllno.....', // 20
-    '......onnmmllno.....', // 21
-    '......onnmmllnoo....', // 22
-    '......oo.oo.ooo.....', // 23  발 자리: 8(뒤쪽), 11(앞쪽)
-  ],
-  back: [
-    '.........oooo.......', // 4
-    '.......oohhhjoo.....', // 5
-    '......ohhhjhhhho....', // 6
-    '.....oHhHjhhhhhho...', // 7
-    '....oHhjjhhhhhhjo...', // 8
-    '....ohhjhhHhjhhjo...', // 9
-    '....ohjhhjhhjhjjo...', // 10
-    '....ojhjjjhjjjhjo...', // 11
-    '....ojjhjjjhjjjjo...', // 12
-    '....oojjjhjjjhjoo...', // 13
-    '.....oojjjjjjjoo....', // 14
-    '.......ooojooo......', // 15
-    '......onmmmmmno.....', // 16
-    '.....onnmmmmmnno....', // 17
-    '.....monnmmmnommo...', // 18  오른쪽 팔(늘어뜨림), 왼쪽 소매 시작
-    '......onmmmnnouso...', // 19
-    '.....oonlnllnotso...', // 20
-    '......onlnllnnoo....', // 21
-    '......olonnllno.....', // 22
-    '......oo.oo.ooo.....', // 23  발 자리: 8, 11
-  ],
-};
-const FEET = { front: [9, 12], right: [8, 11], back: [8, 11] };
+// 가운데(x 10) 기준 좌우 뒤집기
+const flipRow = (r) => [...(r + '.').padEnd(21, '.')].reverse().join('').slice(0, 20);
+// 앞: 머리는 좌우 대칭으로 새로 그리고(눈 두 개가 가운데), 몸통은 초안 몸통을 뒤집어 쓴다
+// (늘어뜨린 팔이 화면 오른쪽, 지팡이 쥔 손이 화면 왼쪽).
+const FRONT = [
+  '........ooooo.......', // 4
+  '......oohhjhhoo.....', // 5
+  '.....ohhhjhhhjho....', // 6
+  '....ohhHhhjhhHhho...', // 7
+  '....ojhhhhjhhhhjo...', // 8
+  '....ojhhjhhhjhhjo...', // 9
+  '....ojjhtjhjthjjo...', // 10
+  '....ojjtttttttjjo...', // 11
+  '....ojteetsteetjo...', // 12
+  '....ojswgssswgsjo...', // 13
+  '.....ojtssssstjo....', // 14
+  '.......oootooo......', // 15
+  ...RIGHT.slice(12).map(flipRow), // 16~23  발 자리: 8, 11
+];
+// 뒤: 머리카락만 보이고 넥타이가 없다. 지팡이 쥔 손이 화면 오른쪽 (앞의 반대).
+const BACK = [
+  '........ooooo.......', // 4
+  '......oojhhhhoo.....', // 5
+  '.....ohhhjhhhhho....', // 6
+  '....ohHhhhhjhhHho...', // 7
+  '....ojhhjhhhhjhho...', // 8
+  '....ojhjhhHhjhhjo...', // 9
+  '....ojjhjhhhjhjjo...', // 10
+  '....ojhjjjhjjjhjo...', // 11
+  '....ojjjhjjjhjjjo...', // 12
+  '....oojjjhjjjhjoo...', // 13
+  '.....oojjjjjjjoo....', // 14
+  '.......ooojooo......', // 15
+  ...RIGHT.slice(12).map((r) => r.replace(/[hj]/g, 'm')), // 16~23 (넥타이 대신 검은 옷)  발 자리: 9, 12
+];
+const BODY = { front: FRONT, right: RIGHT, back: BACK };
+const FEET = { front: [8, 11], right: [9, 12], back: [9, 12] };
 const SHADOW = ['.....ccccccccccc....', '...ccccccccccccccc..', '....ccccccccccccc...', '......ccccccccc.....']; // 24~27줄
 
 // 발: 옷자락 아래 1칸. lift인 발은 옷 속에 들어가 보이지 않는다 (그 자리는 윤곽).
@@ -168,12 +156,12 @@ function arm(g, sx, sy, gx, gy, hs) {
 }
 
 // ---------- 방향별 기본 자세 ----------
-// 앞: 오른손(화면 오른쪽)이 지팡이를 세워 쥔다. 초안과 같다.
-// 오른쪽: 앞쪽 손이 몸 앞에서 지팡이를 쥔다. 뒤: 지팡이가 화면 왼쪽.
+// 오른쪽: 초안 그대로, 앞쪽 손(화면 오른쪽)이 지팡이를 세워 쥔다.
+// 앞: 지팡이 쥔 손이 화면 왼쪽. 뒤: 지팡이 쥔 손이 화면 오른쪽.
 const BASE = {
-  front: { shoulder: [15, 18], grip: [17, 18], tip: [0, -7], side: 1, hs: 1 },
-  right: { shoulder: [12, 17], grip: [15, 18], tip: [0, -7], side: 1, hs: 1 },
-  back: { shoulder: [5, 18], grip: [3, 18], tip: [0, -7], side: -1, hs: -1 },
+  front: { shoulder: [5, 18], grip: [3, 18], tip: [0, -7], side: -1, hs: -1 },
+  right: { shoulder: [15, 18], grip: [17, 18], tip: [0, -7], side: 1, hs: 1 },
+  back: { shoulder: [15, 18], grip: [17, 18], tip: [0, -7], side: 1, hs: 1 },
 };
 function pose(dir, o = {}) {
   const d = dir === 'left' ? 'right' : dir;
@@ -218,9 +206,9 @@ const ANIMS = {
   attack: {
     fps: 10, loop: false, hit: 2, frames: (d) => {
       if (side(d)) return [
-        pose(d, { body: [-1, 0], grip: [13, 19], tip: [-2, -7] }),
-        pose(d, { body: [1, 0], grip: [17, 17], tip: [4, -6], glow: 1 }),
-        pose(d, { body: [1, 0], grip: [17, 17], tip: [5, -5], glow: 2 }),
+        pose(d, { body: [-1, 0], grip: [15, 19], tip: [-2, -7] }),
+        pose(d, { body: [1, 0], grip: [19, 17], tip: [4, -6], glow: 1 }),
+        pose(d, { body: [1, 0], grip: [19, 17], tip: [5, -5], glow: 2 }),
         pose(d),
       ];
       const b = BASE[d];
@@ -237,7 +225,7 @@ const ANIMS = {
     fps: 8, loop: false, hit: 4, frames: (d) => {
       const b = BASE[d === 'left' ? 'right' : d];
       const g = b.grip, hi = [g[0], g[1] - 6];
-      const fwd = side(d) ? { grip: [17, 17], tip: [6, -4] } : { grip: [g[0], g[1] - 2], tip: [0, -7] };
+      const fwd = side(d) ? { grip: [19, 17], tip: [6, -4] } : { grip: [g[0], g[1] - 2], tip: [0, -7] };
       return [
         pose(d, { body: [0, 1], grip: [g[0], g[1] + 1] }),
         pose(d, { grip: [hi[0], hi[1] + 3], glow: 1 }),
@@ -261,7 +249,7 @@ const ANIMS = {
 function deathFrames(d) {
   const sd = d === 'left' ? 'left' : 'right';
   const f0 = frame(pose(sd, { body: [-1, 0], flash: true }));
-  const f1 = frame(pose(sd, { body: [-1, 2], grip: [15, 20], tip: [3, -6] }));
+  const f1 = frame(pose(sd, { body: [-1, 2], grip: [17, 20], tip: [3, -6] }));
   const lie = (() => { // 몸을 반시계로 90도 돌려 눕힌다 (머리가 뒤쪽). 지팡이는 옆 바닥에 떨어진다.
     const s = frame(pose('right', { noStaff: true, noShadow: true }));
     const g = blank();
