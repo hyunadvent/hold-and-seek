@@ -126,7 +126,13 @@ func _process(delta: float) -> void:
 
 	# 1순위: 시야 안에 들어온, 성벽 앞에 내려간 영웅 (모든 몬스터가 공격할 수 있다).
 	# 2순위: 나를 도발한 영웅이 성벽 앞에 내려가 있으면 그 영웅에게 간다.
-	var field_hero: int = _squad.find_field_hero_in_sight(get_center(), Units.to_px(_data.sight))
+	# 보스는 시야로 쫓지 않는다: 성벽을 때리러 가다가, 공격이 닿는 영웅이 있을 때만 그 영웅을 때린다
+	# (성벽에 붙어 있어도). 영웅이 닿는 거리를 벗어나면 다시 성벽으로 간다.
+	var field_hero: int = -1
+	if _data is BossData:
+		field_hero = _field_hero_in_reach()
+	else:
+		field_hero = _squad.find_field_hero_in_sight(get_center(), Units.to_px(_data.sight))
 	if field_hero < 0 and _taunt_hero >= 0 and _squad.is_in_field(_taunt_hero):
 		field_hero = _taunt_hero
 	_at_wall = false
@@ -352,6 +358,26 @@ func _draw_boss_hp(top: int) -> void:
 	draw_rect(bar, Color(0.1, 0.1, 0.12, 0.9))
 	var ratio: float = clampf(_hp / _data.max_hp, 0.0, 1.0)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), Color("e05050"))
+
+
+## 공격이 닿는, 성벽 앞에 내려간 영웅 중 가장 가까운 영웅. 없으면 -1.
+## 근접은 몸이 닿는 거리, 원거리는 사거리.
+func _field_hero_in_reach() -> int:
+	var center: Vector2 = get_center()
+	var best: int = -1
+	var best_distance: float = INF
+	for i: int in _squad.count():
+		if not _squad.is_alive(i) or not _squad.is_in_field(i):
+			continue
+		var body: Rect2 = _squad.get_body_rect(i)
+		var reach: float = get_radius() + body.size.x * 0.5 + 1.0
+		if _data.attack_kind == MonsterData.AttackKind.RANGED:
+			reach = Units.to_px(_data.attack_range)
+		var distance: float = center.distance_to(body.get_center())
+		if distance <= reach and distance < best_distance:
+			best = i
+			best_distance = distance
+	return best
 
 
 ## 판을 부수는 몬스터인지: 근접-지상 보스.

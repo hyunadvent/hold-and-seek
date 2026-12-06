@@ -408,19 +408,32 @@ func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 	var origin: Vector2 = get_front_point(hero_index)
 	var reach: float = Units.to_px(attack.attack_range)
 	var damage: float = get_basic_damage(hero_index) * get_attack_multiplier(hero_index)
+	# 성벽 아래(전장)에 내려간 영웅은 자기 자리에서 가장 가까운 몬스터를 노린다.
+	var field: bool = is_in_field(hero_index)
+	var nearest: Monster = null
+	if field:
+		nearest = _nearest_monster(get_body_rect(hero_index).get_center())
 	if attack.is_rect():
 		# 바라보는 방향(디펜스에서는 위, 몬스터 쪽)으로 뻗은 직사각형 안의 몬스터를 모두 친다.
-		return _rect_attack(origin, Vector2.UP, attack, damage)
+		# 전장에서는 가장 가까운 몬스터 쪽(상하좌우 중 가까운 방향)으로 뻗는다.
+		var facing: Vector2 = Vector2.UP
+		if nearest != null:
+			facing = _cardinal(nearest.get_center() - origin)
+		return _rect_attack(origin, facing, attack, damage)
 	if attack.kind == BasicAttackData.Kind.MELEE:
 		# 앞쪽 반원(지름 = 범위) 안의 몬스터를 모두 친다.
 		# 전장에 내려가 있으면 몬스터가 옆에서도 붙으므로 몸 가운데를 기준으로 한다.
+		# 전장에서는 가장 가까운 몬스터 쪽 반원을 친다.
 		reach = Units.to_px(attack.area) * 0.5
-		if is_in_field(hero_index):
+		var facing: Vector2 = Vector2.UP
+		if field:
 			origin = get_body_rect(hero_index).get_center()
+			if nearest != null and nearest.get_center() != origin:
+				facing = origin.direction_to(nearest.get_center())
 		var hit: bool = false
 		for monster: Monster in _monsters.duplicate():
 			var center: Vector2 = monster.get_center()
-			if center.y > origin.y + monster.get_radius():
+			if (center - origin).dot(facing) < -monster.get_radius():
 				continue
 			if origin.distance_to(center) <= reach + monster.get_radius():
 				monster.take_damage(damage, attack.element, false)
@@ -430,13 +443,20 @@ func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 		return hit
 
 	# 원거리: 사거리 안에서 성벽에 가장 가까운 몬스터를 노린다.
+	# 전장에 내려가 있으면 사거리 안에서 자기 자리에 가장 가까운 몬스터를 노린다.
 	var target: Monster = null
+	var best_distance: float = INF
 	for monster: Monster in _monsters:
 		if monster.is_doomed():
 			continue
-		if origin.distance_to(monster.get_center()) > reach + monster.get_radius():
+		var distance: float = origin.distance_to(monster.get_center())
+		if distance > reach + monster.get_radius():
 			continue
-		if target == null or monster.position.y > target.position.y:
+		if field:
+			if distance < best_distance:
+				target = monster
+				best_distance = distance
+		elif target == null or monster.position.y > target.position.y:
 			target = monster
 	if target == null:
 		return false
@@ -446,6 +466,27 @@ func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 			Units.to_px(attack.area) * 0.5, _monsters)
 	_battlefield().add_child(projectile)
 	return true
+
+
+## 그 점에서 가장 가까운 살아 있는 몬스터 (곧 죽을 몬스터는 뺀다). 없으면 null.
+func _nearest_monster(point: Vector2) -> Monster:
+	var best: Monster = null
+	var best_distance: float = INF
+	for monster: Monster in _monsters:
+		if monster.is_doomed():
+			continue
+		var distance: float = point.distance_to(monster.get_center())
+		if distance < best_distance:
+			best = monster
+			best_distance = distance
+	return best
+
+
+## 방향을 상하좌우 중 가까운 쪽으로 맞춘다 (직사각형 공격은 축에 맞춰 뻗는다).
+static func _cardinal(direction: Vector2) -> Vector2:
+	if absf(direction.x) > absf(direction.y):
+		return Vector2(signf(direction.x), 0.0)
+	return Vector2(0.0, -1.0 if direction.y <= 0.0 else 1.0)
 
 
 func _draw() -> void:
