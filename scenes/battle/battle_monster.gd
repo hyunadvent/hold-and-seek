@@ -118,8 +118,10 @@ func _draw() -> void:
 	var left: int = -size / 2 + lunge
 	var top: int = -size
 	if _data.movement == MonsterData.Movement.FLYING:
-		@warning_ignore("integer_division")
-		draw_rect(Rect2(-size / 2 + 2, 1, size - 4, 3), COLOR_SHADOW)
+		# 그림이 있으면 그림 속 그림자를 그림자 층이 땅에 그린다.
+		if _data.sprite_frames == null:
+			@warning_ignore("integer_division")
+			draw_rect(Rect2(-size / 2 + 2, 1, size - 4, 3), COLOR_SHADOW)
 		top -= FLY_HEIGHT
 	if _data.sprite_frames != null:
 		_draw_sprite(top + size)
@@ -143,9 +145,28 @@ func _draw() -> void:
 		draw_line(get_center() - position, _shot_to - position, Color(COLOR_SHOT, _shot_left / SHOT_TIME), 1.0)
 
 
-## 몬스터 그림 한 칸: 공격 동작 중이면 공격, 걸으면 걷기, 아니면 서기. 그림은 오른쪽을 보므로 영웅이 왼쪽이면 뒤집는다.
+## 몬스터 그림 한 칸: 공격 동작 중이면 공격, 걸으면 걷기, 아니면 서기.
+## 그림 안의 발밑 그림자는 빼고 그린다 (그림자는 BattleMonsterShadows 층이 모든 몬스터 아래에 그린다).
 ## feet_y: 발 높이 (날면 위로 뜬다).
 func _draw_sprite(feet_y: int) -> void:
+	if material == null:
+		var shader_material: ShaderMaterial = ShaderMaterial.new()
+		shader_material.shader = BattleMonsterShadows.SHADER
+		material = shader_material
+	_draw_frame(self, Vector2(0, feet_y))
+
+
+## 그림자 층(BattleMonsterShadows)이 부른다: 지금 그림을 땅 위 발 자리에 그린다 (그 층의 셰이더가 그림자만 남긴다).
+## 나는 몬스터도 그림자는 땅에 남는다.
+func draw_shadow(canvas: CanvasItem) -> void:
+	if _data == null or _data.sprite_frames == null:
+		return
+	_draw_frame(canvas, position)
+
+
+## 지금 그림 한 칸을 canvas에 그린다. feet: canvas 좌표의 발 위치.
+## 그림은 오른쪽을 보므로 영웅이 왼쪽이면 발을 축으로 좌우를 뒤집는다.
+func _draw_frame(canvas: CanvasItem, feet: Vector2) -> void:
 	var frames: SpriteFrames = _data.sprite_frames
 	var anim: StringName = &"idle"
 	var time: float = _anim_time
@@ -163,14 +184,10 @@ func _draw_sprite(feet_y: int) -> void:
 	if texture == null:
 		return
 	var s: float = _data.sprite_scale
-	var rect: Rect2 = Rect2((Vector2(0, feet_y) - _data.sprite_origin * s).round(), texture.get_size() * s)
-	if _face_left:
-		# 발을 축으로 좌우 뒤집기
-		draw_set_transform(Vector2(0, 0), 0.0, Vector2(-1, 1))
-		rect.position.y = roundf(feet_y - _data.sprite_origin.y * s)
-		rect.position.x = roundf(-_data.sprite_origin.x * s)
-	draw_texture_rect(texture, rect, false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var rect: Rect2 = Rect2((-_data.sprite_origin * s).round(), texture.get_size() * s)
+	canvas.draw_set_transform(feet.round(), 0.0, Vector2(-1, 1) if _face_left else Vector2.ONE)
+	canvas.draw_texture_rect(texture, rect, false)
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## 다가가는 방향: 멀리 있을 때는 가로로만 오고, 가까워질수록(KEEP_LANE_X 안) 영웅의 높이로 꺾는다.

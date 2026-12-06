@@ -28,6 +28,7 @@ var monsters: Array[Monster] = []
 
 @onready var _field: Node2D = $GameView/GameViewport/Field
 @onready var _monster_layer: Node2D = $GameView/GameViewport/Field/Monsters
+@onready var _shadow_layer: BattleMonsterShadows = $GameView/GameViewport/Field/MonsterShadows
 @onready var _squad: BattleSquad = $GameView/GameViewport/Field/Squad
 @onready var _caster: BattleSkillCaster = $GameView/GameViewport/Field/Caster
 @onready var _skill_bar: SkillBar = $SkillBar
@@ -47,6 +48,7 @@ func _ready() -> void:
 		battle = from_explore
 		_from_explore = true
 	_heroes = battle.heroes if not battle.heroes.is_empty() else GameState.run.party
+	_shadow_layer.monsters = monsters
 	_build_result_ui()
 	_caster.damage_dealt.connect(_numbers.add_monster_damage)
 	_squad.hero_number.connect(_numbers.add_hero_number)

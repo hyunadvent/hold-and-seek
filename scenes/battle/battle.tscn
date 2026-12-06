@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scenes/battle/battle.gd" id="1_battle"]
 [ext_resource type="Resource" path="res://data/battle/test_battle.tres" id="2_data"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scenes/battle/battle_squad.gd" id="6_squad"]
 [ext_resource type="Script" path="res://scenes/battle/battle_skill_caster.gd" id="7_caster"]
 [ext_resource type="PackedScene" path="res://scenes/ui/skill_bar.tscn" id="8_bar"]
+[ext_resource type="Script" path="res://scenes/battle/battle_monster_shadows.gd" id="9_shadows"]
 
 [node name="Battle" type="Control"]
 layout_mode = 3
@@ -36,6 +37,9 @@ render_target_update_mode = 4
 
 [node name="Field" type="Node2D" parent="GameView/GameViewport"]
 script = ExtResource("5_field")
+
+[node name="MonsterShadows" type="Node2D" parent="GameView/GameViewport/Field"]
+script = ExtResource("9_shadows")
 
 [node name="Monsters" type="Node2D" parent="GameView/GameViewport/Field"]
 
