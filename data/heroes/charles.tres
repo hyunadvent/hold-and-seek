@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_6x0uh"]
 [ext_resource type="Resource" path="res://data/vfx/blood_path.tres" id="7_vfx"]
 [ext_resource type="Resource" path="res://data/vfx/arrow.tres" id="8_shot"]
+[ext_resource type="Resource" path="res://data/vfx/blood_hit.tres" id="9_hit"]
 [ext_resource type="Texture2D" path="res://assets/icons/skills/blood_path.png" id="20_icon"]
 [ext_resource type="SpriteFrames" path="res://assets/characters/charles/charles_frames.tres" id="21_frames"]
 [ext_resource type="Texture2D" path="res://assets/characters/charles/charles_portrait.png" id="22_face"]
@@ -23,6 +24,8 @@ vfx = ExtResource("8_shot")
 [sub_resource type="Resource" id="Resource_5681s"]
 script = ExtResource("4_4sdua")
 vfx = ExtResource("7_vfx")
+trail_color = Color(0.75, 0.08, 0.12, 1)
+hit_vfx = ExtResource("9_hit")
 width = 3.0
 damage = 300.0
 
@@ -39,6 +42,8 @@ effects = Array[ExtResource("3_mye5u")]([SubResource("Resource_5681s")])
 [sub_resource type="Resource" id="Resource_2rb0x"]
 script = ExtResource("4_4sdua")
 vfx = ExtResource("7_vfx")
+trail_color = Color(0.75, 0.08, 0.12, 1)
+hit_vfx = ExtResource("9_hit")
 width = 1.0
 damage = 200.0
 
@@ -55,6 +60,8 @@ effects = Array[ExtResource("3_mye5u")]([SubResource("Resource_2rb0x")])
 [sub_resource type="Resource" id="Resource_hls2l"]
 script = ExtResource("4_4sdua")
 vfx = ExtResource("7_vfx")
+trail_color = Color(0.75, 0.08, 0.12, 1)
+hit_vfx = ExtResource("9_hit")
 width = 1.0
 damage = 300.0
 

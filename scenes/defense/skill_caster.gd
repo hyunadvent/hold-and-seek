@@ -266,6 +266,13 @@ func add_vfx_travel(from: Vector2, to: Vector2, vfx: SkillVfx) -> void:
 	sprite.set_end_time(from.distance_to(to) / speed)
 
 
+## 직선 스킬이 지나간 자리에 남는 띠 (SkillTrail): from에서 direction 쪽으로 length(px), 너비 width(px), 앞끝 속도 speed(px/초).
+func add_trail(from: Vector2, direction: Vector2, length: float, width: float, speed: float, color: Color) -> void:
+	var trail: SkillTrail = SkillTrail.new()
+	trail.setup(from, direction, length, width, speed, color)
+	add_child(trail)
+
+
 func add_ring_flash(point: Vector2, radius: float, color: Color) -> void:
 	_flashes.append({"kind": "ring", "point": point, "radius": radius, "color": color,
 			"time": FLASH_TIME, "duration": FLASH_TIME})

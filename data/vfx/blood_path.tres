@@ -6,11 +6,12 @@
 [resource]
 script = ExtResource("1_vfx")
 texture = ExtResource("2_tex")
-frame_size = Vector2i(200, 40)
+frame_size = Vector2i(150, 32)
 columns = 2
-frames = 9
-fps = 15.0
-pivot = Vector2(184, 18)
+frames = 18
+fps = 30.0
+hero_scale = 1.5
+pivot = Vector2(126, 16)
 loop = true
-travel_speed = 600.0
-fade_time = 0.3
+travel_speed = 1500.0
+fade_time = 0.1
