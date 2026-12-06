@@ -14,7 +14,7 @@ const SLOT_HALF_WIDTH: float = 13.0
 const SLOT_HEIGHT: float = 38.0
 ## 사다리로 올라온 영웅이 기다리는 곳: 왼쪽 사다리 옆부터 이 간격으로 선다.
 const WAIT_START_X: float = 30.0
-const WAIT_SPACING: float = 14.0
+const WAIT_SPACING: float = 24.0
 ## 배치한 자리로 걸어가는 속도 배율 (영웅 규칙의 뛰는 속도 기준. 임시로 2배).
 const WALK_SPEED_MULTIPLIER: float = 2.0
 
@@ -22,6 +22,9 @@ var _heroes: Array[HeroData] = []
 ## 영웅마다 발 위치와 고른 자리 (-1이면 아직 기다리는 중).
 var _feet: Array[Vector2] = []
 var _slot_of: Array[int] = []
+## 영웅마다 바라보는 방향과 걷는지 (스프라이트 그림). 서 있으면 성벽 밖(뒤)을 본다.
+var _dir: Array[String] = []
+var _walking: Array[bool] = []
 var _run_speed: float = 100.0
 ## 지금 고른 자리 (영웅 목록이 떠 있는 자리). 없으면 -1.
 var selected_slot: int = -1
@@ -38,15 +41,21 @@ func setup(heroes: Array[HeroData], run_speed: float,
 	_run_speed = run_speed * WALK_SPEED_MULTIPLIER
 	_feet.clear()
 	_slot_of.clear()
+	_dir.clear()
+	_walking.clear()
 	selected_slot = -1
 	for k: int in heroes.size():
 		var x: float = start_xs[k] if k < start_xs.size() else WAIT_START_X + WAIT_SPACING * k
 		_feet.append(Vector2(x, Battlefield.WALL_FEET_Y))
 		_slot_of.append(-1)
+		_dir.append("back")
+		_walking.append(false)
 	for g: int in mini(garrison.size(), garrison_slots.size()):
 		_heroes.append(garrison[g])
 		_feet.append(Vector2(Battlefield.slot_x(garrison_slots[g]), Battlefield.WALL_FEET_Y))
 		_slot_of.append(garrison_slots[g])
+		_dir.append("back")
+		_walking.append(false)
 	_finished = false
 	queue_redraw()
 
@@ -105,7 +114,10 @@ func _process(delta: float) -> void:
 		if _slot_of[k] < 0:
 			continue
 		var goal: Vector2 = Vector2(Battlefield.slot_x(_slot_of[k]), Battlefield.WALL_FEET_Y)
+		var before: Vector2 = _feet[k]
 		_feet[k] = _feet[k].move_toward(goal, _run_speed * delta)
+		_walking[k] = not _feet[k].is_equal_approx(before)
+		_dir[k] = HeroSprite.dir_name(_feet[k] - before) if _walking[k] else "back"
 		if not _feet[k].is_equal_approx(goal):
 			all_arrived = false
 	var placed: int = _heroes.size() - _slot_of.count(-1)
@@ -133,8 +145,14 @@ func _draw() -> void:
 		draw_rect(rect, Color(COLOR_SLOT, 0.10 + 0.20 * strength))
 		draw_rect(rect, Color(COLOR_SLOT, 0.45 + 0.55 * strength), false, 1.0)
 	for k: int in _heroes.size():
-		# 디펜스 영웅과 같은 그림: 머리 12x12 + 몸 20x20, 영웅 색 옷.
 		var feet: Vector2 = _feet[k].round()
+		var frames: SpriteFrames = _heroes[k].sprite_frames
+		if frames != null:
+			# 디펜스 영웅과 같은 그림과 크기: 걸어가면 걷는 방향, 서 있으면 뒤(성벽 밖)를 본다.
+			var action: StringName = HeroSprite.WALK if _walking[k] else HeroSprite.IDLE
+			HeroSprite.draw(self, frames, action, _dir[k], _time, feet, Battlefield.HERO_SPRITE_SCALE)
+			continue
+		# 그림이 없는 영웅: 머리 12x12 + 몸 20x20, 영웅 색 옷.
 		draw_rect(Rect2(feet + Vector2(-6.0, -32.0), Vector2(12.0, 12.0)), COLOR_HEAD)
 		draw_rect(Rect2(feet + Vector2(-10.0, -20.0), Vector2(20.0, 20.0)), _heroes[k].color)
 

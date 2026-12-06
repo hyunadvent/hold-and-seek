@@ -195,11 +195,29 @@ function glow(g, cx, cy, level) {
   return g;
 }
 
+// 앞모습에서 정면(보는 사람 쪽)을 겨누는 활: 배 앞에 가로로 들고, 활대 끝이 위로 휜다.
+// drawn = 시위를 당긴 모습 (가운데가 몸 쪽 위로 올라간다). 화살은 촉만 보인다 (red = 스킬의 붉은 화살)
+function frontBow(g, dx, dy, drawn, arrowKind) {
+  const B = blank();
+  const arc = [[7, 12], [8, 13], [9, 14], [10, 14], [11, 15], [12, 15], [13, 15], [14, 14], [15, 14], [16, 13], [17, 12]];
+  arc.forEach(([x, y], i) => putL(B, x + dx, y + dy, i === 0 || i === arc.length - 1 ? 'x' : 'X'));
+  const mid = drawn ? 11 : 12; // 시위 가운데 높이
+  for (const [x, y] of [...line(8, 12, 12, mid), ...line(12, mid, 16, 12)]) putL(B, x + dx, y + dy, 'v');
+  putL(B, 12 + dx, 15 + dy, 'J'); // 활 쥔 손
+  if (drawn) putL(B, 12 + dx, mid + dy, 'J'); // 시위 당긴 손
+  if (arrowKind) { // 화살촉 (보는 사람 쪽을 향해 마름모)
+    const red = arrowKind === 'red';
+    putL(B, 12 + dx, 16 + dy, red ? 'E' : 'g'); putL(B, 11 + dx, 16 + dy, red ? 'G' : 'g'); putL(B, 13 + dx, 16 + dy, red ? 'G' : 'g'); putL(B, 12 + dx, 17 + dy, red ? 'G' : 'g');
+  }
+  outline(B);
+  return over(g, B);
+}
+
 // ---------- 방향별 기본 자세 ----------
-// grip: 활 쥔 곳, flip: 활 뒤집기, shoot: 화살 시작점과 방향 (오른쪽은 앞으로, 앞은 화면 왼쪽으로, 뒤는 위로)
+// grip: 활 쥔 곳, flip: 활 뒤집기, nock·aim: 화살 시작점과 방향 (오른쪽은 앞으로, 앞은 정면(화면 아래)으로, 뒤는 위로)
 const BASE = {
   right: { grip: [16, 15], flip: false, nock: [17, 10], aim: [1, 0] },
-  front: { grip: [7, 15], flip: true, nock: [7, 10], aim: [-1, 0] },
+  front: { grip: [7, 15], flip: true, nock: [12, 13], aim: [0, 1] }, // 쏠 때는 frontBow로 정면(아래)을 겨눈다
   back: { grip: [17, 15], flip: false, nock: [20, 14], aim: [0, -1] },
 };
 function pose(dir, o = {}) {
@@ -215,10 +233,12 @@ function frame(p) {
   legs(g, p.d, p.lift, by);
   const B = blank(); stamp(B, BODY[p.d], D0, bx, by); over(g, B);
   if (p.d === 'back') quiver(g, bx, by);
-  if (!p.noBow) bow(g, b.grip[0] + bx + p.bow[0], b.grip[1] + by + p.bow[1], b.flip);
-  const [nx, ny] = [b.nock[0] + bx + p.bow[0], b.nock[1] + by + p.bow[1]], [ax, ay] = b.aim;
-  if (p.arrow) arrow(g, nx - ax * 1, ny - ay * 1, ax, ay, p.arrow.len || 7, p.arrow.red);
-  if (p.glow) glow(g, nx + ax * 8, ny + ay * 8, p.glow);
+  const aimFront = p.d === 'front' && (p.arrow || p.glow || p.streak);
+  if (aimFront) frontBow(g, bx, by, !!p.arrow, p.arrow && (p.arrow.red ? 'red' : 'white'));
+  else if (!p.noBow) bow(g, b.grip[0] + bx + p.bow[0], b.grip[1] + by + p.bow[1], b.flip);
+  const [nx, ny] = aimFront ? [12 + bx, 13 + by] : [b.nock[0] + bx + p.bow[0], b.nock[1] + by + p.bow[1]], [ax, ay] = b.aim;
+  if (p.arrow && !aimFront) arrow(g, nx - ax * 1, ny - ay * 1, ax, ay, p.arrow.len || 7, p.arrow.red);
+  if (p.glow) glow(g, nx + ax * (aimFront ? 4 : 8), ny + ay * (aimFront ? 4 : 8), p.glow); // 앞모습은 화살촉 자리
   if (p.streak) { const s = p.streak; streak(g, nx + ax * s.from, ny + ay * s.from, ax, ay, s.len, s.kind, s.w); }
   if (p.flash) g = g.map((r) => r.map((ch) => (ch === '.' || ch === 'o' || ch === 'c' ? ch : 'W')));
   if (p.dir === 'left') g = mirror(g);
@@ -237,7 +257,7 @@ const ANIMS = {
   // 기본 공격 "활 공격": 4칸. 화살을 걸어 당기고(활이 몸 쪽으로) 쏜다(쏘는 순간 = 1번째 칸, 흰 자국).
   attack: {
     fps: 10, loop: false, hit: 1, frames: (d) => {
-      const pull = side(d) ? [-1, -1] : d === 'front' ? [1, -1] : [0, 1];
+      const pull = side(d) ? [-1, -1] : d === 'front' ? [0, 0] : [0, 1];
       return [
         pose(d, { body: back(d), bow: pull, arrow: { len: 7 } }),
         pose(d, { streak: { from: 4, len: 10 } }),
@@ -249,7 +269,7 @@ const ANIMS = {
   // 스킬 "피의 길": 6칸. 몸을 낮췄다가 붉은 화살을 크게 당겨 빛을 모으고(점점 크게), 화면 끝까지 붉은 길을 쏜다.
   skill: {
     fps: 8, loop: false, hit: 4, frames: (d) => {
-      const pull = side(d) ? [-2, -1] : d === 'front' ? [2, -1] : [0, 2];
+      const pull = side(d) ? [-2, -1] : d === 'front' ? [0, 0] : [0, 2];
       return [
         pose(d, { body: [0, 1] }),
         pose(d, { body: back(d), bow: pull, arrow: { len: 7, red: true } }),
