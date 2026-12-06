@@ -343,20 +343,30 @@ forEachIn(0, (x, y) => {
 for (let i = 0; i < W * H; i++) {
 	if (keep[i] && BLOCKED.has(grid[i])) grid[i] = T.GROUND;
 }
-// 성채 앞 들판과 사각형 성채 자리: 디펜스 화면의 들판(나무 없음)과 같게 트인 땅으로 둔다 (탐색 맵은 성채 그림만 그리고 들판은 맵 칸이 보인다).
-// 디펜스 화면 좌표(Battlefield: 사다리 x 52, 영웅 발 246, 들판 88부터, 성채 남쪽 끝 666, 너비 -8~648)를 place_scale배로 줄여 칸으로 바꾼다.
+// 성채 앞 들판과 긴 육각형 성채 자리: 디펜스 화면의 들판(나무 없음)과 같게 트인 땅으로 둔다 (탐색 맵은 성채 그림만 그리고 들판은 맵 칸이 보인다).
+// 디펜스 화면 좌표(Battlefield: 사다리 x 52, 영웅 발 246, 들판 88~248, 너비 -8~648)를 place_scale배로 줄여 칸으로 바꾼다.
+// 성채는 바깥 둘레(탑 바깥 끝을 잇는 육각형, scripts/fortress_art.gd의 WALL_SEGMENTS·OUTLINE_TOWERS를 감싼다) 안의 칸만 비운다.
 {
 	const scale = +/^place_scale = ([0-9.]+)/m.exec(tres)[1];
 	const CELL = 32;
+	const HULL = [[-8, 236], [-104, 440], [20, 672], [620, 672], [744, 440], [648, 236]];
+	const inHull = (x, y) => {
+		let c = false;
+		for (let i = 0, j = HULL.length - 1; i < HULL.length; j = i++) {
+			const [xi, yi] = HULL[i], [xj, yj] = HULL[j];
+			if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+		}
+		return c;
+	};
 	for (const wall of [firstWall, lastWall]) {
 		const ox = wall[0] * CELL + CELL / 2 - 52 * scale;
 		const oy = wall[1] * CELL + CELL / 2 - 246 * scale;
 		for (let y = 0; y < H; y++) {
 			const cy = y * CELL + CELL / 2;
-			if (cy < oy + 88 * scale || cy > oy + 666 * scale) continue;
 			for (let x = 0; x < W; x++) {
 				const cx = x * CELL + CELL / 2;
-				if (cx >= ox - 8 * scale && cx <= ox + 648 * scale) set(x, y, T.GROUND);
+				const lx = (cx - ox) / scale, ly = (cy - oy) / scale;
+				if ((ly >= 88 && ly <= 248 && lx >= -8 && lx <= 648) || inHull(lx, ly)) set(x, y, T.GROUND);
 			}
 		}
 	}

@@ -184,25 +184,25 @@ func _fortress_notice(cell: Vector2i) -> String:
 	return _fortress_blocks.get(cell_index(cell), "")
 
 
-## 두 성채의 막는 곳(FortressArt.BLOCK_WALLS, BLOCK_CASTLE, 디펜스 화면 좌표)을 맵 칸으로 바꾼다. 칸 가운데가 안에 있으면 막힌다.
+## 두 성채의 막는 곳(FortressArt.is_wall_point, BLOCK_CASTLE, 디펜스 화면 좌표)을 맵 칸으로 바꾼다. 칸 가운데가 안에 있으면 막힌다.
 func _build_fortress_blocks() -> void:
 	_fortress_blocks_built = true
 	_fortress_blocks.clear()
 	for wall: Vector2i in [first_wall, last_wall]:
 		var origin: Vector2 = get_wall_origin(wall)
-		var rects: Array = []
-		for rect: Rect2 in FortressArt.BLOCK_WALLS:
-			rects.append([rect, "성벽이 막고 있어 지나갈 수 없습니다"])
 		var castle_notice: String = "무너진 성이 막고 있어 지나갈 수 없습니다" if wall == first_wall else "성이 막고 있어 지나갈 수 없습니다"
-		rects.append([FortressArt.BLOCK_CASTLE, castle_notice])
-		for entry: Array in rects:
-			var rect: Rect2 = entry[0]
-			var world: Rect2 = Rect2(origin + rect.position * place_scale, rect.size * place_scale)
-			for y: int in range(floori(world.position.y / cell_size), ceili(world.end.y / cell_size) + 1):
-				for x: int in range(floori(world.position.x / cell_size), ceili(world.end.x / cell_size) + 1):
-					var cell: Vector2i = Vector2i(x, y)
-					if has_cell(cell) and world.has_point(cell_center(cell)):
-						_fortress_blocks[cell_index(cell)] = entry[1]
+		var world: Rect2 = Rect2(origin + FortressArt.FOOTPRINT.position * place_scale, FortressArt.FOOTPRINT.size * place_scale)
+		for y: int in range(floori(world.position.y / cell_size), ceili(world.end.y / cell_size) + 1):
+			for x: int in range(floori(world.position.x / cell_size), ceili(world.end.x / cell_size) + 1):
+				var cell: Vector2i = Vector2i(x, y)
+				if not has_cell(cell):
+					continue
+				var local: Vector2 = (cell_center(cell) - origin) / place_scale
+				var local_rect: Rect2 = Rect2((Vector2(cell * cell_size) - origin) / place_scale, Vector2.ONE * cell_size / place_scale)
+				if FortressArt.is_wall_point(local) or FortressArt.wall_crosses_rect(local_rect):
+					_fortress_blocks[cell_index(cell)] = "성벽이 막고 있어 지나갈 수 없습니다"
+				elif FortressArt.BLOCK_CASTLE.has_point(local):
+					_fortress_blocks[cell_index(cell)] = castle_notice
 
 
 ## 칸이 어느 지역인지 (맨 위 지역이 0). 지역이 없으면 0.

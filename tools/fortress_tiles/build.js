@@ -21,6 +21,8 @@
 //            서쪽 성벽 2장 (144/176), 동쪽 성벽 2장 (208/240), 남쪽 성벽 2장 (272/288), 모서리 탑 (304), 성문 탑 (352), 찢어진 깃발 (380).
 //   안뜰 물건 (410줄) [임시]: 수레, 물통, 누운 통, 물 여물통, 무기대, 나무 상자, 부서진 상자, 자루 더미, 건초 더미, 돌 더미 둘.
 // 사다리는 위에서 보면 성벽 위로 나온 꼭지 둘만 보인다: fortress_art.gd가 원으로 그린다.
+// 긴 육각형 성채의 북쪽 성벽을 뺀 성벽·탑·안뜰은 따로 한 장씩 그린다: outline.png, outline_ruined.png (맨 아래 참고).
+// (서·동·남쪽 성벽 조각 (48~128, 92)과 그 낡은 조각 (144~288, 344)은 육각형으로 바꾼 뒤 쓰지 않는다.)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -59,6 +61,8 @@ const PALETTE = {
 	S: hex('a8905f'), // 자루 그늘 [임시]
 	h: hex('e0c060'), // 건초 [임시]
 	H: hex('b08a36'), // 건초 그늘 [임시]
+	u: hex('cdb084'), // 안뜰 다진 흙 [임시]
+	U: hex('b39466'), // 안뜰 흙 얼룩
 };
 
 const img = Array.from({ length: H }, () => Array(W).fill('.'));
@@ -820,4 +824,183 @@ if (preview) {
 		const c = PALETTE[img[Math.floor(y / S)][Math.floor(x / S)]];
 		return c[3] ? c : [255, 0, 255, 255];
 	});
+}
+
+// ---------- 긴 육각형 성채 (outline.png, outline_ruined.png) ----------
+// 사용자 요청: 직사각형이 어색하다, 긴 육각형처럼 실제 같은 모양으로. 북쪽 성벽(디펜스에서 영웅이 서는 곳, 타일로 그린다)은
+// 곧게 두고, 나머지 성벽(서북 → 서 → 서남 → 남(성문) → 동남 → 동 → 동북)을 비스듬한 성벽과 꼭짓점 탑으로 한 장에 그린다.
+// 안뜰 흙바닥과 성 문 → 성문 판석 길도 함께 그린다. 좌표는 디펜스 화면 기준이고 그림의 왼쪽 위가 (OUT_X, OUT_Y).
+// 성벽 중심선·두께·탑 자리는 scripts/fortress_art.gd의 WALL_LINE, WALL_HALF, WALL_FACE, TOWERS, GATE_TOWERS와 같아야 한다.
+{
+	const OUT_X = -104, OUT_Y = 236, OW = 848, OH = 440;
+	const LINE = [[16, 270], [-76, 440], [44, 630], [596, 630], [716, 440], [624, 270]];
+	const GATE_L = 288, GATE_R = 352;
+	const HALF = 16, FACE = 10;
+	const CENTER = [320, 450];
+	const TOWERS = [[-100, 416], [692, 416], [20, 606], [572, 606]]; // 48x58 탑 (왼쪽 위)
+	const GATE_TOWERS = [[264, 592], [348, 592]]; // 28x40 성문 탑
+	const PATH_TOP = 336 + 184 - 2, PATH_L = 304, PATH_W = 32;
+	const segs = [];
+	for (let i = 0; i < LINE.length - 1; i++) segs.push([LINE[i], LINE[i + 1]]);
+	segs.splice(2, 1, [[44, 630], [GATE_L, 630]], [[GATE_R, 630], [596, 630]]);
+	const segInfo = segs.map(([a, b], i) => {
+		const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+		const dir = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+		let n = [-dir[1], dir[0]];
+		const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+		if (n[0] * (CENTER[0] - mid[0]) + n[1] * (CENTER[1] - mid[1]) > 0) n = [-n[0], -n[1]];
+		// 성문 쪽 끝은 늘이지 않는다 (트인 곳). 나머지 끝은 탑 밑으로 조금 늘여 이음매를 덮는다.
+		const gateEnd = (i === 2) ? 'b' : (i === 3 ? 'a' : '');
+		return { a, len, dir, n, i, gateEnd };
+	});
+	const inside = (x, y) => { // 중심선 다각형 안 (북쪽은 y 280에서 닫는다)
+		let c = false;
+		for (let i = 0, j = LINE.length - 1; i < LINE.length; j = i++) {
+			const [xi, yi] = LINE[i], [xj, yj] = LINE[j];
+			if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+		}
+		return c;
+	};
+	const hash = (a, b, c) => { let h = (a * 73856093) ^ (b * 19349663) ^ (c * 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
+
+	function buildOutline(ruined) {
+		const c = Array.from({ length: OH }, () => Array(OW).fill('.'));
+		const kind = Array.from({ length: OH }, () => new Uint8Array(OW)); // 1 흉벽, 2 통로, 3 안쪽 가장자리, 4 면
+		const set = (x, y, ch) => { const ix = x - OUT_X, iy = y - OUT_Y; if (ix >= 0 && iy >= 0 && ix < OW && iy < OH) c[iy][ix] = ch; };
+		const get = (x, y) => { const ix = x - OUT_X, iy = y - OUT_Y; return ix >= 0 && iy >= 0 && ix < OW && iy < OH ? c[iy][ix] : '.'; };
+		// 1. 안뜰 흙바닥 (얼룩 조금)
+		for (let y = 280; y < OUT_Y + OH; y++) for (let x = OUT_X; x < OUT_X + OW; x++) {
+			if (!inside(x + 0.5, y + 0.5)) continue;
+			const h = hash(x >> 4, y >> 4, 23);
+			const sx = (x >> 4) * 16 + (h % 11) + 2, sy = (y >> 4) * 16 + ((h >> 4) % 11) + 2;
+			set(x, y, (h % 3 === 0 && y === sy && x >= sx && x < sx + 3) ? 'U' : 'u');
+		}
+		// 성문 통로 바닥 (남쪽 성벽 사이)
+		for (let y = 600; y < 656; y++) for (let x = GATE_L; x < GATE_R; x++) set(x, y, 'u');
+		// 2. 판석 길 (성 문 아래 → 성문 밖까지)
+		for (let y = PATH_TOP; y < 672; y++) for (let x = PATH_L; x < PATH_L + PATH_W; x++) {
+			const row = (y - PATH_TOP) >> 3;
+			const sx = (x - PATH_L + (row % 2) * 8) % 16;
+			set(x, y, ((y - PATH_TOP) % 8 === 7 || sx === 15) ? 'D' : 'M');
+		}
+		// 3. 성벽 윗면 (비스듬한 성벽: 흉벽 8 → 판석 통로 20 → 안쪽 가장자리 4, 둘레 테두리)
+		const top = Array.from({ length: OH }, () => new Uint8Array(OW));
+		for (let y = OUT_Y; y < OUT_Y + OH; y++) for (let x = OUT_X; x < OUT_X + OW; x++) {
+			const px = x + 0.5, py = y + 0.5;
+			for (const s of segInfo) {
+				const rx = px - s.a[0], ry = py - s.a[1];
+				const u = rx * s.dir[0] + ry * s.dir[1];
+				const lo = s.gateEnd === 'a' ? 0 : -12, hi = s.gateEnd === 'b' ? s.len : s.len + 12;
+				if (u < lo || u > hi) continue;
+				const d = rx * s.n[0] + ry * s.n[1];
+				if (Math.abs(d) > HALF) continue;
+				const v = HALF - d; // 0 = 바깥 가장자리, 32 = 안쪽 가장자리
+				const uu = Math.floor(u), vv = Math.floor(v);
+				let ch, k;
+				if (v < 1 || v >= 31 || (s.gateEnd === 'a' && u < 1) || (s.gateEnd === 'b' && u > s.len - 1)) { ch = 'O'; k = 1; }
+				else if (vv < 8) {
+					k = 1;
+					const m = ((uu % 16) + 16) % 16;
+					if (vv === 7 || m === 0 || m === 10) ch = 'O';
+					else if (m < 10) ch = vv < 3 ? 'L' : 'K';
+					else ch = vv < 4 ? 'E' : 'D';
+				} else if (vv < 28) {
+					k = 2;
+					const w = vv - 8, row = Math.floor(w / 10);
+					const su = uu + row * 8;
+					const col = Math.floor(su / 16);
+					if (w % 10 === 0 || ((su % 16) + 16) % 16 === 0) ch = 'N';
+					else ch = ['M', 'K', 'M', 'M'][hash(col, row, s.i) % 4];
+				} else { k = 3; ch = vv < 29 ? 'N' : 'D'; }
+				const ix = x - OUT_X, iy = y - OUT_Y;
+				c[iy][ix] = ch; kind[iy][ix] = k; top[iy][ix] = 1;
+				break;
+			}
+		}
+		// 4. 성벽 앞면: 윗면 아래로 10px 보이는 벽돌 면 (바깥쪽이 아래인 성벽은 바깥 면, 위쪽 성벽은 안뜰 쪽 면)
+		for (let iy = 0; iy < OH; iy++) for (let ix = 0; ix < OW; ix++) {
+			if (top[iy][ix]) continue;
+			let k = 0;
+			for (let t = 1; t <= FACE; t++) if (iy - t >= 0 && top[iy - t][ix]) { k = t; break; }
+			if (!k) continue;
+			let ch;
+			if (k === FACE) ch = 'O';
+			else if (k % 4 === 0) ch = 'E';
+			else ch = ((ix + (Math.floor(k / 4) % 2) * 4) % 8 === 0) ? 'E' : 'D';
+			c[iy][ix] = ch; kind[iy][ix] = 4;
+		}
+		// 5. 낡은 성채: 금, 떨어져 나간 돌, 이끼, 무너져 낮아진 흉벽, 통로의 돌 부스러기
+		if (ruined) {
+			let rs = 1234;
+			const rnd = () => { rs = (rs * 1103515245 + 12345) >>> 0; return (rs >>> 8) / 16777216; };
+			const stone = (ch) => ch === 'L' || ch === 'K' || ch === 'M' || ch === 'N';
+			const wallPx = [];
+			for (let iy = 0; iy < OH; iy++) for (let ix = 0; ix < OW; ix++) if (kind[iy][ix]) wallPx.push([ix, iy]);
+			const pick = () => wallPx[Math.floor(rnd() * wallPx.length)];
+			for (let n = 0; n < 70; n++) { // 금
+				let [ix, iy] = pick();
+				const dir = rnd() < 0.5 ? -1 : 1;
+				for (let i = 0; i < 6 + Math.floor(rnd() * 6); i++) {
+					if (iy >= OH || ix < 0 || ix >= OW || !kind[iy][ix]) break;
+					if (stone(c[iy][ix])) c[iy][ix] = 'O';
+					if (rnd() < 0.6) iy++; else ix += dir;
+				}
+			}
+			for (let n = 0; n < 90; n++) { // 떨어져 나간 돌
+				const [ix, iy] = pick();
+				for (let dx = 0; dx < 3; dx++) {
+					if (iy + 1 < OH && ix + dx < OW && stone(c[iy][ix + dx])) c[iy][ix + dx] = 'O';
+					if (iy + 1 < OH && ix + dx < OW && stone(c[iy + 1][ix + dx])) c[iy + 1][ix + dx] = 'E';
+				}
+			}
+			for (let iy = 1; iy < OH - 1; iy++) for (let ix = 1; ix < OW - 1; ix++) { // 이끼
+				const ch = c[iy][ix];
+				if (!kind[iy][ix] || !(stone(ch) || ch === 'D' || ch === 'E')) continue;
+				const near = c[iy + 1][ix] === 'O' || c[iy][ix - 1] === 'O' || c[iy][ix + 1] === 'O';
+				if (near && rnd() < 0.12) c[iy][ix] = 'G';
+			}
+			// 무너져 낮아진 흉벽 (그늘진 돌 부스러기) 여섯 곳
+			for (let n = 0; n < 6; n++) {
+				const s = segInfo[Math.floor(rnd() * segInfo.length)];
+				const u0 = 20 + rnd() * Math.max(1, s.len - 40);
+				for (let y = OUT_Y; y < OUT_Y + OH; y++) for (let x = OUT_X; x < OUT_X + OW; x++) {
+					const rx = x + 0.5 - s.a[0], ry = y + 0.5 - s.a[1];
+					const u = rx * s.dir[0] + ry * s.dir[1], d = rx * s.n[0] + ry * s.n[1];
+					const v = HALF - d;
+					if (Math.abs(u - u0) > 7 + 2 * Math.sin(v) || v < 0.5 || v > 10) continue;
+					const ix = x - OUT_X, iy = y - OUT_Y;
+					if (kind[iy][ix] !== 1 && kind[iy][ix] !== 2) continue;
+					c[iy][ix] = (Math.abs(u - u0) > 6 || v > 9) ? 'O' : ((x + y) % 5 === 0 ? 'D' : 'E');
+				}
+			}
+			for (let n = 0; n < 140; n++) { // 통로 돌 부스러기
+				const [ix, iy] = pick();
+				if (kind[iy][ix] !== 2 || ix + 2 >= OW || iy + 1 >= OH) continue;
+				const pw = 1 + Math.floor(rnd() * 2);
+				for (let dx = 0; dx < pw; dx++) { c[iy][ix + dx] = 'K'; c[iy + 1][ix + dx] = 'O'; }
+				c[iy][ix + pw] = 'O';
+			}
+		}
+		// 6. 탑 (꼭짓점 넷, 성문 탑 둘): 성채 타일 그림에서 복사 (낡은 성채는 낡은 탑)
+		const blit = (sx, sy, w, h, dx, dy) => {
+			for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = img[sy + y][sx + x]; if (ch !== '.') set(dx + x, dy + y, ch); }
+		};
+		const tower = ruined ? [304, 344] : [0, 92], gate = ruined ? [352, 344] : [128, 92];
+		for (const [tx, ty] of TOWERS) blit(tower[0], tower[1], 48, 58, tx, ty);
+		for (const [tx, ty] of GATE_TOWERS) blit(gate[0], gate[1], 28, 40, tx, ty);
+		return c;
+	}
+	for (const [name, ruined] of [['outline.png', false], ['outline_ruined.png', true]]) {
+		const c = buildOutline(ruined);
+		const file = path.join(path.dirname(OUT), name);
+		writePng(file, OW, OH, (x, y) => PALETTE[c[y][x]]);
+		console.log('fortress outline ->', file);
+		if (preview) {
+			const S = 2;
+			writePng(preview.replace(/\.png$/, '_' + name), OW * S, OH * S, (x, y) => {
+				const col = PALETTE[c[Math.floor(y / S)][Math.floor(x / S)]];
+				return col[3] ? col : [255, 0, 255, 255];
+			});
+		}
+	}
 }
