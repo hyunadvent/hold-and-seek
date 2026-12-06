@@ -70,24 +70,31 @@ const RIGHT = [
   '......onllnnolo.....', // 22
   '......ooo.oo.oo.....', // 23  발 자리: 9, 12
 ];
-// 가운데(x 10) 기준 좌우 뒤집기
-const flipRow = (r) => [...(r + '.').padEnd(21, '.')].reverse().join('').slice(0, 20);
-// 앞: 머리는 좌우 대칭으로 새로 그리고(눈 두 개가 가운데), 몸통은 초안 몸통을 뒤집어 쓴다
-// (늘어뜨린 팔이 화면 오른쪽, 지팡이 쥔 손이 화면 왼쪽).
+// 앞: 새로 그린다. 가운데는 x 9.5 (두 칸 사이)이고 좌우 대칭이다.
+//  - 얼굴은 오른쪽 모습보다 한 칸 좁고(12칸), 두 눈 사이가 두 칸이다. 눈동자는 안쪽 (앞을 보는 느낌).
+//  - 얼굴은 밝은 피부(s) 위주, 그늘(t)은 가장자리에만.
+//  - 다리는 두 칸씩 두 개, 가운데 두 칸이 벌어진다. 지팡이는 화면 왼쪽 손, 오른쪽 팔은 늘어뜨린다.
 const FRONT = [
-  '........ooooo.......', // 4
-  '......oohhjhhoo.....', // 5
-  '.....ohhhjhhhjho....', // 6
-  '....ohhHhhjhhHhho...', // 7
-  '....ojhhhhjhhhhjo...', // 8
-  '....ojhhjhhhjhhjo...', // 9
-  '....ojjhtjhjthjjo...', // 10
-  '....ojjtttttttjjo...', // 11
-  '....ojteetsteetjo...', // 12
-  '....ojswgsssgwsjo...', // 13  오른쪽 눈은 눈동자가 안쪽 (앞을 보는 느낌, 사용자 수정)
-  '.....ojtssssstjo....', // 14
-  '.......oootooo......', // 15
-  ...RIGHT.slice(12).map(flipRow), // 16~23  발 자리: 8, 11
+  '........oooo........', // 4
+  '......oohhhhoo......', // 5
+  '.....ohhhjhhjho.....', // 6
+  '....ohhHhhhhHhho....', // 7
+  '....ojhhhhhhhhjo....', // 8
+  '....ojhhjhhjhhjo....', // 9
+  '....ojjhtjjthjjo....', // 10
+  '....ojjtsssstjjo....', // 11
+  '....ojseesseesjo....', // 12
+  '....ojswgssgwsjo....', // 13
+  '.....ojtsssstjo.....', // 14
+  '.......oottoo.......', // 15
+  '......onmllmno......', // 16
+  '.....onnohhonno.....', // 17  넥타이 매듭
+  '....ommonjjnommo....', // 18
+  '....ommonnnnouso....', // 19  오른쪽(화면) 손
+  '....oomonllnotso....', // 20
+  '.....oonnllnnoo.....', // 21
+  '......onloolno......', // 22  다리 두 개 (7~8, 11~12)
+  '......oo.oo.oo......', // 23  발 자리: 8, 11
 ];
 // 뒤: 머리카락만 보이고 넥타이가 없다. 지팡이 쥔 손이 화면 오른쪽 (앞의 반대).
 const BACK = [
@@ -159,7 +166,7 @@ function arm(g, sx, sy, gx, gy, hs) {
 // 오른쪽: 초안 그대로, 앞쪽 손(화면 오른쪽)이 지팡이를 세워 쥔다.
 // 앞: 지팡이 쥔 손이 화면 왼쪽. 뒤: 지팡이 쥔 손이 화면 오른쪽.
 const BASE = {
-  front: { shoulder: [5, 18], grip: [3, 18], tip: [0, -7], side: -1, hs: -1 },
+  front: { shoulder: [5, 18], grip: [2, 19], tip: [0, -7], side: -1, hs: -1 },
   right: { shoulder: [15, 18], grip: [17, 18], tip: [0, -7], side: 1, hs: 1 },
   back: { shoulder: [15, 18], grip: [17, 18], tip: [0, -7], side: 1, hs: 1 },
 };
