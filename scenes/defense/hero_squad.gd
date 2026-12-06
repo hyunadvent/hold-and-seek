@@ -16,7 +16,12 @@ const COLOR_HP_BACK: Color = Color(0.1, 0.1, 0.12, 0.9)
 const COLOR_HP: Color = Color("5fd35f")
 const COLOR_HP_LOW: Color = Color("e05050")
 const COLOR_SHIELD: Color = Color("d8f0ff")
-const COLOR_BUFF: Color = Color(1.0, 0.82, 0.3)
+## 주인공 버프(공격력 상승)를 받는 영웅의 테두리 색 (버프 그림과 같은 푸른색).
+const COLOR_BUFF: Color = Color("58b4ec")
+## 버프 그림(BuffEffect.hero_vfx) 속 견본 캐릭터의 키(px). 영웅 몸 높이에 맞춰 키운다.
+const BUFF_VFX_HEIGHT: float = 38.0
+## 영웅 그림 1배의 키(px, 머리 위 ~ 발밑. 크리스 그림에서 잰 값).
+const HERO_SPRITE_HEIGHT: float = 21.0
 const COLOR_HEAL: Color = Color(0.5, 1.0, 0.55)
 ## 근접 공격·치유 연출 시간(초).
 const MELEE_FLASH_TIME: float = 0.15
@@ -57,6 +62,8 @@ class BuffState:
 	var time_left: float = 0.0
 	## 버프를 건 영웅. 이 영웅이 있는 곳(성벽 위 / 성벽 아래)에 따라 받는 대상이 달라진다.
 	var caster: int = -1
+	## 버프가 닿는 동안 받는 영웅마다 붙어 있는 되풀이 그림 (없으면 금색 테두리만).
+	var hero_vfx: SkillVfx
 
 
 ## 전투 중일 때만 기본 공격을 한다.
@@ -70,6 +77,8 @@ var _melee_flashes: Array[Array] = []
 ## 직사각형 근접 공격 연출: [범위 Rect2, 남은 시간]
 var _rect_flashes: Array[Array] = []
 var _time: float = 0.0
+## 버프 그림: 영웅 번호 → 그 영웅 발밑에 붙은 VfxSprite.
+var _buff_auras: Dictionary = {}
 
 
 ## 영웅들을 세운다. 다시 부르면(영웅 배치 변경) 전에 세운 영웅과 버프를 지우고 새로 세운다.
@@ -77,6 +86,7 @@ func setup(heroes: Array[HeroData], monsters: Array[Monster]) -> void:
 	_monsters = monsters
 	_heroes.clear()
 	_buffs.clear()
+	_update_buff_auras()
 	for data: HeroData in heroes:
 		var state: HeroState = HeroState.new()
 		state.data = data
@@ -220,13 +230,58 @@ func _zone(hero_index: int) -> Zone:
 	return Zone.WALL
 
 
-func add_buff(attack_bonus: float, skill_bonus: float, duration: float, caster: int) -> void:
+func add_buff(attack_bonus: float, skill_bonus: float, duration: float, caster: int, hero_vfx: SkillVfx = null) -> void:
 	var buff: BuffState = BuffState.new()
 	buff.attack_bonus = attack_bonus
 	buff.skill_bonus = skill_bonus
 	buff.time_left = duration
 	buff.caster = caster
+	buff.hero_vfx = hero_vfx
 	_buffs.append(buff)
+
+
+## 버프 그림을 지금 버프를 받는 영웅에게만 붙여 둔다 (버프는 매 순간 다시 판단하므로 그림도 따라 붙었다 떨어진다).
+## 크기는 영웅 키에 맞춘다 (그림의 견본 캐릭터 키 38px = 영웅 몸 높이, hero_scale배).
+func _update_buff_auras() -> void:
+	for key: int in _buff_auras.keys():
+		if key >= _heroes.size():
+			(_buff_auras[key] as VfxSprite).queue_free()
+			_buff_auras.erase(key)
+	for i: int in _heroes.size():
+		var vfx: SkillVfx = null
+		for buff: BuffState in _buffs:
+			if buff.hero_vfx != null and is_in_buff(buff, i):
+				vfx = buff.hero_vfx
+				break
+		var sprite: VfxSprite = _buff_auras.get(i) as VfxSprite
+		if sprite != null and (vfx == null or sprite.vfx != vfx):
+			sprite.queue_free()
+			_buff_auras.erase(i)
+			sprite = null
+		if vfx == null:
+			continue
+		if sprite == null:
+			sprite = VfxSprite.new()
+			sprite.setup(vfx, Vector2.ZERO, 1.0)
+			sprite.set_end_time(INF)
+			add_child(sprite)
+			_buff_auras[i] = sprite
+		# 영웅 그림이 있으면 그림의 발밑과 크기에, 없으면 몸 사각형에 맞춘다.
+		var height: float = 0.0
+		if _heroes[i].data.sprite_frames != null:
+			var anchor: Dictionary = get_sprite_anchor(i)
+			sprite.position = anchor["feet"]
+			height = HERO_SPRITE_HEIGHT * float(anchor["scale"])
+		else:
+			var body: Rect2 = get_body_rect(i)
+			sprite.position = Vector2(body.get_center().x, body.end.y)
+			height = body.size.y
+		sprite.scale = Vector2.ONE * vfx.hero_scale * height / BUFF_VFX_HEIGHT
+
+
+## 영웅 그림이 놓인 곳: {"feet": 발밑, "scale": 그림 배율}. 탐색 전투는 따로 정한다 (BattleSquad).
+func get_sprite_anchor(hero_index: int) -> Dictionary:
+	return _battlefield().get_hero_sprite_point(hero_index)
 
 
 func add_shield(hero_index: int, amount: float, duration: float) -> void:
@@ -286,6 +341,7 @@ func _process(delta: float) -> void:
 	for buff: BuffState in _buffs:
 		buff.time_left -= delta
 	_buffs = _buffs.filter(func(buff: BuffState) -> bool: return buff.time_left > 0.0)
+	_update_buff_auras()
 	for state: HeroState in _heroes:
 		state.flash_left = maxf(state.flash_left - delta, 0.0)
 		state.action_time += delta
@@ -513,7 +569,7 @@ func _draw() -> void:
 		if not state.alive:
 			continue
 		if _is_buffed(i):
-			# 주인공 버프가 닿는 동안 영웅 둘레가 금색으로 빛난다.
+			# 주인공 버프가 닿는 동안 영웅 둘레가 푸른색으로 빛난다.
 			draw_rect(body.grow(1.0), Color(COLOR_BUFF, 0.35 + 0.35 * pulse), false, 1.0)
 		if state.flash_left > 0.0:
 			var alpha: float = state.flash_left / HERO_FLASH_TIME

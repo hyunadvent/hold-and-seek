@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/effects/buff_effect.gd" id="4_hg88i"]
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_wcm7j"]
 [ext_resource type="Resource" path="res://data/vfx/advance_buff.tres" id="7_vfx"]
+[ext_resource type="Resource" path="res://data/vfx/attack_buff.tres" id="8_aura"]
 [ext_resource type="Texture2D" path="res://assets/icons/skills/advance.png" id="20_icon"]
 [ext_resource type="SpriteFrames" path="res://assets/characters/chris/chris_frames.tres" id="21_frames"]
 [ext_resource type="Texture2D" path="res://assets/characters/chris/chris_portrait.png" id="22_face"]
@@ -23,6 +24,7 @@ beam_color = Color(1, 0.188, 0.188, 1)
 [sub_resource type="Resource" id="Resource_g1fcs"]
 script = ExtResource("4_hg88i")
 vfx = ExtResource("7_vfx")
+hero_vfx = ExtResource("8_aura")
 duration = 10.0
 attack_bonus = 0.7
 skill_bonus = 0.5
@@ -40,6 +42,7 @@ effects = Array[ExtResource("3_itbjh")]([SubResource("Resource_g1fcs")])
 [sub_resource type="Resource" id="Resource_govcm"]
 script = ExtResource("4_hg88i")
 vfx = ExtResource("7_vfx")
+hero_vfx = ExtResource("8_aura")
 duration = 10.0
 attack_bonus = 0.5
 skill_bonus = 0.5
@@ -57,6 +60,7 @@ effects = Array[ExtResource("3_itbjh")]([SubResource("Resource_govcm")])
 [sub_resource type="Resource" id="Resource_mkgm3"]
 script = ExtResource("4_hg88i")
 vfx = ExtResource("7_vfx")
+hero_vfx = ExtResource("8_aura")
 duration = 10.0
 attack_bonus = 0.5
 
@@ -73,6 +77,7 @@ effects = Array[ExtResource("3_itbjh")]([SubResource("Resource_mkgm3")])
 [sub_resource type="Resource" id="Resource_1b5pu"]
 script = ExtResource("4_hg88i")
 vfx = ExtResource("7_vfx")
+hero_vfx = ExtResource("8_aura")
 duration = 10.0
 attack_bonus = 0.7
 
@@ -89,6 +94,7 @@ effects = Array[ExtResource("3_itbjh")]([SubResource("Resource_1b5pu")])
 [sub_resource type="Resource" id="Resource_1hpt2"]
 script = ExtResource("4_hg88i")
 vfx = ExtResource("7_vfx")
+hero_vfx = ExtResource("8_aura")
 duration = 10.0
 attack_bonus = 0.5
 

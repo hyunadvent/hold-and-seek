@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillVfx" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/skill_vfx.gd" id="1_vfx"]
+[ext_resource type="Texture2D" path="res://assets/vfx/attack_buff.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_vfx")
+texture = ExtResource("2_tex")
+frame_size = Vector2i(64, 84)
+columns = 6
+frames = 24
+fps = 15.0
+pivot = Vector2(32, 74)
+loop = true
+fade_time = 0.0

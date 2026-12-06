@@ -59,6 +59,10 @@ func get_feet(hero_index: int) -> Vector2:
 	return _feet[hero_index]
 
 
+func get_sprite_anchor(hero_index: int) -> Dictionary:
+	return { "feet": _feet[hero_index], "scale": SPRITE_SCALE }
+
+
 func is_on_wall(_hero_index: int) -> bool:
 	return false
 
