@@ -1,6 +1,7 @@
 class_name SkillBar
 extends ColorRect
 ## 하단 스킬바: 영웅 묶음(1~5개). 자동 사용은 묶음마다 따로 켜고 끈다.
+## 묶음 줄(Row)은 아래 12px를 비워 두고, 그 자리에 묶음마다 체력 막대를 그린다 (HeroSkillGroup).
 ## 묶음 하나의 너비가 성벽 위 자리 간격과 같아서, 묶음이 각 영웅 바로 아래에 온다.
 
 @onready var _row: HBoxContainer = $Row

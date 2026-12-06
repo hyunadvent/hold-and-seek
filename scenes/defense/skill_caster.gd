@@ -121,6 +121,13 @@ func is_hero_alive(hero_index: int) -> bool:
 	return _squad.is_alive(hero_index)
 
 
+## 영웅 상태 (스킬바의 체력 표시용). 영웅이 없으면 null.
+func get_hero_state(hero_index: int) -> HeroSquad.HeroState:
+	if _squad == null or hero_index < 0 or hero_index >= _squad.count():
+		return null
+	return _squad.get_state(hero_index)
+
+
 func is_aiming_slot(slot: Slot) -> bool:
 	return _aiming == slot
 

@@ -4,10 +4,20 @@ extends HBoxContainer
 ## 버튼: 쓸 수 있으면 "1 사용"처럼 단축키(숫자키)와 함께 "사용", 쿨타임 중이면 "7초"와 남은 비율만큼 어두운 막, 자동이 켜져 있으면 누를 수 없다.
 ## 자동 토글: 켜면 이 영웅은 쿨타임마다 스킬을 알아서 쓴다. 처음에는 꺼져 있다.
 ## 단계: "Lv1 기본" / "Lv10 특수" / "Lv20 진화" (색으로도 구분한다).
+## 체력: 묶음 아래쪽에 체력 막대와 "420/600" 숫자 (디펜스와 탐색 전투 모두). 보호막은 막대 끝에 흰색.
 
 const COLOR_AIMING: Color = Color(1.0, 0.9, 0.4)
 const COLOR_PORTRAIT_SELECTED: Color = Color(1.6, 1.45, 0.7)
 const COLOR_COOLDOWN_FILL: Color = Color(0.0, 0.0, 0.0, 0.55)
+## 체력 막대 (전장의 영웅 발밑 막대와 같은 색). [임시] 크기.
+const COLOR_HP_BACK: Color = Color(0.1, 0.1, 0.12, 0.9)
+const COLOR_HP: Color = Color("5fd35f")
+const COLOR_HP_LOW: Color = Color("e05050")
+const COLOR_SHIELD: Color = Color("d8f0ff")
+const HP_BAR_HEIGHT: float = 9.0
+## 묶음 아래 끝에서 막대까지 (스킬바가 묶음 아래에 비워 둔 12px 안에 그린다).
+const HP_BAR_GAP: float = 1.0
+const HP_FONT_SIZE: int = 8
 const STAGE_TEXT: Dictionary = {
 	HeroRules.Stage.BASE: "기본",
 	HeroRules.Stage.SPECIAL: "특수",
@@ -75,6 +85,35 @@ func setup(hero_index: int, hero: HeroData, caster: SkillCaster, _rules: HeroRul
 func _process(_delta: float) -> void:
 	if _caster != null:
 		_refresh()
+		queue_redraw()
+
+
+## 체력 막대: 묶음 아래쪽에 묶음 너비로, 위에 "420/600"처럼 숫자를 겹쳐 보인다.
+## 보호막은 체력 끝에 흰색으로 이어 붙인다 (막대 끝까지).
+func _draw() -> void:
+	if _caster == null:
+		return
+	var state: HeroSquad.HeroState = _caster.get_hero_state(_hero_index)
+	if state == null or state.max_hp <= 0.0:
+		return
+	var left: float = _portrait.position.x
+	var right: float = $Skill.position.x + $Skill.size.x
+	var bar: Rect2 = Rect2(left, size.y + HP_BAR_GAP, right - left, HP_BAR_HEIGHT)
+	draw_rect(bar, COLOR_HP_BACK)
+	var ratio: float = clampf(state.hp / state.max_hp, 0.0, 1.0)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)),
+			COLOR_HP_LOW if ratio < 0.3 else COLOR_HP)
+	if state.shield > 0.0:
+		var shield_width: float = minf(bar.size.x * state.shield / state.max_hp, bar.size.x * (1.0 - ratio))
+		draw_rect(Rect2(bar.position + Vector2(bar.size.x * ratio, 0.0), Vector2(shield_width, bar.size.y)), COLOR_SHIELD)
+	var font: Font = get_theme_default_font()
+	var text: String = "%d/%d" % [ceili(state.hp), roundi(state.max_hp)]
+	# 숫자를 막대 가운데 높이에 맞춘다.
+	var baseline: float = roundf(bar.get_center().y + (font.get_ascent(HP_FONT_SIZE) - font.get_descent(HP_FONT_SIZE)) * 0.5)
+	draw_string_outline(font, Vector2(bar.position.x, baseline), text, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x,
+			HP_FONT_SIZE, 2, Color.BLACK)
+	draw_string(font, Vector2(bar.position.x, baseline), text, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x,
+			HP_FONT_SIZE, Color.WHITE)
 
 
 func _refresh() -> void:
