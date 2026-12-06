@@ -10,7 +10,7 @@ const C = 100;
 // 이름: { 폴더, 파일 앞이름, 동작: [파일 뒷이름, 칸 수, fps, 되풀이] }
 const MONSTERS = {
   orc: { dir: `${P1}/Orc/Orc with shadows`, base: 'Orc', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 6, 12, false] } },
-  soldier: { dir: `${P1}/Soldier/Soldier with shadows`, base: 'Soldier', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack03', 9, 14, false] } }, // 활 쏘기
+  soldier: { dir: `${P1}/Soldier/Orc face with shadows`, base: 'Soldier', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack03', 9, 14, false] } }, // 활 쏘기. 얼굴을 오크로 바꾼 그림 (orc_archer.js로 먼저 만든다)
   demon: { dir: `${P2}/Demon_A/Demon_A with shadows`, base: 'Demon_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 7, 12, false] } },
   blood_monster: { dir: `${P2}/Blood Monster_A/Blood Monster_A with shadows`, base: 'Blood Monster_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 8, 12, false] } },
 };
