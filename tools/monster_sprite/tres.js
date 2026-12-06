@@ -1,0 +1,36 @@
+// 자료 묶음(Tiny RPG Character Asset Pack)의 몬스터 그림 → Godot SpriteFrames (assets/monsters/<이름>_frames.tres).
+// node tools/monster_sprite/tres.js
+// 묶음 그림은 칸 100x100, 오른쪽을 보는 옆모습 한 방향뿐이다. 애니메이션 이름은 idle, walk, attack.
+// 묶음 그림 파일은 다시 퍼뜨리면 안 되므로 저장소에 넣지 않는다 (이 .tres는 그 자리를 가리키기만 한다).
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..', '..');
+const P1 = 'res://assets/Tiny RPG Character Asset Pack 01 v2.0 -Free Soldier&Orc/Characters(100x100 split)';
+const P2 = 'res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)';
+const C = 100;
+// 이름: { 폴더, 파일 앞이름, 동작: [파일 뒷이름, 칸 수, fps, 되풀이] }
+const MONSTERS = {
+  orc: { dir: `${P1}/Orc/Orc with shadows`, base: 'Orc', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 6, 12, false] } },
+  soldier: { dir: `${P1}/Soldier/Soldier with shadows`, base: 'Soldier', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack03', 9, 14, false] } }, // 활 쏘기
+  demon: { dir: `${P2}/Demon_A/Demon_A with shadows`, base: 'Demon_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 7, 12, false] } },
+  blood_monster: { dir: `${P2}/Blood Monster_A/Blood Monster_A with shadows`, base: 'Blood Monster_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 8, 12, false] } },
+};
+const OUT = path.join(ROOT, 'assets', 'monsters');
+fs.mkdirSync(OUT, { recursive: true });
+for (const [name, m] of Object.entries(MONSTERS)) {
+  const ext = [], sub = [], anims = [];
+  let n = 0;
+  for (const [anim, [file, count, fps, loop]] of Object.entries(m.anims)) {
+    const id = `${ext.length + 1}_${anim}`;
+    ext.push(`[ext_resource type="Texture2D" path="${m.dir}/${m.base}_${file}.png" id="${id}"]`);
+    const frames = [];
+    for (let i = 0; i < count; i++) {
+      const sid = `AtlasTexture_${++n}`;
+      sub.push(`[sub_resource type="AtlasTexture" id="${sid}"]\natlas = ExtResource("${id}")\nregion = Rect2(${i * C}, 0, ${C}, ${C})\n`);
+      frames.push(`{\n"duration": 1.0,\n"texture": SubResource("${sid}")\n}`);
+    }
+    anims.push(`{\n"frames": [${frames.join(', ')}],\n"loop": ${loop},\n"name": &"${anim}",\n"speed": ${fps}.0\n}`);
+  }
+  const out = `[gd_resource type="SpriteFrames" load_steps=${ext.length + sub.length + 1} format=3]\n\n${ext.join('\n')}\n\n${sub.join('\n')}\n[resource]\nanimations = [${anims.join(', ')}]\n`;
+  fs.writeFileSync(path.join(OUT, `${name}_frames.tres`), out);
+  console.log(name, '애니메이션', anims.length, '칸', n);
+}

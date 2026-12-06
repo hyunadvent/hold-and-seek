@@ -36,6 +36,11 @@ enum Movement { GROUND, FLYING }
 @export var attack_interval: float = 1.0
 ## 임시 그림 색.
 @export var color: Color = Color.WHITE
+## 몬스터 그림 (탐색 전투). 애니메이션 idle, walk, attack, 오른쪽을 보는 옆모습. 없으면 색 네모로 그린다.
+@export var sprite_frames: SpriteFrames
+## 그림 한 칸 안의 발 위치(px)와 그림 1픽셀이 화면 몇 픽셀인지 (영웅 스프라이트와 같은 2배가 기본).
+@export var sprite_origin: Vector2 = Vector2(50, 57)
+@export var sprite_scale: float = 2.0
 
 
 ## 성벽 위에 있는 영웅을 공격할 수 있는지. 근접-지상 몬스터는 성벽 위 영웅에게 닿지 않는다.

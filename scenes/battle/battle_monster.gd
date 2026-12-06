@@ -22,6 +22,11 @@ var others: Array[Monster] = []
 var bounds: Rect2 = Rect2(0, 0, 640, 300)
 var _shot_left: float = 0.0
 var _shot_to: Vector2 = Vector2.ZERO
+## 그림: 지난 공격부터 지난 시간(초), 이번 프레임에 걸었는지, 왼쪽(영웅 쪽)을 보는지.
+var _anim_time: float = 0.0
+var _attack_time: float = INF
+var _walking: bool = false
+var _face_left: bool = true
 
 
 func setup_battle(data: MonsterData, move_speed: float, squad: HeroSquad, same_element_rate: float) -> void:
@@ -41,6 +46,9 @@ func _process(delta: float) -> void:
 	_lunge_left = maxf(_lunge_left - delta, 0.0)
 	_shot_left = maxf(_shot_left - delta, 0.0)
 	_attack_timer = maxf(_attack_timer - delta, 0.0)
+	_anim_time += delta
+	_attack_time += delta
+	_walking = false
 	var target: int = _pick_target()
 	if target >= 0:
 		var body: Rect2 = _squad.get_body_rect(target)
@@ -51,11 +59,15 @@ func _process(delta: float) -> void:
 			reach = Units.to_px(_data.attack_range)
 		else:
 			reach = body.size.x * 0.5 + get_radius() + 1.0
+		if absf(hero_center.x - center.x) > 1.0:
+			_face_left = hero_center.x < center.x
 		if center.distance_to(hero_center) > reach:
 			position += _approach_direction(center, hero_center) * _move_speed * delta
+			_walking = true
 		elif _attack_timer <= 0.0:
 			_attack_timer = _data.attack_interval
 			_lunge_left = LUNGE_TIME
+			_attack_time = 0.0
 			if _data.attack_kind == MonsterData.AttackKind.RANGED:
 				_shot_left = SHOT_TIME
 				_shot_to = hero_center
@@ -109,14 +121,19 @@ func _draw() -> void:
 		@warning_ignore("integer_division")
 		draw_rect(Rect2(-size / 2 + 2, 1, size - 4, 3), COLOR_SHADOW)
 		top -= FLY_HEIGHT
-	draw_rect(Rect2(left, top, size, size), _data.color)
-	if _taunt_hero >= 0:
-		draw_rect(Rect2(left, top, size, size), COLOR_TAUNTED, false, 1.0)
-	# 왼쪽(영웅 쪽)을 보는 눈.
-	@warning_ignore("integer_division")
-	var eye: int = maxi(size / 8, 1)
-	draw_rect(Rect2(left + eye, top + eye * 2, eye, eye), COLOR_EYE)
-	draw_rect(Rect2(left + eye * 3, top + eye * 2, eye, eye), COLOR_EYE)
+	if _data.sprite_frames != null:
+		_draw_sprite(top + size)
+		if _taunt_hero >= 0:
+			draw_rect(Rect2(left, top, size, size), COLOR_TAUNTED, false, 1.0)
+	else:
+		draw_rect(Rect2(left, top, size, size), _data.color)
+		if _taunt_hero >= 0:
+			draw_rect(Rect2(left, top, size, size), COLOR_TAUNTED, false, 1.0)
+		# 왼쪽(영웅 쪽)을 보는 눈.
+		@warning_ignore("integer_division")
+		var eye: int = maxi(size / 8, 1)
+		draw_rect(Rect2(left + eye, top + eye * 2, eye, eye), COLOR_EYE)
+		draw_rect(Rect2(left + eye * 3, top + eye * 2, eye, eye), COLOR_EYE)
 	# 체력 막대 (다쳤을 때만).
 	if _hp < _data.max_hp:
 		var bar: Rect2 = Rect2(-size * 0.5, 2.0, size, 2.0)
@@ -124,6 +141,36 @@ func _draw() -> void:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(_hp / _data.max_hp, 0.0, 1.0), bar.size.y)), COLOR_HP)
 	if _shot_left > 0.0:
 		draw_line(get_center() - position, _shot_to - position, Color(COLOR_SHOT, _shot_left / SHOT_TIME), 1.0)
+
+
+## 몬스터 그림 한 칸: 공격 동작 중이면 공격, 걸으면 걷기, 아니면 서기. 그림은 오른쪽을 보므로 영웅이 왼쪽이면 뒤집는다.
+## feet_y: 발 높이 (날면 위로 뜬다).
+func _draw_sprite(feet_y: int) -> void:
+	var frames: SpriteFrames = _data.sprite_frames
+	var anim: StringName = &"idle"
+	var time: float = _anim_time
+	if frames.has_animation(&"attack") and _attack_time < frames.get_frame_count(&"attack") / frames.get_animation_speed(&"attack"):
+		anim = &"attack"
+		time = _attack_time
+	elif _walking and frames.has_animation(&"walk"):
+		anim = &"walk"
+	if not frames.has_animation(anim):
+		return
+	var count: int = frames.get_frame_count(anim)
+	var index: int = int(floorf(time * frames.get_animation_speed(anim)))
+	index = posmod(index, count) if frames.get_animation_loop(anim) else mini(index, count - 1)
+	var texture: Texture2D = frames.get_frame_texture(anim, index)
+	if texture == null:
+		return
+	var s: float = _data.sprite_scale
+	var rect: Rect2 = Rect2((Vector2(0, feet_y) - _data.sprite_origin * s).round(), texture.get_size() * s)
+	if _face_left:
+		# 발을 축으로 좌우 뒤집기
+		draw_set_transform(Vector2(0, 0), 0.0, Vector2(-1, 1))
+		rect.position.y = roundf(feet_y - _data.sprite_origin.y * s)
+		rect.position.x = roundf(-_data.sprite_origin.x * s)
+	draw_texture_rect(texture, rect, false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## 다가가는 방향: 멀리 있을 때는 가로로만 오고, 가까워질수록(KEEP_LANE_X 안) 영웅의 높이로 꺾는다.
