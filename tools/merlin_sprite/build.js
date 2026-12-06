@@ -64,7 +64,7 @@ const RIGHT = [
   '......onmlomolo.....', // 16
   '.....onnoolhlono....', // 17
   '....ommonnhjhnom....', // 18  뒤쪽 팔(늘어뜨림)과 앞쪽 소매 시작
-  '....osuonnjojno.....', // 19
+  '....osuonnjojnon....', // 19  앞쪽 소매가 손 옆까지 (초안)
   '....ostonllnlnoo....', // 20
   '.....oonnllnlno.....', // 21
   '......onllnnolo.....', // 22
@@ -114,13 +114,17 @@ const BACK = [
 ];
 const BODY = { front: FRONT, right: RIGHT, back: BACK };
 const FEET = { front: [8, 11], right: [9, 12], back: [9, 12] };
-const SHADOW = ['.....ccccccccccc....', '...ccccccccccccccc..', '....ccccccccccccc...', '......ccccccccc.....']; // 24~27줄
+const SHADOW = ['.....c.........c....', '.....ccccccccccc....', '...ccccccccccccccc..', '....ccccccccccccc...', '......ccccccccc.....']; // 23~27줄 (초안)
 
 // 발: 옷자락 아래 1칸. lift인 발은 옷 속에 들어가 보이지 않는다 (그 자리는 윤곽).
+// 발 아래(24줄): 보통 윤곽. 오른쪽 모습은 초안 그대로 앞쪽 발이 한 칸 더 내려오고(회색), 둘레 윤곽이 빗살처럼 놓인다.
+const FOOT_BELOW = { right: ['o', 'l'] };
+const UNDER = { right: [7, 11, 13] };
 function feet(g, dir, lift = []) {
   const F = blank();
   FEET[dir].forEach((x, i) => putL(F, x, 23, lift.includes(i) ? 'o' : 'n'));
-  FEET[dir].forEach((x, i) => { if (!lift.includes(i)) putL(F, x, 24, 'o'); });
+  FEET[dir].forEach((x, i) => { if (!lift.includes(i)) putL(F, x, 24, (FOOT_BELOW[dir] || [])[i] || 'o'); });
+  for (const x of UNDER[dir] || []) putL(F, x, 24, 'o');
   return over(g, F);
 }
 
@@ -133,11 +137,12 @@ function staff(g, gx, gy, tdx, tdy, side, o = {}) {
   const tx = gx + tdx, ty = gy + tdy;
   const bx = Math.round(gx - ux * below), by = Math.round(gy - uy * below);
   const up = line(tx, ty, gx, gy), down = line(gx, gy, bx, by).slice(1);
-  up.forEach(([x, y], i) => putL(S, x, y, i === 0 ? 'p' : i < up.length * 0.55 ? 'y' : 'Y'));
-  down.forEach(([x, y], i) => putL(S, x, y, i === down.length - 1 ? 'y' : i === 0 ? 'q' : 'p'));
+  // 나무 색 (초안): 위 끝 1/4은 나무, 다음 1/4은 금, 나머지는 밝은 금. 손 아래 두 칸은 어두운 나무, 아래 끝은 금.
+  up.forEach(([x, y], i) => putL(S, x, y, i < up.length * 0.25 ? 'p' : i < up.length * 0.5 ? 'y' : 'Y'));
+  down.forEach(([x, y], i) => putL(S, x, y, i === down.length - 1 ? 'y' : i < 2 ? 'q' : 'p'));
   // 보석: 나무 끝 위 3칸 (기울면 기운 쪽으로 함께 간다)
   // (a, k): 옆으로 a칸, 나무 끝에서 지팡이 방향으로 k칸 더 위
-  const gem = [[0, 3, 'X'], [side, 3, 'x'], [0, 2, 'z'], [side, 2, 'v'], [0, 1, 'z'], [2 * side, 1, 'y'], [side, 0, 'y']];
+  const gem = [[0, 3, 'X'], [side, 3, 'x'], [0, 2, 'z'], [side, 2, 'v'], [0, 1, 'z'], [2 * side, 1, 'y'], [side, 0, 'y'], [3 * side, 2, 'o']]; // 마지막: 금 장식 바깥 윤곽 (초안)
   for (const [a, k, ch] of gem) putL(S, tx + a + Math.round(ux * k), ty + Math.round(uy * k), ch);
   outline(S);
   // 마법 빛: 보석 둘레에 밝은 빛 (윤곽 위에 덮는다). glow 1 = 작게, 2 = 크게
@@ -159,7 +164,15 @@ function arm(g, sx, sy, gx, gy, hs) {
   const A = blank();
   for (const [x, y] of line(sx, sy, gx - hs, gy)) putL(A, x, y, 'm');
   putL(A, gx - hs, gy, 't'); putL(A, gx, gy, 's'); putL(A, gx - hs, gy + 1, 'u'); putL(A, gx, gy + 1, 't');
-  return over(g, outline(A));
+  // 팔 윤곽은 지팡이 나무와 검은 옷(n) 위에는 그리지 않는다 (초안처럼 손 아래로 나무가, 손 옆으로 소매가 이어진다)
+  outline(A);
+  // (손 위쪽 윤곽은 나무 위에도 그린다: 손이 나무를 감싸 쥔 모습)
+  const below = gy + 1 + OY;
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+    if (A[y][x] !== 'o') continue;
+    if (g[y][x] === 'n' || ('pqyY'.includes(g[y][x]) && y > below)) A[y][x] = '.';
+  }
+  return over(g, A);
 }
 
 // ---------- 방향별 기본 자세 ----------
@@ -184,7 +197,7 @@ function pose(dir, o = {}) {
 // ---------- 한 칸 그리기 ----------
 function frame(p) {
   let g = blank();
-  if (!p.noShadow) stamp(g, SHADOW, 24);
+  if (!p.noShadow) stamp(g, SHADOW, 23);
   const d = p.dir === 'left' ? 'right' : p.dir;
   const B = blank(); stamp(B, BODY[d], 4, p.body[0], p.body[1]); over(g, B);
   feet(g, d, p.lift);
