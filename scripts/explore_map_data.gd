@@ -73,6 +73,9 @@ const BLOCKED_NOTICES: Dictionary = {
 
 ## 칸마다 지형 번호 (terrain_image에서 처음 쓸 때 읽는다).
 var _terrain: PackedByteArray = PackedByteArray()
+## 성채(사각형 성벽과 성)가 막는 칸: 칸 번호 → 알림 (_build_fortress_blocks가 처음 쓸 때 만든다).
+var _fortress_blocks: Dictionary = {}
+var _fortress_blocks_built: bool = false
 ## 한 칸 움직일 때 안개가 걷히는 범위: 선 칸에서 이만큼 떨어진 칸까지 (1이면 3x3).
 @export var reveal_radius: int = 0
 ## 튜토리얼 탐색을 시작하는 칸.
@@ -157,16 +160,48 @@ func terrain_at(cell: Vector2i) -> int:
 	return _terrain[cell_index(cell)]
 
 
-## 지나갈 수 없는 칸인지 (강 칸 범위와 지나갈 수 없는 지형).
+## 지나갈 수 없는 칸인지 (강 칸 범위, 지나갈 수 없는 지형, 성채의 성벽과 성).
 func is_blocked(cell: Vector2i) -> bool:
-	return is_water(cell) or BLOCKED_NOTICES.has(terrain_at(cell))
+	return is_water(cell) or BLOCKED_NOTICES.has(terrain_at(cell)) or _fortress_notice(cell) != ""
 
 
 ## 지나갈 수 없는 칸 앞에서 나오는 알림.
 func blocked_notice(cell: Vector2i) -> String:
 	if is_water(cell):
 		return "강이 있어 지나갈 수 없습니다"
+	var fortress: String = _fortress_notice(cell)
+	if fortress != "":
+		return fortress
 	return BLOCKED_NOTICES.get(terrain_at(cell), "지나갈 수 없습니다")
+
+
+## 성채의 성벽·성이 막는 칸이면 그 알림, 아니면 "".
+func _fortress_notice(cell: Vector2i) -> String:
+	if not _fortress_blocks_built:
+		_build_fortress_blocks()
+	if not has_cell(cell):
+		return ""
+	return _fortress_blocks.get(cell_index(cell), "")
+
+
+## 두 성채의 막는 곳(FortressArt.BLOCK_WALLS, BLOCK_CASTLE, 디펜스 화면 좌표)을 맵 칸으로 바꾼다. 칸 가운데가 안에 있으면 막힌다.
+func _build_fortress_blocks() -> void:
+	_fortress_blocks_built = true
+	_fortress_blocks.clear()
+	for wall: Vector2i in [first_wall, last_wall]:
+		var origin: Vector2 = get_wall_origin(wall)
+		var rects: Array = []
+		for rect: Rect2 in FortressArt.BLOCK_WALLS:
+			rects.append([rect, "성벽이 막고 있어 지나갈 수 없습니다"])
+		rects.append([FortressArt.BLOCK_CASTLE, "성이 막고 있어 지나갈 수 없습니다"])
+		for entry: Array in rects:
+			var rect: Rect2 = entry[0]
+			var world: Rect2 = Rect2(origin + rect.position * place_scale, rect.size * place_scale)
+			for y: int in range(floori(world.position.y / cell_size), ceili(world.end.y / cell_size) + 1):
+				for x: int in range(floori(world.position.x / cell_size), ceili(world.end.x / cell_size) + 1):
+					var cell: Vector2i = Vector2i(x, y)
+					if has_cell(cell) and world.has_point(cell_center(cell)):
+						_fortress_blocks[cell_index(cell)] = entry[1]
 
 
 ## 칸이 어느 지역인지 (맨 위 지역이 0). 지역이 없으면 0.

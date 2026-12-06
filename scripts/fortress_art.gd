@@ -37,6 +37,19 @@ const CORNER_TOWERS: Array[Vector2] = [Vector2(-8, 236), Vector2(600, 236), Vect
 ## [임시] 안뜰 가운데의 성 (왼쪽 위). 후퇴 길(서쪽 성벽 안쪽 → 성 남쪽 → 성문)을 막지 않는다.
 const CASTLE_X: int = 176
 const CASTLE_Y: int = 336
+## 탐색 맵에서 막는 곳 (사용자 요청: 성벽과 성 칸은 막고 성문으로만 드나든다). 칸 가운데가 이 안에 있으면 막힌다.
+## 성벽: 북쪽 성벽과 북쪽 두 탑, 서·동쪽 성벽, 남쪽 성벽의 성문 왼쪽·오른쪽 (모서리 탑·성문 탑 포함).
+## 사다리 칸(성벽 바로 앞 들판)과 안뜰로 내려간 칸, 성문(GATE_LEFT~GATE_RIGHT)은 트여 있다.
+const BLOCK_WALLS: Array[Rect2] = [
+	Rect2(-8, 248, 656, 56),
+	Rect2(-8, 236, 48, 12),
+	Rect2(600, 236, 48, 12),
+	Rect2(-8, 304, 40, 296),
+	Rect2(608, 304, 40, 296),
+	Rect2(-8, 592, GATE_LEFT + 8, 74),
+	Rect2(GATE_RIGHT, 592, 648 - GATE_RIGHT, 74),
+]
+const BLOCK_CASTLE: Rect2 = Rect2(CASTLE_X, CASTLE_Y, 288, 184)
 ## 그림 전체가 차지하는 곳 (흉벽 위 깃발·횃불부터 남쪽 성벽 바깥 면까지). 탐색 맵이 이 안의 맵 물체를 그리지 않는다.
 const FOOTPRINT: Rect2 = Rect2(-8, 222, 656, 444)
 ## 사다리 꼭지 둘의 간격 (가운데에서 좌우로).
