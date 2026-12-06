@@ -199,6 +199,24 @@ func confirm_aim(point: Vector2) -> void:
 	state_changed.emit()
 
 
+## 영웅을 고르는 스킬(치유 등)을 조준 중인지. 스킬바의 영웅 얼굴을 눌러 대상을 고를 수 있다.
+func is_aiming_hero_target() -> bool:
+	return _aiming != null and _aiming.skill.targeting == SkillData.Targeting.HERO
+
+
+## 스킬바에서 영웅을 눌렀을 때: 영웅을 고르는 스킬을 조준 중이면 그 영웅에게 쓴다 (전장에서 그 영웅을 누른 것과 같다).
+## 썼으면 true. 쓰러진 영웅은 고를 수 없다.
+func confirm_aim_hero(target: int) -> bool:
+	if not is_aiming_hero_target() or not _squad.is_alive(target):
+		return false
+	var slot: Slot = _aiming
+	_cast(slot, _squad.get_front_point(target), Vector2.UP, target)
+	_aiming = null
+	queue_redraw()
+	state_changed.emit()
+	return true
+
+
 func cancel_aim() -> void:
 	if _choosing >= 0:
 		_choosing = -1

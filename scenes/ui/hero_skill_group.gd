@@ -5,9 +5,12 @@ extends HBoxContainer
 ## 자동 토글: 켜면 이 영웅은 쿨타임마다 스킬을 알아서 쓴다. 처음에는 꺼져 있다.
 ## 단계: "Lv1 기본" / "Lv10 특수" / "Lv20 진화" (색으로도 구분한다).
 ## 체력: 묶음 아래쪽에 체력 막대와 "420/600" 숫자 (디펜스와 탐색 전투 모두). 보호막은 막대 끝에 흰색.
+## 얼굴 자리: 치유처럼 영웅을 고르는 스킬을 조준 중이면 눌러서 이 영웅에게 쓴다 (디펜스와 탐색 전투 모두).
 
 const COLOR_AIMING: Color = Color(1.0, 0.9, 0.4)
 const COLOR_PORTRAIT_SELECTED: Color = Color(1.6, 1.45, 0.7)
+## 치유처럼 영웅을 고르는 스킬을 조준 중일 때 마우스를 올린 얼굴 자리 (전장의 대상 테두리처럼 초록).
+const COLOR_PORTRAIT_HEAL_TARGET: Color = Color(0.8, 1.6, 0.8)
 const COLOR_COOLDOWN_FILL: Color = Color(0.0, 0.0, 0.0, 0.55)
 ## 체력 막대 (전장의 영웅 발밑 막대와 같은 색). [임시] 크기.
 const COLOR_HP_BACK: Color = Color(0.1, 0.1, 0.12, 0.9)
@@ -34,6 +37,8 @@ var _caster: SkillCaster
 var _cooldown_fill: ColorRect
 ## 장비 아이템이 준 스킬 버튼 (그 스킬이 있을 때만 보인다). 단축키 Shift+숫자.
 var _item_button: Button
+## 마우스가 얼굴 자리 위에 있는지 (치유 대상 고르기 강조).
+var _portrait_hovered: bool = false
 
 @onready var _portrait: Panel = $Portrait
 @onready var _portrait_text: Label = $Portrait/Text
@@ -69,6 +74,11 @@ func setup(hero_index: int, hero: HeroData, caster: SkillCaster, _rules: HeroRul
 		_auto_toggle.hide()
 
 	_button.pressed.connect(func() -> void: _caster.request_aim(_hero_index))
+	# 치유처럼 영웅을 고르는 스킬을 조준 중이면 얼굴을 눌러 이 영웅에게 쓴다.
+	if not _portrait.gui_input.is_connected(_on_portrait_input):
+		_portrait.gui_input.connect(_on_portrait_input)
+		_portrait.mouse_entered.connect(func() -> void: _portrait_hovered = true)
+		_portrait.mouse_exited.connect(func() -> void: _portrait_hovered = false)
 	_button.tooltip_text += "\n단축키: %d" % (hero_index + 1)
 	_auto_toggle.tooltip_text = "켜면 이 영웅은 쿨타임마다 스킬을 알아서 씁니다"
 	_auto_toggle.toggled.connect(func(on: bool) -> void: _caster.set_auto(_hero_index, on))
@@ -85,7 +95,23 @@ func setup(hero_index: int, hero: HeroData, caster: SkillCaster, _rules: HeroRul
 func _process(_delta: float) -> void:
 	if _caster != null:
 		_refresh()
+		if _portrait_hovered and _caster.is_aiming_hero_target() and _caster.is_hero_alive(_hero_index):
+			_portrait.modulate = COLOR_PORTRAIT_HEAL_TARGET
 		queue_redraw()
+
+
+## 얼굴 자리 누르기: 치유처럼 영웅을 고르는 스킬을 조준 중이면 이 영웅에게 쓴다 (전장에서 영웅을 누른 것과 같다).
+## 오른쪽 클릭은 전장처럼 조준을 취소한다.
+func _on_portrait_input(event: InputEvent) -> void:
+	var button: InputEventMouseButton = event as InputEventMouseButton
+	if button == null or not button.pressed or _caster == null or not _caster.is_aiming():
+		return
+	if button.button_index == MOUSE_BUTTON_LEFT:
+		if _caster.confirm_aim_hero(_hero_index):
+			accept_event()
+	elif button.button_index == MOUSE_BUTTON_RIGHT:
+		_caster.cancel_aim()
+		accept_event()
 
 
 ## 체력 막대: 묶음 아래쪽에 묶음 너비로, 위에 "420/600"처럼 숫자를 겹쳐 보인다.
