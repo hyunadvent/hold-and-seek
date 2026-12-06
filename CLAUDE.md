@@ -295,7 +295,8 @@ godot --headless --path . --quit-after 120
 - 영웅 색: 임시 그림에서 영웅마다 옷 색이 다르다 (`HeroData.color`. 탐색과 디펜스 모두). 크리스 파랑, 루이 빨강,
   멀린 보라, 클레어 흰색, 찰스 초록 (임시).
 - 영웅 스프라이트 (사용자 요청, 크리스부터): `HeroData.sprite_frames`(애니메이션 "동작_방향")가 있으면 임시 그림 대신 그린다 (`HeroSprite`).
-  얼굴 자리(스킬바, 대화 상자)는 `HeroData.portrait`. 크리스 그림은 `assets/characters/chris/`, 만드는 도구는 `tools/chris_sprite/`.
+  얼굴 자리(스킬바, 대화 상자)는 `HeroData.portrait`. 그림은 `assets/characters/<영웅>/`, 만드는 도구는 `tools/<영웅>_sprite/`
+  (지금 크리스, 멀린. 둘 다 사용자 초안을 바탕으로 다시 그렸다. SpriteFrames는 `tools/chris_sprite/tres.js`로 함께 만든다).
   - 디펜스: 성벽 위 2배(몸 약 36px), 성벽 앞은 크기 배율을 곱해 1배. 서 있으면 뒷모습(몬스터 쪽), 걸으면 걷는 쪽, 사다리는 오르기.
   - 탐색 전투: 1배, 오른쪽을 본다. 탐색 맵: 1배 x 일행 크기 배율, 바라보는 방향.
   - 기본 공격·스킬·쓰러짐 때 그 동작을 한 번 보여 준다 (`HeroSquad.play_action`).

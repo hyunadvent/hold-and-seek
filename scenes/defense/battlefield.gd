@@ -444,6 +444,8 @@ func _draw_heroes() -> void:
 		var feet: Vector2 = _hero_pos[i].round()
 		var s: float = _hero_scale[i]
 		if i < _hero_frames.size() and _hero_frames[i] != null:
+			# 앞 영웅의 임시 그림이 바꾼 그리기 위치·배율을 되돌리고 그린다.
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			_draw_hero_sprite(i, _hero_frames[i], feet, s)
 			continue
 		draw_set_transform(feet, 0.0, Vector2(s, s))
