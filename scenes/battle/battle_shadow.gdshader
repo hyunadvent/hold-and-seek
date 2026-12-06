@@ -21,5 +21,8 @@ void fragment() {
 	if (is_shadow != shadow_only) {
 		discard;
 	}
-	COLOR = shadow_only ? vec4(HERO_SHADOW, 1.0) : texel * COLOR;
+	// 몸은 그대로 둔다 (COLOR에는 이미 그림 색과 modulate가 곱해져 있다. 그림 색을 또 곱하면 어두워진다).
+	if (shadow_only) {
+		COLOR = vec4(HERO_SHADOW, 1.0);
+	}
 }
