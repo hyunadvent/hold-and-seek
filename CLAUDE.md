@@ -298,7 +298,7 @@ godot --headless --path . --quit-after 120
   얼굴 자리(스킬바, 대화 상자)는 `HeroData.portrait`. 그림은 `assets/characters/<영웅>/`, 만드는 도구는 `tools/<영웅>_sprite/`
   (지금 크리스, 멀린. 둘 다 사용자 초안을 바탕으로 다시 그렸다. SpriteFrames는 `tools/chris_sprite/tres.js`로 함께 만든다).
   - 디펜스: 성벽 위 2배(몸 약 36px), 성벽 앞은 크기 배율을 곱해 1배. 서 있으면 뒷모습(몬스터 쪽), 걸으면 걷는 쪽, 사다리는 오르기.
-  - 탐색 전투: 1배, 오른쪽을 본다. 탐색 맵: 1배 x 일행 크기 배율, 바라보는 방향.
+  - 탐색 전투: 2배(성벽 위와 같다), 오른쪽을 본다. 탐색 맵: 1배 x 일행 크기 배율, 바라보는 방향.
   - 기본 공격·스킬·쓰러짐 때 그 동작을 한 번 보여 준다 (`HeroSquad.play_action`).
 - 프롤로그 첫 성채의 흐름 (요청 `data/quests/tutorial_go_to_wall.tres` → `return_to_wall.tres`):
   1. 멀린의 요청 "성벽으로 가": 첫 성채로 걸어가는 길에 첫 웨이브 몬스터의 근원지 옆(`travel_stop`)에서 멈추고

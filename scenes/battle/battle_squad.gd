@@ -15,8 +15,8 @@ const SEPARATION: float = 20.0
 ## [임시] 원거리 영웅이 가장 앞선 근접 영웅보다 최소한 이만큼(px) 뒤에 선다.
 const RANGED_BEHIND: float = 24.0
 const COLOR_EYE: Color = Color("f6e27a")
-## 스프라이트 1픽셀을 화면 몇 픽셀로 그리는지. 들판이라 디펜스의 성벽 앞(전장)과 같은 1배다.
-const SPRITE_SCALE: float = 1.0
+## 스프라이트 1픽셀을 화면 몇 픽셀로 그리는지. 디펜스 성벽 위와 같은 2배 (몸 약 36px, 1배는 너무 작아 보였다).
+const SPRITE_SCALE: float = 2.0
 const COLOR_DOWN: Color = Color(0.3, 0.3, 0.32, 0.8)
 
 ## 영웅의 발 위치 (몸의 아래쪽 가운데).
