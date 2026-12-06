@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { writePng } = require('../chris_sprite/png');
 const P = require('./charles_pal');
+const { climbTopFrames } = require('../chris_sprite/climb_top');
 
 const CW = 64, CH = 48;
 const OX = 20, OY = 23; // 부품 좌표 → 칸 좌표
@@ -335,26 +336,25 @@ function deathFrames(d) {
   return sd === 'left' ? [f[0], f[1], mirror(f[2])] : f;
 }
 
-// 사다리 오르기: 뒷모습 2칸. 두 손을 번갈아 올리고, 활은 등에 비스듬히 멘다 (화살통과 엇갈림).
+// 사다리 오르기: 위에서 본 모습 2칸 (tools/chris_sprite/climb_top.js). 초록 모자 챙 둘레에 민트 띠가 보인다.
+// 활은 등에 가로로 메고, 화살통의 깃털이 머리 위로 솟는다.
 function climbFrames() {
-  const mk = (k) => {
-    const g = blank();
-    const dy = k ? 0 : 1;
-    bow(g, 9, 17 + dy, false); // 등 뒤라 몸에 가리고 위아래 끝만 보인다
-    legs(g, 'back', k ? [0] : [1], dy);
-    const B = blank(); stamp(B, BACK, D0, 0, dy); over(g, B);
-    quiver(g, 0, dy);
-    const hand = (sx, sy, hx, hy) => {
-      const A = blank();
-      for (const [x, y] of line(sx, sy, hx, hy + 2)) putL(A, x, y, 'm');
-      putL(A, hx, hy, 'J'); putL(A, hx, hy + 1, 'J');
-      over(g, outline(A));
-    };
-    hand(7, 13 + dy, 5, k ? 4 : 8);
-    hand(17, 13 + dy, 19, k ? 8 : 4);
-    return g;
-  };
-  return [mk(0), mk(1)];
+  return climbTopFrames({
+    map: { O: 'o', A: 'b', B: 'a', C: 'd', D: 'l', E: 'm', F: 'n', K: 'J', L: 'H', S: 'm' },
+    headExtra: (g, put) => {
+      const rows = ['....kkkk....', '...k....k...', '...k....k...', '....kkkk....'];
+      rows.forEach((r, i) => [...r].forEach((ch, c) => { if (ch !== '.') put(g, 26 + c, 27 + i, ch); }));
+    },
+    weapon: (g, put, line) => {
+      // 화살통: 등에 비스듬히, 깃털이 머리 위로
+      for (const [x, y] of line(35, 38, 30, 23)) { put(g, x, y, 'u'); put(g, x + 1, y, 'U'); }
+      put(g, 29, 20, 'f'); put(g, 30, 21, 'F'); put(g, 31, 20, 'f'); put(g, 30, 19, 'f'); put(g, 29, 22, 'F'); put(g, 31, 22, 'f'); put(g, 30, 22, 'g');
+      // 활: 등 아래쪽을 가로지르는 활대와 시위
+      for (const [x, y] of [[25, 38], [26, 37], [27, 37], [28, 36], [29, 36], [30, 36], [31, 36], [32, 36], [33, 36], [34, 36], [35, 37], [36, 37], [37, 38]]) put(g, x, y, 'v');
+      put(g, 25, 39, 'x'); put(g, 37, 39, 'x');
+      for (let x = 26; x <= 36; x++) put(g, x, 39, 'X');
+    },
+  });
 }
 
 // ---------- 그리기 ----------

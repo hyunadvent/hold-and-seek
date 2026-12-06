@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { writePng } = require('./png');
 const P = require('./chris_pal');
+const { climbTopFrames } = require('./climb_top');
 
 const CW = 64, CH = 48;
 const OX = 22, OY = 17; // 부품 좌표 → 칸 좌표
@@ -304,30 +305,15 @@ function deathFrames(d) {
   return sd === 'left' ? [f[0], f[1], mirror(f[2])] : f;
 }
 
-// 사다리 오르기: 뒷모습 2칸. 두 손을 번갈아 올리고, 깃발은 천을 말아 등에 비스듬히 멘다.
+// 사다리 오르기: 위에서 본 모습 2칸 (tools/chris_sprite/climb_top.js). 깃발은 천을 말아 등에 메고, 깃대 끝이 머리 위로 솟는다.
 function climbFrames() {
-  const mk = (k) => {
-    const g = blank();
-    const F = blank();
-    // 깃대: 오른쪽 아래(엉덩이 옆)에서 왼쪽 위(머리 위)로. 말아 둔 천은 머리 위로 보이는 부분에 감긴다.
-    const pole = line(15, 22, 1, 1);
-    for (const [x, y] of pole) putL(F, x, y, 'q');
-    putL(F, 0, 0, 'F'); putL(F, 0, -1, 'F');
-    for (const [x, y] of pole) if (y >= 2 && y <= 7) { putL(F, x - 1, y, 'R'); putL(F, x - 2, y, 'S'); putL(F, x, y, y % 2 ? 'T' : 'R'); }
-    outline(F); over(g, F);
-    const B = blank(); stamp(B, BODY.back, 4, 0, k ? 0 : 1); over(g, B);
-    feet(g, 'back', k ? [0] : [1]);
-    const hand = (sx, sy, hx, hy) => {
-      const A = blank();
-      for (const [x, y] of line(sx, sy, hx, hy + 1)) putL(A, x, y, 'm');
-      putL(A, hx, hy, 't'); putL(A, hx + 1, hy, 's');
-      over(g, outline(A));
-    };
-    hand(5, 18 + (k ? 0 : 1), 3, k ? 13 : 16);
-    hand(15, 18 + (k ? 0 : 1), 15, k ? 16 : 13);
-    return g;
-  };
-  return [mk(0), mk(1)];
+  return climbTopFrames({
+    map: { O: 'o', A: 'H', B: 'h', C: 'j', D: 'l', E: 'n', F: 'm', K: 's', L: 't', S: 'm' },
+    weapon: (g, put, line) => {
+      for (const [x, y] of line(28, 39, 35, 20)) { put(g, x, y, 'q'); if (y <= 24 && y >= 21) { put(g, x - 1, y, 'R'); put(g, x + 1, y, 'S'); put(g, x, y, y % 2 ? 'T' : 'R'); } }
+      put(g, 35, 19, 'F');
+    },
+  });
 }
 
 // ---------- 그리기 ----------

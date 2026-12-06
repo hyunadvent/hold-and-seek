@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { writePng } = require('../chris_sprite/png');
 const P = require('./claire_pal');
+const { climbTopFrames } = require('../chris_sprite/climb_top');
 
 const CW = 64, CH = 48;
 const OX = 19, OY = 22; // 부품 좌표 → 칸 좌표 (발밑 윤곽 19줄 = y 41, 가운데 13 = x 32)
@@ -319,32 +320,22 @@ function deathFrames(d) {
   return sd === 'left' ? [f[0], f[1], mirror(f[2])] : f;
 }
 
-// 사다리 오르기: 뒷모습 2칸. 두 손을 번갈아 올리고, 메이스는 등에 멘다 (머리만 어깨 위로 보인다).
+// 사다리 오르기: 위에서 본 모습 2칸 (tools/chris_sprite/climb_top.js). 두건 아래로 보라 머리가 등에 흘러내린다.
+// 메이스는 등에 메고, 머리 부분이 머리 위로 솟는다.
 function climbFrames() {
-  // 손을 올렸으니 허리 옆 두 손은 지운다
-  const rows = BACK.map((r, i) => {
-    if (i < 12 || i > 14) return r;
-    const a = [...r];
-    a[7] = '.'; a[8] = '.'; a[9] = 'o'; a[17] = 'o'; a[18] = '.'; a[19] = '.';
-    return a.join('');
+  return climbTopFrames({
+    map: { O: 'o', A: 'l', B: 'i', C: 'k', D: 'K', E: 'k', F: 'g', K: 's', L: 't', S: 'k' },
+    headExtra: (g, put) => {
+      const rows = ['..bdbbdbb.', '.abbdbbdba', '..abbbbaa.'];
+      rows.forEach((r, i) => [...r].forEach((ch, c) => { if (ch !== '.') put(g, 27 + c, 33 + i, ch); }));
+      put(g, 26, 34, 'o'); put(g, 37, 34, 'o'); put(g, 28, 36, 'o'); put(g, 35, 36, 'o'); for (let x = 29; x <= 34; x++) put(g, x, 36, 'o');
+    },
+    weapon: (g, put, line) => {
+      for (const [x, y] of line(36, 39, 30, 22)) put(g, x, y, 'C');
+      for (let y = 18; y <= 21; y++) for (let x = 28; x <= 31; x++) put(g, x, y, (x === 28 || y === 21) ? 'C' : 'D');
+      put(g, 29, 19, 'R'); put(g, 30, 19, 'H'); put(g, 29, 20, 'R');
+    },
   });
-  const mk = (k) => {
-    const g = blank();
-    stamp(g, SHADOW, 18);
-    mace(g, 14, 16, 0, false); // 머리가 오른쪽 어깨 위로 보인다
-    body(g, 'back', [0, k ? 0 : 1], { rows, lift: k ? [0] : [1] });
-    const up = (sx, sy, hx, hy) => {
-      const A = blank();
-      for (const [x, y] of line(sx, sy, hx, hy + 1)) putL(A, x, y, 'k');
-      putL(A, hx, hy, 'q'); putL(A, hx + 1, hy, 't');
-      overSoft(g, outline(A));
-    };
-    const by = k ? 0 : 1;
-    up(8, 12 + by, 5, k ? 4 : 7); // 머리 바깥으로 손을 뻗어 사다리를 잡는다
-    up(18, 12 + by, 20, k ? 7 : 4);
-    return g;
-  };
-  return [mk(0), mk(1)];
 }
 
 // ---------- 그리기 ----------

@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { writePng } = require('../chris_sprite/png');
 const P = require('./louis_pal');
+const { climbTopFrames } = require('../chris_sprite/climb_top');
 
 const CW = 64, CH = 48;
 const OX = 20, OY = 21; // 부품 좌표 → 칸 좌표 (20줄 = 발밑 41)
@@ -326,25 +327,20 @@ function deathFrames(d) {
   return sd === 'left' ? [f[0], f[1], mirror(f[2])] : f;
 }
 
-// 사다리 오르기: 뒷모습 2칸. 두 손을 번갈아 올리고, 방패는 등에, 칼은 등 뒤에 비스듬히 멘다.
+// 사다리 오르기: 위에서 본 모습 2칸 (tools/chris_sprite/climb_top.js). 투구 위로 붉은 깃털이 앞뒤로 뻗는다.
+// 방패는 등에 메고(머리 아래로 붉은 방패가 보인다), 칼자루가 머리 위로 솟는다.
 function climbFrames() {
-  const mk = (k) => {
-    const g = blank();
-    sword(g, 19, 5, [-1, 1], { len: 14 }); putL(g, 20, 4, 'g'); outline(g); // 칼자루가 오른쪽 어깨 위로
-    const B = blank(); stamp(B, BACK, 2, 0, k ? 0 : 1); over(g, B);
-    for (const i of [k ? 0 : 1]) { const [lx, bx] = FEET.back[i]; putL(g, bx, 19 + (k ? 0 : 1), '.'); putL(g, lx, 18 + (k ? 0 : 1), 'b'); }
-    stamp(g, SHIELD_FACE, 12, 9, k ? 0 : 1);
-    const arm = (sx, sy, hx, hy) => {
-      const A = blank();
-      for (const [x, y] of line(sx, sy, hx, hy + 1)) putL(A, x, y, 'f');
-      putL(A, hx, hy, 'l');
-      over(g, outline(A));
-    };
-    arm(7, 13 + (k ? 0 : 1), 6, k ? 8 : 11);
-    arm(16, 13 + (k ? 0 : 1), 17, k ? 11 : 8);
-    return g;
-  };
-  return [mk(0), mk(1)];
+  return climbTopFrames({
+    map: { O: 'o', A: 'l', B: 'm', C: 'n', D: 'f', E: 'm', F: 'n', K: 'l', L: 'f', S: 'f' },
+    headExtra: (g, put) => { for (let y = 25; y <= 33; y++) { put(g, 31, y, 'P'); put(g, 32, y, y < 29 ? 'P' : 'Q'); } put(g, 31, 34, 'Q'); put(g, 32, 34, 'Q'); },
+    weapon: (g, put, line) => {
+      for (const [x, y] of line(27, 41, 35, 22)) put(g, x, y, y < 25 ? 'g' : (x % 2 ? 'S' : 'A'));
+      put(g, 34, 24, 'G'); put(g, 35, 24, 'G'); put(g, 36, 24, 'G'); put(g, 35, 21, 'G');
+      // 방패: 둥근 붉은 방패, 쇠 테
+      const rows = ['..ffffff..', '.frrrrrrf.', 'frrrrrrrrf', 'frrrffrrrf', 'frrrrrrrdf', '.frrrrrdf.', '..ffffff..'];
+      rows.forEach((r, i) => [...r].forEach((ch, c) => { if (ch !== '.') put(g, 27 + c, 33 + i, ch); }));
+    },
+  });
 }
 
 // ---------- 그리기 ----------

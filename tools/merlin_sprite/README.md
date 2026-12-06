@@ -12,4 +12,4 @@ node tools/chris_sprite/tres.js assets/characters/merlin res://assets/characters
   - 오른쪽 = 초안 그대로, 왼쪽 = 뒤집기, 앞·뒤 = 초안을 바탕으로 새로 그림 (앞 머리는 좌우 대칭, 몸통은 초안을 뒤집음).
   - 칸·기준점·시트 줄 순서는 크리스와 같다 (64x48, 발밑 (32, 41), 앞·왼쪽·오른쪽·뒤).
   - 지팡이는 쥔 곳(손)과 위 끝 방향으로 놓는다. 공격·스킬 때 보석 둘레에 빛(glow)이 난다.
-- 동작: idle 2칸, walk 4칸, attack(마나 볼) 4칸, skill(익스플로젼) 6칸, hurt 2칸, death 3칸(옆), climb 2칸(뒤).
+- 동작: idle 2칸, walk 4칸, attack(마나 볼) 4칸, skill(익스플로젼) 6칸, hurt 2칸, death 3칸(옆), climb 2칸(위에서 본 모습, 영웅 5명이 `tools/chris_sprite/climb_top.js`를 함께 쓴다).
