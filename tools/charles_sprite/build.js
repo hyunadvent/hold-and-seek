@@ -213,6 +213,26 @@ function frontBow(g, dx, dy, drawn, arrowKind) {
   return over(g, B);
 }
 
+// 뒷모습에서 정면(몬스터 쪽, 화면 위)을 겨누는 활: 몸 앞에 가로로 든다. 몸보다 멀리 있어 어깨 높이 위쪽에 그리고,
+// 머리와 몸에 가려 활대 양 끝만 보인다 (활대 끝이 앞쪽(위)으로 휜다). 화살을 걸면 머리 위로 화살촉이 보인다.
+// 활대·시위는 몸 아래 층(under), 화살촉은 몸 위 층(top).
+function backBow(dx, dy, drawn, arrowKind) {
+  const U = blank();
+  const arc = [[4, 11], [5, 10], [6, 9], [7, 8], [8, 7], [9, 7], [10, 6], [11, 6], [12, 6], [13, 6], [14, 6], [15, 7], [16, 7], [17, 8], [18, 9], [19, 10], [20, 11]];
+  arc.forEach(([x, y], i) => putL(U, x + dx, y + dy, i === 0 || i === arc.length - 1 ? 'x' : 'X'));
+  const mid = drawn ? 13 : 12; // 시위 가운데 높이 (당기면 몸 쪽(아래)으로)
+  for (const [x, y] of [...line(5, 11, 12, mid), ...line(12, mid, 19, 11)]) putL(U, x + dx, y + dy, 'v');
+  outline(U);
+  const T = blank();
+  if (arrowKind) { // 화살촉 (위를 향해), 머리 위로 대가 조금
+    const red = arrowKind === 'red';
+    putL(T, 12 + dx, -1 + dy, red ? 'E' : 'g'); putL(T, 11 + dx, 0 + dy, red ? 'G' : 'g'); putL(T, 13 + dx, 0 + dy, red ? 'G' : 'g');
+    putL(T, 12 + dx, 0 + dy, red ? 'G' : 'g'); putL(T, 12 + dx, 1 + dy, red ? 'R' : 'u');
+    outline(T);
+  }
+  return { under: U, top: T };
+}
+
 // ---------- 방향별 기본 자세 ----------
 // grip: 활 쥔 곳, flip: 활 뒤집기, nock·aim: 화살 시작점과 방향 (오른쪽은 앞으로, 앞은 정면(화면 아래)으로, 뒤는 위로)
 const BASE = {
@@ -231,14 +251,20 @@ function frame(p) {
   const b = BASE[p.d], [bx, by] = p.body;
   if (!p.noShadow) stamp(g, SHADOW, 17);
   legs(g, p.d, p.lift, by);
+  // 앞·뒷모습은 활을 몸 앞 가운데에 가로로 들고 정면으로 쏜다 (서 있을 때도 같은 자세).
+  const center = p.d === 'front' || p.d === 'back';
+  const arrowKind = p.arrow && (p.arrow.red ? 'red' : 'white');
+  const backHold = p.d === 'back' && !p.noBow ? backBow(bx, by, !!p.arrow, arrowKind) : null;
+  if (backHold) over(g, backHold.under);
   const B = blank(); stamp(B, BODY[p.d], D0, bx, by); over(g, B);
   if (p.d === 'back') quiver(g, bx, by);
-  const aimFront = p.d === 'front' && (p.arrow || p.glow || p.streak);
-  if (aimFront) frontBow(g, bx, by, !!p.arrow, p.arrow && (p.arrow.red ? 'red' : 'white'));
-  else if (!p.noBow) bow(g, b.grip[0] + bx + p.bow[0], b.grip[1] + by + p.bow[1], b.flip);
-  const [nx, ny] = aimFront ? [12 + bx, 13 + by] : [b.nock[0] + bx + p.bow[0], b.nock[1] + by + p.bow[1]], [ax, ay] = b.aim;
-  if (p.arrow && !aimFront) arrow(g, nx - ax * 1, ny - ay * 1, ax, ay, p.arrow.len || 7, p.arrow.red);
-  if (p.glow) glow(g, nx + ax * (aimFront ? 4 : 8), ny + ay * (aimFront ? 4 : 8), p.glow); // 앞모습은 화살촉 자리
+  if (backHold) over(g, backHold.top);
+  if (p.d === 'front' && !p.noBow) frontBow(g, bx, by, !!p.arrow, arrowKind);
+  else if (!center && !p.noBow) bow(g, b.grip[0] + bx + p.bow[0], b.grip[1] + by + p.bow[1], b.flip);
+  // 화살 시작점: 앞은 시위 가운데, 뒤는 머리 위 화살촉 바로 아래.
+  const [nx, ny] = p.d === 'front' ? [12 + bx, 13 + by] : p.d === 'back' ? [12 + bx, 2 + by] : [b.nock[0] + bx + p.bow[0], b.nock[1] + by + p.bow[1]], [ax, ay] = b.aim;
+  if (p.arrow && !center) arrow(g, nx - ax * 1, ny - ay * 1, ax, ay, p.arrow.len || 7, p.arrow.red);
+  if (p.glow) glow(g, nx + ax * (p.d === 'front' ? 4 : p.d === 'back' ? 2 : 8), ny + ay * (p.d === 'front' ? 4 : p.d === 'back' ? 2 : 8), p.glow); // 앞·뒤는 화살촉 자리
   if (p.streak) { const s = p.streak; streak(g, nx + ax * s.from, ny + ay * s.from, ax, ay, s.len, s.kind, s.w); }
   if (p.flash) g = g.map((r) => r.map((ch) => (ch === '.' || ch === 'o' || ch === 'c' ? ch : 'W')));
   if (p.dir === 'left') g = mirror(g);
