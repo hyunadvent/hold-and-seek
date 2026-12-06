@@ -81,6 +81,49 @@ const COLOR_STATUE_BASE: Color = Color("6a6a72")
 const COLOR_SOURCE: Color = Color("3a0f2a")
 const COLOR_SOURCE_OUTER: Color = Color(0.55, 0.1, 0.35, 0.55)
 const COLOR_SOURCE_LIGHT: Color = Color("d05a9a")
+# 메르카나의 숲 타일 그림 (사용자 제공 그림을 `tools/explore_map/import_forest_tiles.gd`로 도트 크기로 줄였다).
+# 숲 지역(REGION_FOREST)의 땅은 이 그림의 색으로, 나무·바위·덤불은 이 그림을 잘라 그린다.
+const REGION_FOREST: int = 2
+const FOREST_SHEET: Texture2D = preload("res://assets/tiles/mercana_forest/sheet.png")
+## 타일 그림으로 그리는 지형 (나머지는 지역 공통 그림).
+const FOREST_TILED: Array[int] = [ExploreMapData.Terrain.GROUND, ExploreMapData.Terrain.FOREST, ExploreMapData.Terrain.LAKE,
+		ExploreMapData.Terrain.ROCK, ExploreMapData.Terrain.CAVE, ExploreMapData.Terrain.ROAD]
+## 타일 그림 안의 조각 자리 (도트 단위). import_forest_tiles.gd가 찾은 물체 상자다.
+const SHEET_PINE_BIG: Rect2i = Rect2i(1, 42, 18, 29)
+const SHEET_PINE_LAYERED: Rect2i = Rect2i(21, 44, 18, 27)
+const SHEET_TREE_TWISTED: Rect2i = Rect2i(40, 49, 17, 22)
+const SHEET_PINE_SMALL: Rect2i = Rect2i(58, 53, 10, 17)
+const SHEET_TREE_OAK: Rect2i = Rect2i(80, 49, 15, 19)
+const SHEET_ROCK_A: Rect2i = Rect2i(112, 53, 8, 7)
+const SHEET_ROCK_MOSS: Rect2i = Rect2i(123, 50, 8, 8)
+const SHEET_ROCK_SMALL: Rect2i = Rect2i(132, 54, 5, 4)
+const SHEET_LEAVES_A: Rect2i = Rect2i(141, 52, 8, 5)
+const SHEET_LEAVES_B: Rect2i = Rect2i(150, 52, 7, 7)
+const SHEET_MUSHROOMS_A: Rect2i = Rect2i(121, 64, 10, 8)
+const SHEET_MUSHROOMS_B: Rect2i = Rect2i(132, 61, 16, 10)
+const SHEET_BUSH: Rect2i = Rect2i(148, 64, 9, 7)
+const FOREST_TREES: Array[Rect2i] = [SHEET_PINE_BIG, SHEET_PINE_LAYERED, SHEET_PINE_SMALL, SHEET_TREE_OAK,
+		SHEET_PINE_BIG, SHEET_TREE_TWISTED, SHEET_PINE_SMALL, SHEET_PINE_LAYERED]
+const FOREST_ROCKS: Array[Rect2i] = [SHEET_ROCK_A, SHEET_ROCK_MOSS]
+## 풀밭 칸에 가끔 놓이는 것 (40칸에 이만큼).
+const FOREST_GROUND_PROPS: Array[Rect2i] = [SHEET_BUSH, SHEET_BUSH, SHEET_MUSHROOMS_A, SHEET_MUSHROOMS_B,
+		SHEET_LEAVES_A, SHEET_LEAVES_B, SHEET_ROCK_SMALL, SHEET_BUSH]
+## 타일 그림에서 잰 색.
+const FOREST_GRASS: Color = Color("b8e03d")
+const FOREST_GRASS_DARK: Color = Color("9cc43a")
+const FOREST_GRASS_LIGHT: Color = Color("d6eb3d")
+const FOREST_FLOOR: Color = Color("b0d93c")
+const FOREST_FLOOR_DARK: Color = Color("9cc43a")
+const FOREST_WATER_DEEP: Color = Color("34a8d6")
+const FOREST_DIRT: Color = Color("e0a352")
+const FOREST_DIRT_DARK: Color = Color("b88f29")
+const FOREST_WATER: Color = Color("3db8e0")
+const FOREST_WATER_LIGHT: Color = Color("5ce0ff")
+const FOREST_STONE_LIGHT: Color = Color("ebebd6")
+const FOREST_STONE_MID: Color = Color("b8ada3")
+const FOREST_STONE_DARK: Color = Color("7a7a66")
+const FOREST_OUTLINE: Color = Color("293d47")
+const FOREST_FLOWERS: Array[Color] = [Color("fff5eb"), Color("f08cb4"), Color("ffe047"), Color("8cb4ff")]
 # 지형 색 (임시 그림). 땅 색은 지역마다 [밝은 칸, 어두운 칸]: 헬그림, 잃어버린 수도, 메르카나의 숲.
 const TERRAIN_GROUND: Array = [
 	[Color("8a5a44"), Color("82543f")],
@@ -340,7 +383,15 @@ func _draw() -> void:
 				_draw_water(rect, x, y)
 			else:
 				_draw_terrain(cell, rect)
-				draw_rect(rect, COLOR_GRID, false, 1.0)
+				if _map.region_at(cell) != REGION_FOREST:
+					draw_rect(rect, COLOR_GRID, false, 1.0)
+	# 메르카나의 숲의 나무·바위 같은 물체: 땅을 다 그린 뒤 위 줄부터 그려서 아래 줄 물체가 앞에 보이게 한다
+	# (물체가 칸 위·옆으로 넘쳐도 땅에 덮이지 않는다).
+	for y: int in range(first.y, last.y + 2):
+		for x: int in range(first.x - 1, last.x + 2):
+			var cell: Vector2i = Vector2i(x, y)
+			if _map.has_cell(cell) and GameState.is_revealed(cell) and _map.region_at(cell) == REGION_FOREST:
+				_draw_forest_props(cell)
 	for wall: Vector2i in [_map.first_wall, _map.last_wall]:
 		_draw_defense_place(_map.get_wall_origin(wall), _map.place_scale)
 	_draw_dropoff_marks()
@@ -389,6 +440,9 @@ func _draw_terrain(cell: Vector2i, rect: Rect2) -> void:
 	var base: Color = ground[0] if (x + y) % 2 == 0 else ground[1]
 	var p: Vector2 = rect.position
 	var h: int = _cell_hash(x, y)
+	if region == REGION_FOREST and FOREST_TILED.has(terrain):
+		_draw_forest_ground(cell, rect, terrain, h)
+		return
 	match terrain:
 		ExploreMapData.Terrain.LAKE:
 			_draw_water(rect, x, y)
@@ -482,6 +536,153 @@ func _draw_terrain(cell: Vector2i, rect: Rect2) -> void:
 				var tuft: Color = base.darkened(0.2) if region != 0 else COLOR_RED_ROCK_DARK
 				draw_rect(Rect2(p + Vector2(h % 24 + 3, (h >> 5) % 22 + 6), Vector2(1, 3)), tuft)
 				draw_rect(Rect2(p + Vector2(h % 24 + 5, (h >> 5) % 22 + 5), Vector2(1, 4)), tuft)
+
+
+## 메르카나의 숲의 땅 (타일 그림 색): 풀밭과 풀 포기, 숲 바닥, 흙길, 호수와 돌 물가, 바위 칸의 풀밭, 동굴 입구.
+## 나무와 바위 그림은 _draw_forest_props가 땅을 다 그린 뒤 그린다.
+func _draw_forest_ground(cell: Vector2i, rect: Rect2, terrain: int, h: int) -> void:
+	var p: Vector2 = rect.position
+	match terrain:
+		ExploreMapData.Terrain.LAKE:
+			# 물가에서 먼 칸은 조금 짙다.
+			var deep: bool = true
+			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				if _map.terrain_at(cell + side * 2) != ExploreMapData.Terrain.LAKE or _map.terrain_at(cell + side) != ExploreMapData.Terrain.LAKE:
+					deep = false
+			draw_rect(rect, FOREST_WATER_DEEP if deep else FOREST_WATER)
+			# 물결
+			var shift: float = fposmod(_time * 5.0 + (cell.x * 7 + cell.y * 3), 22.0)
+			draw_rect(Rect2(p + Vector2(shift, 9), Vector2(6, 1)), FOREST_WATER_LIGHT)
+			draw_rect(Rect2(p + Vector2(fposmod(shift + 11.0, 22.0) + 4, 22), Vector2(5, 1)), FOREST_WATER_LIGHT)
+			# 물가: 물이 아닌 쪽에 돌 테두리 (타일 그림의 돌 물가처럼)
+			var lake: int = ExploreMapData.Terrain.LAKE
+			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				if _map.terrain_at(cell + side) == lake:
+					continue
+				_draw_stone_rim(p, side, h)
+		ExploreMapData.Terrain.ROAD:
+			draw_rect(rect, FOREST_DIRT)
+			var road: int = ExploreMapData.Terrain.ROAD
+			# 길 가장자리: 풀 쪽에 짙은 흙 테두리와 풀이 조금 덮인 모양
+			for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if _map.terrain_at(cell + side) == road:
+					continue
+				draw_rect(_side_rect(p, side, 3.0), FOREST_DIRT_DARK)
+				draw_rect(_side_rect(p, side, 2.0), FOREST_GRASS)
+			for i: int in 3:
+				var dot: int = _cell_hash(cell.x, cell.y, i + 31)
+				draw_rect(Rect2(p + Vector2(dot % 22 + 5, (dot >> 5) % 22 + 5), Vector2(2, 1)), FOREST_DIRT_DARK)
+		ExploreMapData.Terrain.CAVE:
+			draw_rect(rect, FOREST_GRASS)
+			draw_rect(Rect2(p + Vector2(1, 3), Vector2(30, 28)), FOREST_OUTLINE)
+			draw_rect(Rect2(p + Vector2(2, 4), Vector2(28, 26)), FOREST_STONE_MID)
+			draw_rect(Rect2(p + Vector2(4, 5), Vector2(14, 4)), FOREST_STONE_LIGHT)
+			draw_rect(Rect2(p + Vector2(22, 8), Vector2(6, 3)), FOREST_STONE_LIGHT)
+			draw_rect(Rect2(p + Vector2(9, 13), Vector2(14, 18)), FOREST_OUTLINE)
+			draw_rect(Rect2(p + Vector2(11, 11), Vector2(10, 3)), FOREST_OUTLINE)
+			draw_rect(Rect2(p + Vector2(10, 14), Vector2(12, 17)), COLOR_CAVE)
+			draw_rect(Rect2(p + Vector2(2, 28), Vector2(28, 2)), FOREST_STONE_DARK)
+			# 입구의 풀
+			draw_rect(Rect2(p + Vector2(4, 26), Vector2(4, 4)), FOREST_GRASS_DARK)
+			draw_rect(Rect2(p + Vector2(24, 25), Vector2(4, 5)), FOREST_GRASS_DARK)
+		ExploreMapData.Terrain.ROCK:
+			# 바위 지대: 돌바닥. 바위가 아닌 쪽 가장자리는 어두운 테두리와 풀.
+			draw_rect(rect, FOREST_STONE_MID)
+			for i: int in 3:
+				var dot: int = _cell_hash(cell.x, cell.y, i + 51)
+				draw_rect(Rect2(p + Vector2(dot % 22 + 3, (dot >> 5) % 22 + 3), Vector2(6, 3)), FOREST_STONE_LIGHT)
+				draw_rect(Rect2(p + Vector2(dot % 22 + 3, (dot >> 5) % 22 + 6), Vector2(6, 1)), FOREST_STONE_DARK)
+			var rock: int = ExploreMapData.Terrain.ROCK
+			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				var next: int = _map.terrain_at(cell + side)
+				if next == rock or next == ExploreMapData.Terrain.CAVE:
+					continue
+				draw_rect(_side_rect(p, side, 3.0), FOREST_STONE_DARK)
+				draw_rect(_side_rect(p, side, 2.0), FOREST_OUTLINE)
+				draw_rect(_side_rect(p, side, 1.0), FOREST_GRASS_DARK)
+		ExploreMapData.Terrain.FOREST:
+			draw_rect(rect, FOREST_FLOOR)
+			if h % 3 == 0:
+				draw_rect(Rect2(p + Vector2(h % 20 + 4, 26), Vector2(6, 2)), FOREST_FLOOR_DARK)
+		_:
+			# 풀밭 (바위 칸도 땅은 풀밭이다)
+			draw_rect(rect, FOREST_GRASS)
+			for i: int in 2 + h % 3:
+				var dot: int = _cell_hash(cell.x, cell.y, i + 41)
+				var tuft: Vector2 = p + Vector2(dot % 26 + 2, (dot >> 5) % 24 + 4)
+				var color: Color = FOREST_GRASS_DARK if i % 2 == 0 else FOREST_GRASS_LIGHT
+				draw_rect(Rect2(tuft, Vector2(1, 2)), color)
+				draw_rect(Rect2(tuft + Vector2(2, -1), Vector2(1, 3)), color)
+			if h % 11 == 0:
+				# 작은 꽃
+				var spot: Vector2 = p + Vector2((h >> 3) % 22 + 5, (h >> 6) % 20 + 6)
+				draw_rect(Rect2(spot, Vector2(2, 2)), FOREST_FLOWERS[(h >> 2) % FOREST_FLOWERS.size()])
+				draw_rect(Rect2(spot + Vector2(5, 3), Vector2(2, 2)), FOREST_FLOWERS[(h >> 5) % FOREST_FLOWERS.size()])
+
+
+## 호숫가 돌 테두리: side 쪽 가장자리에 돌을 한 줄 쌓는다.
+func _draw_stone_rim(p: Vector2, side: Vector2i, h: int) -> void:
+	draw_rect(_side_rect(p, side, 6.0), FOREST_OUTLINE)
+	var band: Rect2 = _side_rect(p, side, 5.0)
+	draw_rect(band, FOREST_STONE_MID)
+	# 돌 한 개씩: 4~6px 마다 밝은 윗면과 이음매
+	var along_x: bool = side.y != 0
+	var length: float = 32.0
+	var at: float = float(h % 3)
+	var i: int = 0
+	while at < length:
+		var size: float = 4.0 + float((h >> i) % 3)
+		var stone: Rect2
+		if along_x:
+			stone = Rect2(Vector2(p.x + at, band.position.y + 1.0), Vector2(size - 1.0, 2.0))
+		else:
+			stone = Rect2(Vector2(band.position.x + 1.0, p.y + at), Vector2(2.0, size - 1.0))
+		draw_rect(stone, FOREST_STONE_LIGHT)
+		at += size
+		i += 1
+	# 땅 쪽 바깥 줄은 풀
+	draw_rect(_side_rect(p, side, 1.0), FOREST_GRASS_DARK)
+
+
+## 칸의 side 쪽 가장자리에 붙은 두께 thickness의 띠.
+func _side_rect(p: Vector2, side: Vector2i, thickness: float) -> Rect2:
+	match side:
+		Vector2i.UP:
+			return Rect2(p, Vector2(32, thickness))
+		Vector2i.DOWN:
+			return Rect2(p + Vector2(0, 32 - thickness), Vector2(32, thickness))
+		Vector2i.LEFT:
+			return Rect2(p, Vector2(thickness, 32))
+		_:
+			return Rect2(p + Vector2(32 - thickness, 0), Vector2(thickness, 32))
+
+
+## 메르카나의 숲 칸의 물체 (타일 그림에서 잘라 낸 그림): 숲 칸은 나무 두 그루(뒤·앞), 바위 칸은 바위 두세 개,
+## 풀밭에는 가끔 덤불·버섯·낙엽·작은 돌. 그림의 아래 가운데를 칸 안의 자리에 맞춘다.
+func _draw_forest_props(cell: Vector2i) -> void:
+	var terrain: int = _map.terrain_at(cell)
+	var p: Vector2 = Vector2(cell * _map.cell_size)
+	var h: int = _cell_hash(cell.x, cell.y, 5)
+	match terrain:
+		ExploreMapData.Terrain.FOREST:
+			_draw_sheet(FOREST_TREES[h % FOREST_TREES.size()], p + Vector2(9 + (h >> 4) % 8, 18))
+			_draw_sheet(FOREST_TREES[(h >> 3) % FOREST_TREES.size()], p + Vector2(18 + (h >> 7) % 8, 31))
+		ExploreMapData.Terrain.ROCK:
+			_draw_sheet(FOREST_ROCKS[h % 2], p + Vector2(10, 14))
+			_draw_sheet(FOREST_ROCKS[(h >> 2) % 2], p + Vector2(21, 22))
+			_draw_sheet(FOREST_ROCKS[h % 2], p + Vector2(9 + (h >> 5) % 4, 30))
+			if h % 3 == 0:
+				_draw_sheet(SHEET_ROCK_SMALL, p + Vector2(26, 31))
+		ExploreMapData.Terrain.GROUND:
+			var pick: int = h % 40
+			if pick < FOREST_GROUND_PROPS.size():
+				_draw_sheet(FOREST_GROUND_PROPS[pick], p + Vector2(10 + (h >> 6) % 12, 26 + (h >> 9) % 4))
+
+
+## 타일 그림의 한 조각을 아래 가운데가 foot에 오도록 그린다 (도트 1점 = 1px, 크기를 바꾸지 않는다).
+func _draw_sheet(region: Rect2i, foot: Vector2) -> void:
+	var top_left: Vector2 = foot - Vector2(floorf(region.size.x * 0.5), region.size.y)
+	draw_texture_rect_region(FOREST_SHEET, Rect2(top_left, region.size), Rect2(region))
 
 
 ## 다리가 세로(위아래로 건넘)인지: 위나 아래에 다리나 땅이 이어지면 세로다.
