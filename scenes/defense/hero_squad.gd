@@ -399,9 +399,24 @@ func _rect_attack(origin: Vector2, facing: Vector2, attack: BasicAttackData, dam
 		if attack.rect_hits(origin, facing, monster.get_center(), monster.get_radius()):
 			monster.take_damage(damage, attack.element, false)
 			hit = true
-	if hit:
+	if hit and not show_melee_vfx(attack, origin, facing, Units.to_px(attack.rect_length)):
 		_rect_flashes.append([attack.get_rect_px(origin, facing), MELEE_FLASH_TIME])
 	return hit
+
+
+## 근접 공격 이펙트 그림을 보여 준다. 그림이 없으면 false (그때는 범위 테두리를 그린다).
+## reach = 공격 범위 길이(px): 직사각형은 길이, 반원은 반지름.
+func show_melee_vfx(attack: BasicAttackData, origin: Vector2, facing: Vector2, reach: float) -> bool:
+	if attack.vfx == null:
+		return false
+	var angle: float = facing.angle() if attack.vfx_rotate else 0.0
+	var sprite: VfxSprite = VfxSprite.new()
+	sprite.setup(attack.vfx, origin + facing * reach * attack.vfx_forward, reach / attack.vfx.blast_radius, angle)
+	# 왼쪽을 볼 때는 뒤집힌 채 돌아가지 않게 거울처럼 비춘다.
+	if attack.vfx_rotate and facing.x < -0.01:
+		sprite.scale.y = -sprite.scale.y
+	add_child(sprite)
+	return true
 
 
 func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
@@ -438,7 +453,7 @@ func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 			if origin.distance_to(center) <= reach + monster.get_radius():
 				monster.take_damage(damage, attack.element, false)
 				hit = true
-		if hit:
+		if hit and not show_melee_vfx(attack, origin, facing, reach):
 			_melee_flashes.append([origin, reach, MELEE_FLASH_TIME])
 		return hit
 

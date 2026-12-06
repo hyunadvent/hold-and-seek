@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillVfx" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/skill_vfx.gd" id="1_vfx"]
+[ext_resource type="Texture2D" path="res://assets/vfx/melee_slash.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_vfx")
+texture = ExtResource("2_tex")
+frame_size = Vector2i(136, 104)
+columns = 4
+frames = 12
+fps = 15.0
+pivot = Vector2(50, 66)
+blast_radius = 21
+end_time = 0.55
+fade_time = 0.2

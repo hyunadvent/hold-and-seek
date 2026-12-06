@@ -11,10 +11,12 @@
 [ext_resource type="Texture2D" path="res://assets/icons/skills/taunt.png" id="20_icon"]
 [ext_resource type="SpriteFrames" path="res://assets/characters/louis/louis_frames.tres" id="21_frames"]
 [ext_resource type="Texture2D" path="res://assets/characters/louis/louis_portrait.png" id="22_face"]
+[ext_resource type="Resource" path="res://data/vfx/melee_slash.tres" id="30_mvfx"]
 
 [sub_resource type="Resource" id="Resource_f4yyq"]
 script = ExtResource("1_6gojq")
 display_name = "창 공격"
+vfx = ExtResource("30_mvfx")
 kind = 1
 damage = 25.0
 attack_range = 10.0

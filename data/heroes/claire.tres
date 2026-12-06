@@ -9,10 +9,14 @@
 [ext_resource type="Texture2D" path="res://assets/icons/skills/heal.png" id="20_icon"]
 [ext_resource type="SpriteFrames" path="res://assets/characters/claire/claire_frames.tres" id="21_frames"]
 [ext_resource type="Texture2D" path="res://assets/characters/claire/claire_portrait.png" id="22_face"]
+[ext_resource type="Resource" path="res://data/vfx/melee_blunt.tres" id="30_mvfx"]
 
 [sub_resource type="Resource" id="Resource_tgsl7"]
 script = ExtResource("1_33ewp")
 display_name = "메이스"
+vfx = ExtResource("30_mvfx")
+vfx_rotate = false
+vfx_forward = 0.5
 kind = 1
 damage = 20.0
 attack_range = 8.0

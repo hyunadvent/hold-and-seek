@@ -176,7 +176,7 @@ func _attack(hero_index: int, attack: BasicAttackData) -> bool:
 			if front.distance_to(monster.get_center()) <= reach + monster.get_radius():
 				monster.take_damage(damage, attack.element, false)
 				hit = true
-		if hit:
+		if hit and not show_melee_vfx(attack, front, Vector2.RIGHT, reach):
 			_side_flashes.append([front, reach, MELEE_FLASH_TIME])
 		return hit
 	# 원거리: 사거리 안에서 가장 가까운 몬스터 (이미 죽게 된 몬스터는 건너뛴다).
