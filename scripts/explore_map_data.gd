@@ -193,7 +193,8 @@ func _build_fortress_blocks() -> void:
 		var rects: Array = []
 		for rect: Rect2 in FortressArt.BLOCK_WALLS:
 			rects.append([rect, "성벽이 막고 있어 지나갈 수 없습니다"])
-		rects.append([FortressArt.BLOCK_CASTLE, "성이 막고 있어 지나갈 수 없습니다"])
+		var castle_notice: String = "무너진 성이 막고 있어 지나갈 수 없습니다" if wall == first_wall else "성이 막고 있어 지나갈 수 없습니다"
+		rects.append([FortressArt.BLOCK_CASTLE, castle_notice])
 		for entry: Array in rects:
 			var rect: Rect2 = entry[0]
 			var world: Rect2 = Rect2(origin + rect.position * place_scale, rect.size * place_scale)

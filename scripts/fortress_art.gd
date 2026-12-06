@@ -18,6 +18,8 @@ const SHEET_EAST_WALL: Rect2i = Rect2i(80, 92, 32, 16)
 const SHEET_SOUTH_WALL: Rect2i = Rect2i(112, 92, 16, 66)
 const SHEET_GATE_TOWER: Rect2i = Rect2i(128, 92, 28, 40)
 const SHEET_CASTLE: Rect2i = Rect2i(0, 160, 288, 184)
+## 무너진 성: 튜토리얼 성채(잃어버린 수도)의 낡고 부서진 성 (사용자 요청) [임시].
+const SHEET_CASTLE_RUINED: Rect2i = Rect2i(288, 160, 288, 184)
 
 ## 성벽 세로 배치: 흉벽 12px, 통로 34px, 안쪽 벽 10px (WALL_TOP 248 ~ WALL_BOTTOM 304).
 const PARAPET_HEIGHT: int = 12
@@ -114,9 +116,11 @@ static func draw_field(canvas: CanvasItem) -> void:
 
 ## 성채 전체 (사용자 요청: 위에서 보면 사각형이고 안쪽은 성): 북쪽 성벽(디펜스에서 영웅이 서는 곳) + 서·동·남쪽 성벽,
 ## 네 귀퉁이 탑, 남쪽 성문과 성문 탑, 안뜰과 가운데의 성. 디펜스 화면에서는 북쪽 성벽 아래가 스킬바에 가려진다.
-static func draw_wall(canvas: CanvasItem, time: float) -> void:
+## ruined면 성을 무너진 성으로 그린다 (튜토리얼 성채).
+static func draw_wall(canvas: CanvasItem, time: float, ruined: bool = false) -> void:
 	_draw_courtyard(canvas)
-	canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(CASTLE_X, CASTLE_Y), SHEET_CASTLE.size), SHEET_CASTLE)
+	var castle: Rect2i = SHEET_CASTLE_RUINED if ruined else SHEET_CASTLE
+	canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(CASTLE_X, CASTLE_Y), castle.size), castle)
 	_draw_side_walls(canvas)
 	_draw_south_wall(canvas)
 	_draw_north_wall(canvas, time)

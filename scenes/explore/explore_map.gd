@@ -386,7 +386,7 @@ func _draw() -> void:
 	var place_rects: Array[Rect2] = []
 	for wall: Vector2i in [_map.first_wall, _map.last_wall]:
 		var origin: Vector2 = _map.get_wall_origin(wall)
-		_draw_defense_place(origin, _map.place_scale)
+		_draw_defense_place(origin, _map.place_scale, wall == _map.first_wall)
 		place_rects.append(Rect2(origin + FortressArt.FOOTPRINT.position * _map.place_scale, FortressArt.FOOTPRINT.size * _map.place_scale))
 	# 메르카나의 숲의 나무·바위 같은 물체: 땅을 다 그린 뒤 위 줄부터 그려서 아래 줄 물체가 앞에 보이게 한다
 	# (물체가 칸 위·옆으로 넘쳐도 땅에 덮이지 않는다).
@@ -915,12 +915,12 @@ func _draw_water(rect: Rect2, x: int, y: int, color: Color = COLOR_WATER, light:
 		draw_rect(Rect2(line_x, rect.position.y + rect.size.y * row, 10.0, 1.0), light)
 
 
-## 첫 성채의 디펜스 장소: 디펜스 화면과 같은 숲, 들판, 성벽, 사다리를 scale배로 그린다.
-func _draw_defense_place(origin: Vector2, scale: float) -> void:
+## 성채(디펜스 장소): 디펜스 화면과 같은 성벽, 사다리를 scale배로 그린다. ruined면 안의 성이 무너진 성이다 (튜토리얼 성채).
+func _draw_defense_place(origin: Vector2, scale: float, ruined: bool) -> void:
 	draw_set_transform(origin, 0.0, Vector2(scale, scale))
 	# 숲 띠와 들판은 그리지 않는다: 그 자리에는 맵 자체의 땅(숲 칸의 나무 1배, 풀밭, 보급로)이 그대로 보인다.
 	# 줄여 그린 나무는 맵 나무보다 작아 띠처럼 드러났고, 들판은 보급로를 1자로 끊었다. 성벽과 사다리만 그린다.
-	FortressArt.draw_wall(self, _time)
+	FortressArt.draw_wall(self, _time, ruined)
 	for x: float in Battlefield.LADDER_X:
 		# 사다리는 위에서 보면 꼭지 둘만 보인다: 앞쪽(성 밖)은 흉벽 바깥 끝, 뒤쪽(안뜰로 내려가는 것)은 안쪽 벽 위끝.
 		FortressArt.draw_ladder_tips(self, x, Battlefield.WALL_TOP + 2)

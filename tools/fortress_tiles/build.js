@@ -16,6 +16,7 @@
 //   남쪽 성벽 (112, 92) 16x66 가로로 이어 붙인다 (안쪽 가장자리, 통로, 바깥 흉벽, 바깥 벽돌 면 10px).
 //   성문 탑  (128, 92) 28x40  남쪽 성문 양옆의 작은 탑.
 //   성       (0, 160) 288x184 안뜰 가운데의 성 (지붕, 앞면, 문, 앞쪽 둥근 탑 둘) [임시].
+//   무너진 성 (288, 160) 288x184 튜토리얼 성채의 낡고 부서진 성 (지붕 구멍, 무너진 탑, 금, 돌 더미) [임시].
 // 사다리는 위에서 보면 성벽 위로 나온 꼭지 둘만 보인다: fortress_art.gd가 원으로 그린다.
 'use strict';
 const fs = require('fs');
@@ -23,7 +24,7 @@ const path = require('path');
 const zlib = require('zlib');
 
 const OUT = path.join(__dirname, '../../assets/tiles/fortress/sheet.png');
-const W = 288;
+const W = 576;
 const H = 344;
 
 const hex = (s) => [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16), 255];
@@ -360,6 +361,118 @@ towerTop(128, 92, 28, 12, false);
 		}
 		at(X0 + cx, Y0 + CY, 'O');
 	}
+}
+
+// 무너진 성 (288, 160) 288x184: 튜토리얼 성채(잃어버린 수도, 함락되어 버려진 옛 성)의 성 [임시].
+// 멀쩡한 성을 복사한 뒤 지붕에 구멍(드러난 서까래와 잔해), 오른쪽 탑 지붕이 무너져 깨진 벽 테두리만,
+// 앞면에 금과 빠진 돌·그을음·이끼, 부서진 문, 둘레에 무너진 돌 더미를 만든다.
+{
+	const SX = 0, DX0 = 288, Y0 = 160, CW = 288, CH = 184;
+	let rs = 58;
+	const rnd = () => { rs = (rs * 1103515245 + 12345) >>> 0; return (rs >>> 8) / 16777216; };
+	for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) img[Y0 + y][DX0 + x] = img[Y0 + y][SX + x];
+	const get = (x, y) => (x >= 0 && y >= 0 && x < CW && y < CH ? img[Y0 + y][DX0 + x] : '.');
+	const put1 = (x, y, ch) => { if (x >= 0 && y >= 0 && x < CW && y < CH) img[Y0 + y][DX0 + x] = ch; };
+	const isRoof = (ch) => ch === 'A' || ch === 'B' || ch === 'Z' || ch === 'L';
+	const isStone = (ch) => ch === 'M' || ch === 'N' || ch === 'K';
+
+	// 1. 바랜 지붕: 밝은 기와 일부를 어둡게
+	for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+		const ch = get(x, y);
+		const patch = Math.sin(x * 0.09 + 1) * Math.sin(y * 0.21) + 0.6 * Math.sin((x + y * 2) * 0.04) > 0.75; if (ch === 'A' && patch) put1(x, y, 'B');
+		else if (ch === 'B' && patch && (x + y) % 2 === 0) put1(x, y, 'Z');
+	}
+	// 2. 지붕 구멍: 들쭉날쭉한 덩어리. 안은 어둠, 서까래(나무)와 잔해.
+	const holes = [[78, 30, 22], [150, 70, 26], [205, 22, 14], [110, 92, 12]];
+	const inHole = (x, y) => {
+		for (const [cx, cy, r] of holes) {
+			const a = Math.atan2(y - cy, x - cx);
+			const rr = r * (0.85 + 0.1 * Math.sin(a * 3 + cx) + 0.06 * Math.sin(a * 7 + cy));
+			if (Math.hypot(x - cx, (y - cy) * 1.2) < rr) return true;
+		}
+		return false;
+	};
+	for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+		if (!isRoof(get(x, y)) || !inHole(x, y)) continue;
+		let ch = 'X';
+		if ((x + y * 2) % 9 === 0 || (x - y) % 13 === 0) ch = 'V'; // 서까래
+		if (rnd() < 0.02) ch = 'E';
+		if (rnd() < 0.01) ch = 'D';
+		put1(x, y, ch);
+	}
+	for (let y = 1; y < CH - 1; y++) for (let x = 1; x < CW - 1; x++) {
+		const ch = get(x, y);
+		if (!isRoof(ch)) continue;
+		if (inHole(x + 1, y) || inHole(x - 1, y) || inHole(x, y + 1) || inHole(x, y - 1)) put1(x, y, 'O');
+	}
+	// 지붕 오른쪽 위 귀퉁이가 무너져 없다 (투명 → 안뜰이 보인다), 경계는 테두리
+	for (let y = 0; y < 34; y++) for (let x = 200; x < 248; x++) {
+		const edge = 200 + (34 - y) * 0.9 + 4 * Math.sin(y * 0.9);
+		if (x > edge && isRoof(get(x, y)) || (x > edge && get(x, y) === 'O' && y < 33)) put1(x, y, '.');
+	}
+	for (let y = 0; y < 34; y++) for (let x = 200; x < 248; x++) {
+		if (get(x, y) !== '.' && (get(x + 1, y) === '.' || get(x, y - 1) === '.') && isRoof(get(x, y))) put1(x, y, 'O');
+	}
+	// 3. 오른쪽 둥근 탑: 원뿔 지붕이 무너져 깨진 벽 테두리와 안쪽 잔해만
+	{
+		const cx = 256, cy = 100, R = 30;
+		for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+			const d = Math.hypot(x, y);
+			if (d > R + 0.5) continue;
+			const ang = Math.atan2(y, x);
+			const broken = 3 * Math.sin(ang * 4) + 2 * Math.sin(ang * 9 + 1);
+			let ch;
+			if (d > R - 1) ch = 'O';
+			else if (d > R - 7 + broken * 0.5) ch = (d > R - 3 ? 'K' : 'N');
+			else if (d > R - 8 + broken * 0.5) ch = 'O';
+			else { const hb = ((x >> 2) * 31 + (y >> 1) * 17 + ((x >> 2) * (y >> 1))) % 7; ch = hb === 0 ? 'K' : hb < 3 ? 'N' : hb < 4 ? 'E' : 'X'; }
+			// 위쪽 벽 일부가 무너져 끊겼다
+			if (y < -R + 9 && Math.abs(x) < 9) ch = d > R - 1 ? '.' : (rnd() < 0.5 ? 'D' : 'E');
+			put1(cx + x, cy + y, ch);
+		}
+	}
+	// 4. 앞면: 금(지그재그), 빠진 돌, 그을음, 이끼
+	const crack = (x, y, len, dir) => {
+		for (let i = 0; i < len; i++) {
+			if (isStone(get(x, y))) put1(x, y, 'O');
+			y += 1; x += (rnd() < 0.5 ? dir : 0);
+		}
+	};
+	crack(60, 122, 22, 1); crack(178, 124, 18, -1); crack(250, 132, 30, 1); crack(20, 140, 20, -1); crack(140, 121, 10, 1);
+	for (let k = 0; k < 26; k++) {
+		const x = Math.floor(rnd() * CW), y = 120 + Math.floor(rnd() * 56);
+		if (!isStone(get(x, y))) continue;
+		for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 5; dx++) if (isStone(get(x + dx, y + dy))) put1(x + dx, y + dy, dy === 0 ? 'O' : 'E');
+	}
+	for (let y = 118; y < CH; y++) for (let x = 0; x < CW; x++) {
+		const ch = get(x, y);
+		if (!isStone(ch)) continue;
+		const soot = Math.hypot(x - 150, (y - 132) * 2) < 26 || Math.hypot(x - 60, (y - 128) * 2) < 18;
+		if (soot) put1(x, y, ch === 'K' ? 'M' : 'N');
+		else if (y > 166 && ((x * 5 + y * 3) % 11 < 2 || y > 178 && (x % 7) < 3)) put1(x, y, 'G');
+	}
+	// 5. 부서진 문: 판자 일부가 떨어져 안이 어둡다
+	for (let y = 136; y < 176; y++) for (let x = 130; x < 160; x++) {
+		const ch = get(x, y);
+		if ((ch === 'W' || ch === 'V' || ch === 'F') && (x > 146 || (y > 150 && x > 138 && rnd() < 0.6))) put1(x, y, 'X');
+	}
+	// 6. 둘레의 무너진 돌 더미
+	const rubble = (x0, y0, n, spread) => {
+		for (let k = 0; k < n; k++) {
+			const x = x0 + Math.floor((rnd() - 0.5) * spread * 2), y = y0 + Math.floor((rnd() - 0.5) * spread);
+			const w = 3 + Math.floor(rnd() * 4), h = 2 + Math.floor(rnd() * 3);
+			for (let dy = -1; dy <= h; dy++) for (let dx = -1; dx <= w; dx++) {
+				const edge = dy === -1 || dx === -1 || dy === h || dx === w;
+				if (edge && get(x + dx, y + dy) !== '.') continue;
+				put1(x + dx, y + dy, edge ? 'O' : (dy === 0 ? 'K' : (rnd() < 0.5 ? 'M' : 'N')));
+			}
+		}
+	};
+	rubble(232, 24, 7, 12); // 무너진 지붕 귀퉁이 자리
+	rubble(268, 176, 6, 14); // 오른쪽 탑 아래
+	rubble(196, 178, 5, 10);
+	rubble(100, 179, 4, 10);
+	rubble(30, 178, 3, 8);
 }
 
 const crcTable = new Uint32Array(256).map((_, n) => {
