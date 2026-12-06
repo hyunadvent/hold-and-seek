@@ -83,8 +83,8 @@ const FRONT = [
   '....ojhhjhhhjhhjo...', // 9
   '....ojjhtjhjthjjo...', // 10
   '....ojjtttttttjjo...', // 11
-  '....ojteetseettjo...', // 12  오른쪽 눈은 한 칸 안쪽 (앞을 보는 느낌)
-  '....ojswgsswgssjo...', // 13
+  '....ojteetsteetjo...', // 12
+  '....ojswgssswgsjo...', // 13
   '.....ojtssssstjo....', // 14
   '.......oootooo......', // 15
   ...RIGHT.slice(12).map(flipRow), // 16~23  발 자리: 8, 11
