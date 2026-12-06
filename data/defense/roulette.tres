@@ -1,8 +1,9 @@
-[gd_resource type="Resource" script_class="RouletteData" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="RouletteData" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/roulette_data.gd" id="1_roulette"]
 [ext_resource type="Script" path="res://scripts/skill_data.gd" id="2_skill"]
 [ext_resource type="Resource" path="res://data/items/scrolls/meteor_scroll.tres" id="3_meteor"]
+[ext_resource type="Resource" path="res://data/vfx/heal.tres" id="4_heal"]
 
 [resource]
 script = ExtResource("1_roulette")
@@ -12,4 +13,5 @@ heal_all_chance = 1.0
 heal_random_chance = 10.0
 push_back_chance = 5.0
 heal_random_rate = 0.5
+heal_vfx = ExtResource("4_heal")
 scrolls = Array[ExtResource("2_skill")]([ExtResource("3_meteor")])

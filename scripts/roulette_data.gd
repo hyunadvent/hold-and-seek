@@ -22,6 +22,8 @@ const NAMES: Dictionary = {
 @export var push_back_chance: float = 5.0
 ## 랜덤 영웅 회복: 최대 체력의 이 비율만큼 회복한다.
 @export var heal_random_rate: float = 0.5
+## 룰렛 회복(전체 회복, 랜덤 영웅 회복) 때 회복받는 영웅마다 보이는 그림 (클레어 빛이여!와 같은 치유 빛).
+@export var heal_vfx: SkillVfx
 ## 스크롤(인스턴트 아이템, 액티브 스킬 하나): 이 중 하나를 얻는다. 한 번 쓰면 사라진다.
 @export var scrolls: Array[SkillData] = []
 ## 디펜스에서 한 번에 가질 수 있는 인스턴트 아이템(스크롤) 수. 다 찬 채로 또 얻으면 버려진다.

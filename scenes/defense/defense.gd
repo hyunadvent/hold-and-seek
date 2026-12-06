@@ -872,6 +872,7 @@ func _on_roulette_landed(outcome: RouletteData.Outcome) -> void:
 			for i: int in _squad.count():
 				if _squad.is_alive(i):
 					_squad.heal(i, _squad.get_state(i).max_hp)
+					_show_roulette_heal(roulette, i)
 		RouletteData.Outcome.HEAL_RANDOM:
 			var living: Array[int] = []
 			for i: int in _squad.count():
@@ -880,9 +881,16 @@ func _on_roulette_landed(outcome: RouletteData.Outcome) -> void:
 			if not living.is_empty():
 				var lucky: int = living.pick_random()
 				_squad.heal(lucky, _squad.get_state(lucky).max_hp * roulette.heal_random_rate)
+				_show_roulette_heal(roulette, lucky)
 				_roulette.set_result_text("%s 체력 %d%% 회복" % [_squad.get_state(lucky).data.display_name, roundi(roulette.heal_random_rate * 100.0)])
 		RouletteData.Outcome.PUSH_BACK:
 			push_monsters_back()
+
+
+## 룰렛으로 회복받은 영웅에게 치유 빛 그림을 붙인다 (영웅을 따라다닌다).
+func _show_roulette_heal(roulette: RouletteData, hero_index: int) -> void:
+	if roulette.heal_vfx != null:
+		_caster.add_vfx_on_hero(hero_index, roulette.heal_vfx)
 
 
 ## 전장의 몬스터를 모두 맨 뒤(숲 맨 위, 나오는 자리)로 보낸다. 가로 위치는 그대로다.
