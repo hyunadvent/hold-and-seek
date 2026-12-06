@@ -19,7 +19,6 @@ signal died(monster: Monster)
 const LUNGE_TIME: float = 0.12
 const LUNGE_DISTANCE: int = 2
 const COLOR_EYE: Color = Color("f6e27a")
-const COLOR_TAUNTED: Color = Color("ffd0a0")
 ## 비행 몬스터 연출: 몸을 띄우는 높이(px)와 그림자 색.
 const FLY_HEIGHT: int = 4
 const COLOR_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.3)
@@ -49,6 +48,8 @@ var _same_element_rate: float = 0.7
 var wall_hit: Callable
 ## 나를 도발한 영웅. 없으면 -1.
 var _taunt_hero: int = -1
+## 도발에 걸린 뒤 흐른 시간(초). 머리 위 분노 표식(TauntMark)이 쓴다.
+var _taunt_age: float = 0.0
 ## 보스 스킬 쿨타임 (보스만).
 var _skill_timer: float = 0.0
 ## 성벽(또는 성벽 위 영웅)을 공격하는 자리에 와 있는지. 근접은 성벽에 붙었을 때, 원거리는 사거리에서 멈춰 쏠 때.
@@ -107,6 +108,7 @@ func take_damage(damage: float, element: Element.Type, was_reserved: bool) -> fl
 ## 이 영웅 쪽으로 방향을 바꾼다.
 func taunt(hero_index: int) -> void:
 	_taunt_hero = hero_index
+	_taunt_age = 0.0
 	_slide_direction = 0
 	queue_redraw()
 
@@ -119,6 +121,9 @@ func _process(delta: float) -> void:
 	if _data == null:
 		return
 	_update_boss_skill(delta)
+	if _taunt_hero >= 0:
+		_taunt_age += delta
+		queue_redraw()
 	if _taunt_hero >= 0 and not _squad.is_alive(_taunt_hero):
 		# 도발한 영웅이 쓰러지면 다시 성벽을 노린다.
 		_taunt_hero = -1
@@ -319,14 +324,14 @@ func _draw() -> void:
 		top -= FLY_HEIGHT
 	draw_rect(Rect2(left, top, size, size), _data.color)
 	_draw_boss_hp(top)
-	if _taunt_hero >= 0:
-		# 도발당한 몬스터는 테두리가 밝다.
-		draw_rect(Rect2(left, top, size, size), COLOR_TAUNTED, false, 1.0)
 	# 아래(성벽 쪽)를 보는 눈.
 	@warning_ignore("integer_division")
 	var eye: int = maxi(size / 8, 1)
 	draw_rect(Rect2(left + eye * 2, top + size - eye * 4, eye, eye), COLOR_EYE)
 	draw_rect(Rect2(left + size - eye * 3, top + size - eye * 4, eye, eye), COLOR_EYE)
+	if _taunt_hero >= 0:
+		# 도발당한 몬스터는 머리 위에 붉은 분노 표식.
+		TauntMark.draw(self, Vector2(0, top - 2), _taunt_age)
 
 
 ## 보스: 액티브 스킬을 쿨타임마다 쓴다.

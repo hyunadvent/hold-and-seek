@@ -47,6 +47,7 @@ func _process(delta: float) -> void:
 	_shot_left = maxf(_shot_left - delta, 0.0)
 	_attack_timer = maxf(_attack_timer - delta, 0.0)
 	_anim_time += delta
+	_taunt_age += delta
 	_attack_time += delta
 	_walking = false
 	var target: int = _pick_target()
@@ -125,17 +126,16 @@ func _draw() -> void:
 		top -= FLY_HEIGHT
 	if _data.sprite_frames != null:
 		_draw_sprite(top + size)
-		if _taunt_hero >= 0:
-			draw_rect(Rect2(left, top, size, size), COLOR_TAUNTED, false, 1.0)
 	else:
 		draw_rect(Rect2(left, top, size, size), _data.color)
-		if _taunt_hero >= 0:
-			draw_rect(Rect2(left, top, size, size), COLOR_TAUNTED, false, 1.0)
 		# 왼쪽(영웅 쪽)을 보는 눈.
 		@warning_ignore("integer_division")
 		var eye: int = maxi(size / 8, 1)
 		draw_rect(Rect2(left + eye, top + eye * 2, eye, eye), COLOR_EYE)
 		draw_rect(Rect2(left + eye * 3, top + eye * 2, eye, eye), COLOR_EYE)
+	if _taunt_hero >= 0:
+		# 도발당한 몬스터는 머리 위에 붉은 분노 표식.
+		TauntMark.draw(self, Vector2(lunge, _head_y(top + size, top) - 2), _taunt_age)
 	# 체력 막대 (다쳤을 때만).
 	if _hp < _data.max_hp:
 		var bar: Rect2 = Rect2(-size * 0.5, 2.0, size, 2.0)
@@ -143,6 +143,20 @@ func _draw() -> void:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(_hp / _data.max_hp, 0.0, 1.0), bar.size.y)), COLOR_HP)
 	if _shot_left > 0.0:
 		draw_line(get_center() - position, _shot_to - position, Color(COLOR_SHOT, _shot_left / SHOT_TIME), 1.0)
+
+
+## 머리 꼭대기 높이 (도발 표식 자리). 그림이 있으면 서기 첫 칸의 보이는 부분 맨 위를 재어(몬스터 종류마다 한 번) 쓴다.
+## feet_y: 발 높이, box_top: 그림이 없을 때 쓰는 몸 사각형 위.
+static var _head_cache: Dictionary = {}
+func _head_y(feet_y: int, box_top: int) -> int:
+	var frames: SpriteFrames = _data.sprite_frames
+	if frames == null or not frames.has_animation(&"idle"):
+		return box_top
+	if not _head_cache.has(_data):
+		var texture: Texture2D = frames.get_frame_texture(&"idle", 0)
+		var used_top: int = texture.get_image().get_used_rect().position.y if texture != null else 0
+		_head_cache[_data] = (used_top - _data.sprite_origin.y) * _data.sprite_scale
+	return feet_y + int(_head_cache[_data])
 
 
 ## 몬스터 그림 한 칸: 공격 동작 중이면 공격, 걸으면 걷기, 아니면 서기.
