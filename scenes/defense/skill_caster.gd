@@ -388,6 +388,9 @@ func _auto_cast(slot: Slot) -> void:
 func _closest_to_wall(origin: Vector2, reach: float) -> Monster:
 	var best: Monster = null
 	for monster: Monster in _monsters:
+		# 숲에 가려진 몬스터는 자동 사용이 노리지 않는다.
+		if monster.is_in_forest():
+			continue
 		if reach > 0.0 and origin.distance_to(monster.get_center()) > reach:
 			continue
 		if best == null or monster.position.y > best.position.y:

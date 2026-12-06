@@ -126,40 +126,47 @@ static func _hash(x: int, y: int, salt: int = 0) -> int:
 
 
 ## 숲 아래 가장자리 (사용자 요청: 일자로 끊기지 않게, 숲이 덜 보이게 위로): 나무 발이 이 높이까지 온다.
-## 크기가 다른 물결 셋을 겹쳐 숲이 들판 쪽으로 불쑥 나오거나 들어간다. [임시] 높이 FIELD_TOP - 18, 물결 폭 ±약 12px.
+## 크기가 다른 물결 셋을 겹쳐 숲이 들판 쪽으로 불쑥 나오거나 들어간다. [임시] 높이 FIELD_TOP - 32, 물결 폭 ±약 9px.
 static func forest_edge_y(x: float) -> float:
-	return Battlefield.FIELD_TOP - 18.0 + 6.0 * sin(x * 0.019 + 1.3) + 4.0 * sin(x * 0.053 + 0.4) + 2.0 * sin(x * 0.131 + 2.2)
+	return Battlefield.FIELD_TOP - 32.0 + 4.5 * sin(x * 0.019 + 1.3) + 3.0 * sin(x * 0.053 + 0.4) + 1.5 * sin(x * 0.131 + 2.2)
 
 
-## 숲 속 길 (사용자 요청: 나무 사이사이 길처럼 빈 곳): 숲 위에서 가장자리까지 나무가 없는 좁은 길이 구불구불 내려온다.
-## [임시] 길 셋의 가로 자리와 폭.
-const FOREST_PATHS_X: Array[float] = [122.0, 318.0, 506.0]
-const FOREST_PATH_HALF_WIDTH: float = 6.0
+## 숲 속 길 (사용자 요청: 나무 사이사이 길처럼 벌어진 곳): 나무가 없는 좁은 틈이 숲 위에서 가장자리까지 비스듬히 내려오고,
+## 들판 쪽으로 갈수록 넓어진다. [임시] 길마다 [가장자리에서의 가로 자리, 기울기(위로 1px 갈 때 옆으로 가는 px)].
+const FOREST_PATHS: Array[Vector2] = [
+	Vector2(58.0, 0.55), Vector2(150.0, -0.7), Vector2(246.0, 0.35),
+	Vector2(338.0, -0.5), Vector2(430.0, 0.75), Vector2(520.0, -0.4), Vector2(600.0, 0.6),
+]
+## [임시] 길 반 폭: 숲 맨 위에서 FOREST_PATH_HALF_TOP, 아래로 1px마다 FOREST_PATH_WIDEN씩 넓어진다.
+const FOREST_PATH_HALF_TOP: float = 2.0
+const FOREST_PATH_WIDEN: float = 0.16
 
 
-## 그 높이에서 길 가운데의 가로 자리.
-static func forest_path_x(base_x: float, y: float) -> float:
-	return base_x + 7.0 * sin(y * 0.075 + base_x * 0.013) + 3.0 * sin(y * 0.19 + base_x * 0.031)
+## 그 높이에서 길 가운데의 가로 자리 (조금씩 구불거린다).
+static func forest_path_x(path: Vector2, y: float) -> float:
+	var up: float = Battlefield.FIELD_TOP - 32.0 - y
+	return path.x + path.y * up + 3.0 * sin(y * 0.11 + path.x * 0.013)
 
 
-## 그 점에서 가장 가까운 길 가운데까지의 가로 거리.
-static func forest_path_distance(point: Vector2) -> float:
+## 그 점이 가장 가까운 길 가장자리에서 얼마나 떨어졌는지 (음수면 길 안).
+static func forest_path_gap(point: Vector2) -> float:
+	var half: float = FOREST_PATH_HALF_TOP + maxf(point.y - Battlefield.FOREST_TOP, 0.0) * FOREST_PATH_WIDEN
 	var best: float = INF
-	for base_x: float in FOREST_PATHS_X:
-		best = minf(best, absf(point.x - forest_path_x(base_x, point.y)))
+	for path: Vector2 in FOREST_PATHS:
+		best = minf(best, absf(point.x - forest_path_x(path, point.y)) - half)
 	return best
 
 
 ## 그 점(발 자리)이 나무에 가려지는 숲 속인지 (길 위는 숲이 아니다). 숲 속의 지상 몬스터는 보이지 않는다 (Monster).
 static func is_in_forest(point: Vector2) -> bool:
-	return point.y < forest_edge_y(point.x) and forest_path_distance(point) > FOREST_PATH_HALF_WIDTH
+	return point.y < forest_edge_y(point.x) and forest_path_gap(point) > 0.0
 
 
 ## 위쪽 숲 (몬스터가 나오는 곳): 숲 타일 그림의 나무를 빽빽하게, 위 줄부터 그려 아래 줄이 앞에 온다.
 ## 들판(draw_field)을 먼저 그린 뒤 그린다 (가장자리 나무가 들판 위로 나오므로).
 ## 줄마다 가로로 엇갈리고 나무마다 조금씩 비켜 서서 줄지어 심은 것처럼 보이지 않게 한다.
 ## 아래 가장자리(forest_edge_y)는 구불구불하고, 가장자리 가까이는 듬성듬성하며, 그 앞 들판에 나무가 드문드문 나와 선다.
-## 길(FOREST_PATHS_X) 위에는 나무를 세우지 않는다 (나무 그림 폭의 30%만큼 더 비운다).
+## 길(FOREST_PATHS) 위에는 나무를 세우지 않는다 (나무 그림 폭의 30%만큼 더 비운다).
 static func draw_forest(canvas: CanvasItem) -> void:
 	var width: int = Battlefield.SCREEN_WIDTH
 	canvas.draw_rect(Rect2(0, Battlefield.FOREST_TOP, width, Battlefield.FIELD_TOP - Battlefield.FOREST_TOP), ForestTiles.GRASS)
@@ -171,11 +178,11 @@ static func draw_forest(canvas: CanvasItem) -> void:
 			var foot: Vector2 = Vector2(x + (h >> 5) % 9 - 4, feet_y + (h >> 9) % 5 - 2)
 			var edge: float = forest_edge_y(foot.x)
 			var tree: Rect2i = ForestTiles.TREES[h % ForestTiles.TREES.size()]
-			if forest_path_distance(foot) < FOREST_PATH_HALF_WIDTH + tree.size.x * 0.3:
+			if forest_path_gap(foot) < tree.size.x * 0.3:
 				continue
 			if foot.y > edge + 2.0:
-				# 숲 앞 들판: 가장자리에서 30px 안쪽에 가끔 작은 나무가 혼자 선다.
-				if foot.y > edge + 30.0 or (h >> 13) % 100 >= 7:
+				# 숲 앞 들판: 가장자리에서 24px 안쪽에 가끔 작은 나무가 혼자 선다.
+				if foot.y > edge + 24.0 or (h >> 13) % 100 >= 7:
 					continue
 				tree = ForestTiles.PINE_SMALL if (h >> 3) % 2 == 0 else ForestTiles.TREE_OAK
 			elif foot.y > edge - 6.0 and (h >> 13) % 100 < 20:

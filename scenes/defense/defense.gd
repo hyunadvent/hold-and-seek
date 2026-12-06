@@ -669,6 +669,8 @@ func _spawn_monster(data: MonsterData) -> Monster:
 		randi_range(half, Battlefield.SCREEN_WIDTH - half),
 		Battlefield.FOREST_TOP + data.size
 	)
+	# 숲 속의 지상 몬스터는 숲에 가려 보이지 않고 공격받지 않는다.
+	monster.forest_cover = true
 	monster.attacked.connect(_on_monster_attacked)
 	monster.wall_hit = _on_monster_attacked
 	monster.attacked_hero.connect(func(hero_index: int, damage: int) -> void: _squad.damage_hero(hero_index, damage))

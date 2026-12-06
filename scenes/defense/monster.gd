@@ -31,7 +31,12 @@ const HERO_LINE_Y: float = Battlefield.WALL_FEET_Y - 16.0
 ## 숲을 나오거나 들어갈 때 나타나고 사라지는 시간 (연출 값).
 const FOREST_FADE_TIME: float = 0.25
 
-## 숲 속의 지상 몬스터(보스 제외)는 나무에 가려 보이지 않는다 (사용자 요청). 보이는 정도 0~1, 음수는 아직 정하지 않음.
+## 숲 속의 지상 몬스터(보스 제외)는 나무에 가려 보이지 않고 공격받지 않는다 (사용자 요청).
+## 디펜스 씬이 켠다 (탐색 전투 몬스터는 숲이 없어 꺼 둔다).
+var forest_cover: bool = false
+## 지금 숲에 가려져 있는지.
+var _in_forest: bool = false
+## 보이는 정도 0~1, 음수는 아직 정하지 않음.
 var _forest_alpha: float = -1.0
 
 var _data: MonsterData
@@ -81,9 +86,14 @@ func get_radius() -> float:
 	return _data.size * 0.5
 
 
-## 날아오는 화살만으로 이미 죽게 되어 있는지.
+## 날아오는 화살만으로 이미 죽게 되어 있는지. 숲에 가려진 몬스터도 노릴 수 없으므로 참이다 (화살·원거리 기본 공격이 고르지 않는다).
 func is_doomed() -> bool:
-	return _incoming_damage >= _hp
+	return _in_forest or _incoming_damage >= _hp
+
+
+## 숲에 가려져 있어 보이지 않고 공격받지 않는지.
+func is_in_forest() -> bool:
+	return _in_forest
 
 
 func reserve_damage(damage: float) -> void:
@@ -97,6 +107,9 @@ func take_damage(damage: float, element: Element.Type, was_reserved: bool) -> fl
 		_incoming_damage -= damage
 	if _hp <= 0.0:
 		# 이미 죽었다 (여러 공격이 같은 프레임에 맞힌 경우). 처치를 두 번 세지 않는다.
+		return 0.0
+	if _in_forest:
+		# 숲에 가려진 몬스터는 맞지 않는다 (범위 스킬에 들어도). 0은 피해 숫자도 뜨지 않는다.
 		return 0.0
 	# 속성 배율을 먼저 곱하고 방어력을 뺀다. 방어력이 더 커도 최소 피해는 Units.MIN_DAMAGE.
 	var dealt: float = Units.apply_defense(damage * Element.damage_rate(element, _data.element, _same_element_rate), _data.defense)
@@ -347,11 +360,14 @@ func _ready() -> void:
 
 
 ## 숲 속(FortressArt.is_in_forest, 숲 속 길은 아니다)에 있는 지상 몬스터는 보이지 않고, 숲을 벗어나면 나타난다.
-## 보스와 비행 몬스터는 늘 보인다. 보이는 것만 바뀌고 공격하고 맞는 것은 그대로다.
+## 보스와 비행 몬스터는 늘 보인다. 가려진 동안은 공격받지 않는다 (화살·영웅 공격이 고르지 않고, 범위 스킬에도 맞지 않는다).
+## 몬스터 쪽 행동(움직임, 공격)은 그대로다.
 func _update_forest_cover(delta: float) -> void:
-	var hidden: bool = _data.movement == MonsterData.Movement.GROUND and not (_data is BossData) \
+	if not forest_cover:
+		return
+	_in_forest = _data.movement == MonsterData.Movement.GROUND and not (_data is BossData) \
 			and FortressArt.is_in_forest(position)
-	var target: float = 0.0 if hidden else 1.0
+	var target: float = 0.0 if _in_forest else 1.0
 	if _forest_alpha < 0.0:
 		_forest_alpha = target
 	else:
