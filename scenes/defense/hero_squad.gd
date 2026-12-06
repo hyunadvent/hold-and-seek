@@ -16,16 +16,12 @@ const COLOR_HP_BACK: Color = Color(0.1, 0.1, 0.12, 0.9)
 const COLOR_HP: Color = Color("5fd35f")
 const COLOR_HP_LOW: Color = Color("e05050")
 const COLOR_SHIELD: Color = Color("d8f0ff")
-## 주인공 버프(공격력 상승)를 받는 영웅의 테두리 색 (버프 그림과 같은 푸른색).
-const COLOR_BUFF: Color = Color("58b4ec")
 ## 버프 그림(BuffEffect.hero_vfx) 속 견본 캐릭터의 키(px). 영웅 몸 높이에 맞춰 키운다.
 const BUFF_VFX_HEIGHT: float = 38.0
 ## 영웅 그림 1배의 키(px, 머리 위 ~ 발밑. 크리스 그림에서 잰 값).
 const HERO_SPRITE_HEIGHT: float = 21.0
-const COLOR_HEAL: Color = Color(0.5, 1.0, 0.55)
-## 근접 공격·치유 연출 시간(초).
+## 근접 공격 연출 시간(초).
 const MELEE_FLASH_TIME: float = 0.15
-const HERO_FLASH_TIME: float = 0.4
 ## [임시] 장비로 줄일 수 있는 쿨타임의 최대 비율 (80%).
 const MAX_COOLDOWN_CUT: float = 0.8
 
@@ -45,8 +41,6 @@ class HeroState:
 	var shield_left: float = 0.0
 	var attack_timer: float = 0.0
 	var alive: bool = true
-	var flash_left: float = 0.0
-	var flash_color: Color = Color.WHITE
 	## 스프라이트로 보일 한 번만 하는 동작 (HeroSprite.ATTACK 등, 없으면 &"")과 시작하고 지난 시간(초).
 	var action: StringName = &""
 	var action_time: float = 0.0
@@ -291,7 +285,6 @@ func add_shield(hero_index: int, amount: float, duration: float) -> void:
 	# 다시 걸면 새로 걸린 만큼으로 바뀐다 (겹치지 않는다).
 	state.shield = amount
 	state.shield_left = duration
-	_flash(hero_index, COLOR_SHIELD)
 
 
 func heal(hero_index: int, amount: float) -> void:
@@ -300,7 +293,6 @@ func heal(hero_index: int, amount: float) -> void:
 	var state: HeroState = _heroes[hero_index]
 	var before: float = state.hp
 	state.hp = minf(state.hp + amount, state.max_hp)
-	_flash(hero_index, COLOR_HEAL)
 	# 실제로 회복된 양만 보인다 (체력이 가득 차 있으면 숫자가 뜨지 않는다).
 	hero_number.emit(_number_point(hero_index), state.hp - before, true)
 
@@ -327,11 +319,6 @@ func damage_hero(hero_index: int, amount: float, show_number: bool = false) -> v
 		hero_died.emit(hero_index)
 
 
-func _flash(hero_index: int, color: Color) -> void:
-	_heroes[hero_index].flash_left = HERO_FLASH_TIME
-	_heroes[hero_index].flash_color = color
-
-
 func _battlefield() -> Battlefield:
 	return get_parent() as Battlefield
 
@@ -343,7 +330,6 @@ func _process(delta: float) -> void:
 	_buffs = _buffs.filter(func(buff: BuffState) -> bool: return buff.time_left > 0.0)
 	_update_buff_auras()
 	for state: HeroState in _heroes:
-		state.flash_left = maxf(state.flash_left - delta, 0.0)
 		state.action_time += delta
 		if state.shield_left > 0.0:
 			state.shield_left -= delta
@@ -562,18 +548,11 @@ static func _cardinal(direction: Vector2) -> Vector2:
 
 
 func _draw() -> void:
-	var pulse: float = 0.5 + 0.5 * sin(_time * TAU * 1.5)
 	for i: int in _heroes.size():
 		var state: HeroState = _heroes[i]
 		var body: Rect2 = get_body_rect(i)
 		if not state.alive:
 			continue
-		if _is_buffed(i):
-			# 주인공 버프가 닿는 동안 영웅 둘레가 푸른색으로 빛난다.
-			draw_rect(body.grow(1.0), Color(COLOR_BUFF, 0.35 + 0.35 * pulse), false, 1.0)
-		if state.flash_left > 0.0:
-			var alpha: float = state.flash_left / HERO_FLASH_TIME
-			draw_rect(body.grow(2.0), Color(state.flash_color, alpha * 0.5))
 		# 체력 막대: 발밑. 보호막은 체력 위에 흰색으로 이어서 그린다.
 		var bar: Rect2 = Rect2(body.position.x, body.end.y + 2.0, body.size.x, HP_BAR_HEIGHT)
 		draw_rect(bar, COLOR_HP_BACK)
@@ -590,13 +569,6 @@ func _draw() -> void:
 	for flash: Array in _rect_flashes:
 		var rect_alpha: float = float(flash[1]) / MELEE_FLASH_TIME
 		draw_rect(flash[0], Color(1.0, 1.0, 1.0, rect_alpha * 0.8), false, 1.0)
-
-
-func _is_buffed(hero_index: int) -> bool:
-	for buff: BuffState in _buffs:
-		if is_in_buff(buff, hero_index):
-			return true
-	return false
 
 
 ## 영웅 머리 위 (숫자를 띄우는 곳).
