@@ -40,20 +40,14 @@ const FOLLOW_SPEED: float = 600.0
 const FOLLOW_DELAY: float = 0.09
 ## 뒤의 영웅이 앞사람과 겹치지 않도록 옆으로 어긋나는 거리(px).
 const PARTY_SIDE_SHIFT: float = 4.0
-## 디펜스 장소 그림 (디펜스 화면과 같은 색).
-const TILE: int = Battlefield.TILE
-const COLOR_FOREST_GROUND: Color = Color("1f4d2b")
+## 지역 그림의 나무·무너진 성벽 색 (디펜스 장소 그림은 FortressArt).
 const COLOR_TREE_CROWN: Color = Color("2f7d3a")
 const COLOR_TREE_CROWN_LIGHT: Color = Color("46a04a")
 const COLOR_TREE_TRUNK: Color = Color("5a3a1e")
-const COLOR_FIELD_A: Color = Color("6fb04a")
-const COLOR_FIELD_B: Color = Color("68a845")
 const COLOR_WALL_MERLON: Color = Color("b9b9c2")
 const COLOR_WALL_WALK: Color = Color("8e8e9a")
 const COLOR_WALL_EDGE: Color = Color("5c5c6a")
 const COLOR_WALL_LINE: Color = Color("74747f")
-const COLOR_LADDER: Color = Color("8a5a2b")
-const COLOR_LADDER_DARK: Color = Color("5c3a17")
 ## 성채 뒤쪽(성 안쪽) 사다리 길이 (성벽 아래끝부터, 디펜스 화면 px).
 const BACK_LADDER_LENGTH: float = 36.0
 ## 탐색 사람 / 디펜스 영웅 = 20 / 32 = 0.625는 디펜스의 성벽 앞 크기(hero_rules.field_scale)와 같은 비율이다.
@@ -84,16 +78,12 @@ const COLOR_SOURCE_LIGHT: Color = Color("d05a9a")
 # 메르카나의 숲 타일 그림 (사용자 제공 그림을 `tools/explore_map/import_forest_tiles.gd`로 도트 크기로 줄였다).
 # 숲 지역(REGION_FOREST)의 땅은 이 그림의 색으로, 나무·바위·덤불은 이 그림을 잘라 그린다.
 const REGION_FOREST: int = 2
-const FOREST_SHEET: Texture2D = preload("res://assets/tiles/mercana_forest/sheet.png")
+const FOREST_SHEET: Texture2D = ForestTiles.SHEET
 ## 타일 그림으로 그리는 지형 (나머지는 지역 공통 그림).
 const FOREST_TILED: Array[int] = [ExploreMapData.Terrain.GROUND, ExploreMapData.Terrain.FOREST, ExploreMapData.Terrain.LAKE,
 		ExploreMapData.Terrain.ROCK, ExploreMapData.Terrain.CAVE, ExploreMapData.Terrain.ROAD]
 ## 타일 그림 안의 조각 자리 (도트 단위). import_forest_tiles.gd가 찾은 물체 상자다.
-const SHEET_PINE_BIG: Rect2i = Rect2i(1, 42, 18, 29)
-const SHEET_PINE_LAYERED: Rect2i = Rect2i(21, 44, 18, 27)
-const SHEET_TREE_TWISTED: Rect2i = Rect2i(40, 49, 17, 22)
-const SHEET_PINE_SMALL: Rect2i = Rect2i(58, 53, 10, 17)
-const SHEET_TREE_OAK: Rect2i = Rect2i(80, 49, 15, 19)
+## 나무 자리는 ForestTiles.TREES.
 const SHEET_ROCK_A: Rect2i = Rect2i(112, 53, 8, 7)
 const SHEET_ROCK_MOSS: Rect2i = Rect2i(123, 50, 8, 8)
 const SHEET_ROCK_SMALL: Rect2i = Rect2i(132, 54, 5, 4)
@@ -102,16 +92,15 @@ const SHEET_LEAVES_B: Rect2i = Rect2i(150, 52, 7, 7)
 const SHEET_MUSHROOMS_A: Rect2i = Rect2i(121, 64, 10, 8)
 const SHEET_MUSHROOMS_B: Rect2i = Rect2i(132, 61, 16, 10)
 const SHEET_BUSH: Rect2i = Rect2i(148, 64, 9, 7)
-const FOREST_TREES: Array[Rect2i] = [SHEET_PINE_BIG, SHEET_PINE_LAYERED, SHEET_PINE_SMALL, SHEET_TREE_OAK,
-		SHEET_PINE_BIG, SHEET_TREE_TWISTED, SHEET_PINE_SMALL, SHEET_PINE_LAYERED]
+const FOREST_TREES: Array[Rect2i] = ForestTiles.TREES
 const FOREST_ROCKS: Array[Rect2i] = [SHEET_ROCK_A, SHEET_ROCK_MOSS]
 ## 풀밭 칸에 가끔 놓이는 것 (40칸에 이만큼).
 const FOREST_GROUND_PROPS: Array[Rect2i] = [SHEET_BUSH, SHEET_BUSH, SHEET_MUSHROOMS_A, SHEET_MUSHROOMS_B,
 		SHEET_LEAVES_A, SHEET_LEAVES_B, SHEET_ROCK_SMALL, SHEET_BUSH]
 ## 타일 그림에서 잰 색.
-const FOREST_GRASS: Color = Color("b8e03d")
-const FOREST_GRASS_DARK: Color = Color("9cc43a")
-const FOREST_GRASS_LIGHT: Color = Color("d6eb3d")
+const FOREST_GRASS: Color = ForestTiles.GRASS
+const FOREST_GRASS_DARK: Color = ForestTiles.GRASS_DARK
+const FOREST_GRASS_LIGHT: Color = ForestTiles.GRASS_LIGHT
 const FOREST_DIRT: Color = Color("e0a352")
 const FOREST_DIRT_DARK: Color = Color("b88f29")
 const FOREST_WATER: Color = Color("3db8e0")
@@ -120,7 +109,7 @@ const FOREST_STONE_LIGHT: Color = Color("ebebd6")
 const FOREST_STONE_MID: Color = Color("b8ada3")
 const FOREST_STONE_DARK: Color = Color("7a7a66")
 const FOREST_OUTLINE: Color = Color("293d47")
-const FOREST_FLOWERS: Array[Color] = [Color("fff5eb"), Color("f08cb4"), Color("ffe047"), Color("8cb4ff")]
+const FOREST_FLOWERS: Array[Color] = ForestTiles.FLOWERS
 ## 물가 타일 16종 (tools/explore_map/lake_tiles.js가 만든다). 칸 네 개의 가운데에 놓이고, 번호는 네 모서리 칸이
 ## 호수인지로 정한다 (왼쪽 위 1 + 오른쪽 위 2 + 왼쪽 아래 4 + 오른쪽 아래 8). 물이 아닌 곳은 투명하다.
 const LAKE_SHORE_SHEET: Texture2D = preload("res://assets/tiles/mercana_forest/lake_shore.png")
@@ -394,15 +383,21 @@ func _draw() -> void:
 				if _map.region_at(cell) != REGION_FOREST:
 					draw_rect(rect, COLOR_GRID, false, 1.0)
 	_draw_lake_shores(first, last)
+	# 성채(디펜스 장소)는 맵 물체보다 먼저 그린다: 성벽 바로 위 칸의 나무가 성벽에 잘리지 않고 겹쳐 보이게.
+	# 성벽 자리 칸의 맵 물체는 그리지 않는다.
+	var place_rects: Array[Rect2] = []
+	for wall: Vector2i in [_map.first_wall, _map.last_wall]:
+		var origin: Vector2 = _map.get_wall_origin(wall)
+		_draw_defense_place(origin, _map.place_scale)
+		place_rects.append(Rect2(origin + Vector2(0, Battlefield.WALL_TOP) * _map.place_scale,
+				Vector2(Battlefield.SCREEN_WIDTH, Battlefield.WALL_BOTTOM + BACK_LADDER_LENGTH - Battlefield.WALL_TOP) * _map.place_scale))
 	# 메르카나의 숲의 나무·바위 같은 물체: 땅을 다 그린 뒤 위 줄부터 그려서 아래 줄 물체가 앞에 보이게 한다
 	# (물체가 칸 위·옆으로 넘쳐도 땅에 덮이지 않는다).
 	for y: int in range(first.y, last.y + 2):
 		for x: int in range(first.x - 1, last.x + 2):
 			var cell: Vector2i = Vector2i(x, y)
-			if _map.has_cell(cell) and GameState.is_revealed(cell) and _map.region_at(cell) == REGION_FOREST:
+			if _map.has_cell(cell) and GameState.is_revealed(cell) and _map.region_at(cell) == REGION_FOREST 					and not _in_rects(place_rects, cell_center(cell)):
 				_draw_forest_props(cell)
-	for wall: Vector2i in [_map.first_wall, _map.last_wall]:
-		_draw_defense_place(_map.get_wall_origin(wall), _map.place_scale)
 	_draw_dropoff_marks()
 	# 디펜스에서 몬스터가 떨어뜨린 아이템 (밝혀진 칸에만 보인다).
 	for cell: Vector2i in GameState.run.dropped_cells:
@@ -614,6 +609,13 @@ func _draw_forest_rock_edges(cell: Vector2i, p: Vector2) -> void:
 		draw_rect(_side_rect(p, side, 2.0), FOREST_OUTLINE)
 		draw_rect(_side_rect(p, side, 1.0), FOREST_GRASS_DARK)
 	_draw_round_corners(cell, p, "rock", rocky, ROCK_EDGE, ROCK_EDGE_COLORS, 10)
+
+
+func _in_rects(rects: Array[Rect2], point: Vector2) -> bool:
+	for rect: Rect2 in rects:
+		if rect.has_point(point):
+			return true
+	return false
 
 
 ## 메르카나의 숲 호수: 칸 네 개의 가운데마다 물가 타일을 놓아 물가가 칸 모양이 아닌 곡선이 되게 한다.
@@ -919,56 +921,13 @@ func _draw_water(rect: Rect2, x: int, y: int, color: Color = COLOR_WATER, light:
 ## 첫 성채의 디펜스 장소: 디펜스 화면과 같은 숲, 들판, 성벽, 사다리를 scale배로 그린다.
 func _draw_defense_place(origin: Vector2, scale: float) -> void:
 	draw_set_transform(origin, 0.0, Vector2(scale, scale))
-	var width: int = Battlefield.SCREEN_WIDTH
-	draw_rect(Rect2(0, Battlefield.FOREST_TOP, width, Battlefield.FIELD_TOP - Battlefield.FOREST_TOP), COLOR_FOREST_GROUND)
-	var row: int = 0
-	for y: int in range(Battlefield.FOREST_TOP, Battlefield.FIELD_TOP, TILE):
-		@warning_ignore("integer_division")
-		var shift: int = 0 if row % 2 == 0 else -TILE / 2
-		for x: int in range(shift, width, TILE):
-			draw_rect(Rect2(x + 7, y + 11, 2, 4), COLOR_TREE_TRUNK)
-			draw_rect(Rect2(x + 2, y + 3, 12, 9), COLOR_TREE_CROWN)
-			draw_rect(Rect2(x + 4, y + 1, 8, 2), COLOR_TREE_CROWN)
-			draw_rect(Rect2(x + 4, y + 3, 4, 3), COLOR_TREE_CROWN_LIGHT)
-		row += 1
-	row = 0
-	for y: int in range(Battlefield.FIELD_TOP, Battlefield.WALL_TOP, TILE):
-		var column: int = 0
-		for x: int in range(0, width, TILE):
-			draw_rect(Rect2(x, y, TILE, TILE), COLOR_FIELD_A if (row + column) % 2 == 0 else COLOR_FIELD_B)
-			column += 1
-		row += 1
-	var wall_top: int = Battlefield.WALL_TOP
-	var wall_bottom: int = Battlefield.WALL_BOTTOM
-	draw_rect(Rect2(0, wall_top, width, 8), COLOR_WALL_EDGE)
-	for x: int in range(0, width, TILE):
-		draw_rect(Rect2(x, wall_top, 10, 8), COLOR_WALL_MERLON)
-	var walk_top: int = wall_top + 8
-	var walk_bottom: int = wall_bottom - 8
-	draw_rect(Rect2(0, walk_top, width, walk_bottom - walk_top), COLOR_WALL_WALK)
-	for x: int in range(0, width, TILE * 2):
-		draw_rect(Rect2(x, walk_top, 1, walk_bottom - walk_top), COLOR_WALL_LINE)
-	draw_rect(Rect2(0, walk_top + TILE, width, 1), COLOR_WALL_LINE)
-	draw_rect(Rect2(0, walk_bottom, width, wall_bottom - walk_bottom), COLOR_WALL_EDGE)
+	# 숲 띠와 들판은 그리지 않는다: 그 자리에는 맵 자체의 땅(숲 칸의 나무 1배, 풀밭, 보급로)이 그대로 보인다.
+	# 줄여 그린 나무는 맵 나무보다 작아 띠처럼 드러났고, 들판은 보급로를 1자로 끊었다. 성벽과 사다리만 그린다.
+	FortressArt.draw_wall(self, _time)
 	for x: float in Battlefield.LADDER_X:
-		var half: float = Battlefield.LADDER_HALF_WIDTH
-		var top: float = Battlefield.LADDER_TOP_Y
-		var bottom: float = Battlefield.LADDER_BOTTOM_Y
-		draw_rect(Rect2(x - half, top, 2, bottom - top), COLOR_LADDER_DARK)
-		draw_rect(Rect2(x + half - 2, top, 2, bottom - top), COLOR_LADDER_DARK)
-		var y: float = top + 3.0
-		while y < bottom:
-			draw_rect(Rect2(x - half + 2, y, half * 2.0 - 4.0, 1), COLOR_LADDER)
-			y += 5.0
+		FortressArt.draw_ladder(self, x, Battlefield.LADDER_TOP_Y, Battlefield.LADDER_BOTTOM_Y)
 		# 뒤쪽(성 안쪽) 사다리: 성벽 아래끝에서 성 안 땅으로 내려간다 (디펜스 화면에서는 스킬바에 가려 보이지 않는다).
-		var back_top: float = Battlefield.WALL_BOTTOM - 8.0
-		var back_bottom: float = Battlefield.WALL_BOTTOM + BACK_LADDER_LENGTH
-		draw_rect(Rect2(x - half, back_top, 2, back_bottom - back_top), COLOR_LADDER_DARK)
-		draw_rect(Rect2(x + half - 2, back_top, 2, back_bottom - back_top), COLOR_LADDER_DARK)
-		y = back_top + 3.0
-		while y < back_bottom:
-			draw_rect(Rect2(x - half + 2, y, half * 2.0 - 4.0, 1), COLOR_LADDER)
-			y += 5.0
+		FortressArt.draw_ladder(self, x, Battlefield.WALL_BOTTOM - 8.0, Battlefield.WALL_BOTTOM + BACK_LADDER_LENGTH)
 	draw_set_transform(Vector2.ZERO)
 
 

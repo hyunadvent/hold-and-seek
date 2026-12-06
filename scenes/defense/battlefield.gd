@@ -1,6 +1,6 @@
 class_name Battlefield
 extends Node2D
-## 디펜스 전장의 임시 그림과 영웅의 위치. 실제 아트가 들어오기 전까지 도형과 색으로 대체한다.
+## 디펜스 전장 그림(성채 타일, FortressArt)과 영웅의 위치.
 ## 좌표는 모두 640x360 기준이다.
 ##
 ## 영웅은 성벽 위 자기 자리에 서 있고, 양쪽 끝 사다리로 성벽 앞(전장)에 내려갈 수 있다.
@@ -37,8 +37,6 @@ const LADDER_BOTTOM_Y: float = WALL_BOTTOM - 8
 const COLOR_HERO_SLOT: Color = Color("3d4a7a")
 const COLOR_HERO_SLOT_HEAD: Color = Color("e0c9a6")
 const COLOR_HERO_DOWN: Color = Color("55555f")
-const COLOR_LADDER: Color = Color("8a5a2b")
-const COLOR_LADDER_DARK: Color = Color("5c3a17")
 const COLOR_MOVE_SELECT: Color = Color(0.45, 0.9, 1.0)
 
 # 영웅이 살아 있는 듯 보이게 하는 제자리 움직임 (연출 값).
@@ -57,16 +55,6 @@ const HERO_SPRITE_SCALE: float = 2.0
 ## ASCEND: 사다리로 올라가는 중
 enum HeroMode { WALL, TO_LADDER, DESCEND, FIELD, FIELD_TO_LADDER, ASCEND }
 
-const COLOR_FOREST_GROUND: Color = Color("1f4d2b")
-const COLOR_TREE_CROWN: Color = Color("2f7d3a")
-const COLOR_TREE_CROWN_LIGHT: Color = Color("46a04a")
-const COLOR_TREE_TRUNK: Color = Color("5a3a1e")
-const COLOR_FIELD_A: Color = Color("6fb04a")
-const COLOR_FIELD_B: Color = Color("68a845")
-const COLOR_WALL_MERLON: Color = Color("b9b9c2")
-const COLOR_WALL_WALK: Color = Color("8e8e9a")
-const COLOR_WALL_EDGE: Color = Color("5c5c6a")
-const COLOR_WALL_LINE: Color = Color("74747f")
 
 var _hero_count: int = 0
 ## 영웅이 살아 있는지. 쓰러진 영웅은 회색으로 누워 있다.
@@ -370,77 +358,18 @@ func _update_on_wall(i: int, delta: float) -> void:
 
 
 func _draw() -> void:
-	_draw_forest()
-	_draw_field()
-	_draw_wall()
+	FortressArt.draw_forest(self)
+	FortressArt.draw_field(self)
+	FortressArt.draw_wall(self, _time)
 	_draw_ladders()
 	_draw_heroes()
 
 
-func _draw_forest() -> void:
-	draw_rect(Rect2(0, FOREST_TOP, SCREEN_WIDTH, FIELD_TOP - FOREST_TOP), COLOR_FOREST_GROUND)
-	var row: int = 0
-	for y: int in range(FOREST_TOP, FIELD_TOP, TILE):
-		# 줄마다 반 칸씩 어긋나게 심는다.
-		@warning_ignore("integer_division")
-		var shift: int = 0 if row % 2 == 0 else -TILE / 2
-		for x: int in range(shift, SCREEN_WIDTH, TILE):
-			_draw_tree(Vector2i(x, y))
-		row += 1
-
-
-func _draw_tree(cell: Vector2i) -> void:
-	draw_rect(Rect2(cell.x + 7, cell.y + 11, 2, 4), COLOR_TREE_TRUNK)
-	draw_rect(Rect2(cell.x + 2, cell.y + 3, 12, 9), COLOR_TREE_CROWN)
-	draw_rect(Rect2(cell.x + 4, cell.y + 1, 8, 2), COLOR_TREE_CROWN)
-	draw_rect(Rect2(cell.x + 4, cell.y + 3, 4, 3), COLOR_TREE_CROWN_LIGHT)
-
-
-func _draw_field() -> void:
-	var row: int = 0
-	for y: int in range(FIELD_TOP, WALL_TOP, TILE):
-		var column: int = 0
-		for x: int in range(0, SCREEN_WIDTH, TILE):
-			var color: Color = COLOR_FIELD_A if (row + column) % 2 == 0 else COLOR_FIELD_B
-			draw_rect(Rect2(x, y, TILE, TILE), color)
-			column += 1
-		row += 1
-
-
-func _draw_wall() -> void:
-	# 위쪽(몬스터가 오는 쪽) 가장자리: 총안이 있는 흉벽.
-	draw_rect(Rect2(0, WALL_TOP, SCREEN_WIDTH, 8), COLOR_WALL_EDGE)
-	for x: int in range(0, SCREEN_WIDTH, TILE):
-		draw_rect(Rect2(x, WALL_TOP, 10, 8), COLOR_WALL_MERLON)
-
-	# 영웅이 서는 성벽 위 통로.
-	var walk_top: int = WALL_TOP + 8
-	var walk_bottom: int = WALL_BOTTOM - 8
-	draw_rect(Rect2(0, walk_top, SCREEN_WIDTH, walk_bottom - walk_top), COLOR_WALL_WALK)
-	for x: int in range(0, SCREEN_WIDTH, TILE * 2):
-		draw_rect(Rect2(x, walk_top, 1, walk_bottom - walk_top), COLOR_WALL_LINE)
-	draw_rect(Rect2(0, walk_top + TILE, SCREEN_WIDTH, 1), COLOR_WALL_LINE)
-
-	# 아래쪽(성 안쪽) 가장자리.
-	draw_rect(Rect2(0, walk_bottom, SCREEN_WIDTH, WALL_BOTTOM - walk_bottom), COLOR_WALL_EDGE)
-
-
 func _draw_ladders() -> void:
+	# 영웅을 골랐을 때는 사다리가 밝게 깜빡여 누를 곳을 알려 준다.
 	var pulse: float = 0.5 + 0.5 * sin(_time * TAU * 2.0)
-	for k: int in LADDER_X.size():
-		var x: float = LADDER_X[k]
-		var rail: Color = COLOR_LADDER_DARK
-		var rung: Color = COLOR_LADDER
-		if _move_selected >= 0:
-			# 영웅을 골랐을 때는 사다리가 밝게 깜빡여 누를 곳을 알려 준다.
-			rail = COLOR_LADDER_DARK.lerp(COLOR_MOVE_SELECT, 0.5 * pulse)
-			rung = COLOR_LADDER.lerp(COLOR_MOVE_SELECT, 0.6 * pulse)
-		draw_rect(Rect2(x - LADDER_HALF_WIDTH, LADDER_TOP_Y, 2, LADDER_BOTTOM_Y - LADDER_TOP_Y), rail)
-		draw_rect(Rect2(x + LADDER_HALF_WIDTH - 2, LADDER_TOP_Y, 2, LADDER_BOTTOM_Y - LADDER_TOP_Y), rail)
-		var y: float = LADDER_TOP_Y + 3.0
-		while y < LADDER_BOTTOM_Y:
-			draw_rect(Rect2(x - LADDER_HALF_WIDTH + 2, y, LADDER_HALF_WIDTH * 2.0 - 4.0, 1), rung)
-			y += 5.0
+	for x: float in LADDER_X:
+		FortressArt.draw_ladder(self, x, LADDER_TOP_Y, LADDER_BOTTOM_Y, pulse if _move_selected >= 0 else 0.0, COLOR_MOVE_SELECT)
 
 
 func _draw_heroes() -> void:

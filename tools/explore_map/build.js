@@ -343,6 +343,24 @@ forEachIn(0, (x, y) => {
 for (let i = 0; i < W * H; i++) {
 	if (keep[i] && BLOCKED.has(grid[i])) grid[i] = T.GROUND;
 }
+// 성채 앞 들판: 디펜스 화면의 들판(나무 없음)과 같게 트인 땅으로 둔다 (탐색 맵은 성채의 성벽만 그리고 땅은 맵 칸이 보인다).
+// 디펜스 화면 좌표(Battlefield: 사다리 x 14, 영웅 발 246, 들판 88~248, 너비 640)를 place_scale배로 줄여 칸으로 바꾼다.
+{
+	const scale = +/^place_scale = ([0-9.]+)/m.exec(tres)[1];
+	const CELL = 32;
+	for (const wall of [firstWall, lastWall]) {
+		const ox = wall[0] * CELL + CELL / 2 - 14 * scale;
+		const oy = wall[1] * CELL + CELL / 2 - 246 * scale;
+		for (let y = 0; y < H; y++) {
+			const cy = y * CELL + CELL / 2;
+			if (cy < oy + 88 * scale || cy > oy + 248 * scale) continue;
+			for (let x = 0; x < W; x++) {
+				const cx = x * CELL + CELL / 2;
+				if (cx >= ox && cx <= ox + 640 * scale) set(x, y, T.GROUND);
+			}
+		}
+	}
+}
 // 후퇴 길 = 옛 보급로 (튜토리얼 성채 ~ 최후의 성채)
 for (const [x, y] of road) set(x, y, T.ROAD);
 // 강 칸 범위(튜토리얼 시작 칸 둘레)는 땅으로 둔다 (맵 데이터의 water가 강으로 그린다).
