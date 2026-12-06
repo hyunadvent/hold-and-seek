@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_wcm7j"]
 [ext_resource type="Resource" path="res://data/vfx/advance_buff.tres" id="7_vfx"]
 [ext_resource type="Texture2D" path="res://assets/icons/skills/advance.png" id="20_icon"]
+[ext_resource type="SpriteFrames" path="res://assets/characters/chris/chris_frames.tres" id="21_frames"]
+[ext_resource type="Texture2D" path="res://assets/characters/chris/chris_portrait.png" id="22_face"]
 
 [sub_resource type="Resource" id="Resource_3np40"]
 script = ExtResource("1_oerq5")
@@ -114,6 +116,8 @@ max_hp = 300.0
 defense = 5.0
 move_speed = 15.0
 color = Color(0.239, 0.353, 0.604, 1)
+sprite_frames = ExtResource("21_frames")
+portrait = ExtResource("22_face")
 basic_attack = SubResource("Resource_3np40")
 skill = SubResource("Resource_umgx1")
 special_skills = Array[ExtResource("2_1uuul")]([SubResource("Resource_u0evo"), SubResource("Resource_0xhiq")])

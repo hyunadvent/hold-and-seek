@@ -15,6 +15,8 @@ const SEPARATION: float = 20.0
 ## [임시] 원거리 영웅이 가장 앞선 근접 영웅보다 최소한 이만큼(px) 뒤에 선다.
 const RANGED_BEHIND: float = 24.0
 const COLOR_EYE: Color = Color("f6e27a")
+## 스프라이트 1픽셀을 화면 몇 픽셀로 그리는지. 들판이라 디펜스의 성벽 앞(전장)과 같은 1배다.
+const SPRITE_SCALE: float = 1.0
 const COLOR_DOWN: Color = Color(0.3, 0.3, 0.32, 0.8)
 
 ## 영웅의 발 위치 (몸의 아래쪽 가운데).
@@ -27,11 +29,17 @@ var fighting: bool = false
 var move_speed_px: float = 54.0
 ## 근접 공격 연출 (오른쪽 반원): [중심, 반지름, 남은 시간]
 var _side_flashes: Array[Array] = []
+## 지난 화면의 발 위치 (걷는 중인지 알아내는 데 쓴다)와, 영웅마다 걷는 중인지.
+var _prev_feet: Array[Vector2] = []
+var _walking: Array[bool] = []
 
 
 func setup_battle(heroes: Array[HeroData], monsters: Array[Monster], starts: Array[Vector2]) -> void:
 	setup(heroes, monsters)
 	_feet = starts.duplicate()
+	_prev_feet = _feet.duplicate()
+	_walking.clear()
+	_walking.resize(_feet.size())
 	for state: HeroState in _heroes:
 		state.attack_timer = state.data.basic_attack.cooldown * randf() if state.data.basic_attack != null else 0.0
 
@@ -77,6 +85,7 @@ func damage_hero(hero_index: int, amount: float, show_number: bool = false) -> v
 		state.hp = 0.0
 		state.alive = false
 		state.shield = 0.0
+		play_action(hero_index, HeroSprite.DEATH)
 		hero_died.emit(hero_index)
 
 
@@ -87,6 +96,7 @@ func _process(delta: float) -> void:
 	for flash: Array in _side_flashes:
 		flash[2] -= delta
 	_side_flashes = _side_flashes.filter(func(flash: Array) -> bool: return flash[2] > 0.0)
+	_update_walking()
 	if not fighting:
 		return
 	for i: int in _heroes.size():
@@ -116,6 +126,7 @@ func _process(delta: float) -> void:
 		if state.attack_timer <= 0.0:
 			if _attack(i, attack):
 				state.attack_timer = get_basic_cooldown(i)
+				play_action(i, HeroSprite.ATTACK)
 			else:
 				state.attack_timer = 0.0
 	_separate()
@@ -209,10 +220,28 @@ func _separate() -> void:
 		_feet[i] = _feet[i].clamp(bounds.position, bounds.end)
 
 
+## 지난 화면보다 발이 움직였으면 걷는 중이다.
+func _update_walking() -> void:
+	for i: int in _feet.size():
+		_walking[i] = _feet[i].distance_squared_to(_prev_feet[i]) > 0.0001
+		_prev_feet[i] = _feet[i]
+
+
 func _draw() -> void:
-	# 몸 (임시 그림: 색 사각형과 오른쪽을 보는 눈). 쓰러진 영웅은 누운 회색.
+	# 몸: 스프라이트가 있으면 오른쪽(몬스터 쪽)을 보는 그림.
+	# 없으면 임시 그림 (색 사각형과 오른쪽을 보는 눈). 쓰러진 영웅은 누운 회색.
 	for i: int in _heroes.size():
 		var body: Rect2 = get_body_rect(i)
+		var frames: SpriteFrames = _heroes[i].data.sprite_frames
+		if frames != null:
+			var state: HeroState = _heroes[i]
+			var action: StringName = state.action
+			if action == &"" or (state.alive and HeroSprite.is_finished(frames, action, "right", state.action_time)):
+				action = HeroSprite.WALK if i < _walking.size() and _walking[i] else HeroSprite.IDLE
+				state.action = &""
+			var time: float = state.action_time if state.action != &"" else _time
+			HeroSprite.draw(self, frames, action, "right", time, _feet[i], SPRITE_SCALE)
+			continue
 		if not _heroes[i].alive:
 			draw_rect(Rect2(body.position.x - 5.0, body.end.y - 6.0, BODY_SIZE.y, 6.0), COLOR_DOWN)
 			continue

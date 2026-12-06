@@ -42,6 +42,9 @@ class HeroState:
 	var alive: bool = true
 	var flash_left: float = 0.0
 	var flash_color: Color = Color.WHITE
+	## 스프라이트로 보일 한 번만 하는 동작 (HeroSprite.ATTACK 등, 없으면 &"")과 시작하고 지난 시간(초).
+	var action: StringName = &""
+	var action_time: float = 0.0
 
 
 ## 영웅이 있는 곳 (버프 대상 판단용).
@@ -86,6 +89,14 @@ func setup(heroes: Array[HeroData], monsters: Array[Monster]) -> void:
 		state.skill_cooldown_cut = float(stats["skill_cooldown_cut"])
 		state.hp = state.max_hp
 		_heroes.append(state)
+
+
+## 스프라이트 동작을 처음부터 보여 준다 (공격, 스킬, 쓰러짐).
+func play_action(hero_index: int, action: StringName) -> void:
+	if hero_index < 0 or hero_index >= _heroes.size():
+		return
+	_heroes[hero_index].action = action
+	_heroes[hero_index].action_time = 0.0
 
 
 func count() -> int:
@@ -256,6 +267,7 @@ func damage_hero(hero_index: int, amount: float, show_number: bool = false) -> v
 		state.hp = 0.0
 		state.alive = false
 		state.shield = 0.0
+		play_action(hero_index, HeroSprite.DEATH)
 		_battlefield().set_hero_alive(hero_index, false)
 		hero_died.emit(hero_index)
 
@@ -276,6 +288,7 @@ func _process(delta: float) -> void:
 	_buffs = _buffs.filter(func(buff: BuffState) -> bool: return buff.time_left > 0.0)
 	for state: HeroState in _heroes:
 		state.flash_left = maxf(state.flash_left - delta, 0.0)
+		state.action_time += delta
 		if state.shield_left > 0.0:
 			state.shield_left -= delta
 			if state.shield_left <= 0.0:
@@ -373,6 +386,7 @@ func _update_attacks(delta: float) -> void:
 			continue
 		if _try_attack(i, attack):
 			state.attack_timer = get_basic_cooldown(i)
+			play_action(i, HeroSprite.ATTACK)
 		else:
 			# 칠 몬스터가 없으면 준비된 채로 기다린다.
 			state.attack_timer = 0.0

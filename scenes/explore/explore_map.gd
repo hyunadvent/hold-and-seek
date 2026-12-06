@@ -104,6 +104,9 @@ var _person_alpha: float = 1.0
 var _leaving: Array[Array] = []
 ## 연출 중에는 카메라가 일행 대신 이 곳을 본다 (NAN이면 일행).
 var _camera_focus: Vector2 = Vector2(NAN, NAN)
+## 일행 한 명씩 지난 화면의 발 위치와 걷는 중인지 (스프라이트를 걷는 그림으로 그린다).
+var _walker_prev: Array[Vector2] = []
+var _walker_walking: Array[bool] = []
 
 @onready var _camera: Camera2D = $Camera
 
@@ -228,6 +231,7 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_sync_followers(false, delta)
+	_update_walking()
 	for leaving: Array in _leaving:
 		leaving[3] = float(leaving[3]) - delta
 	_leaving = _leaving.filter(func(leaving: Array) -> bool: return float(leaving[3]) > 0.0)
@@ -409,10 +413,12 @@ func _draw_entity(entity: ExploreEntity) -> void:
 			draw_rect(Rect2(feet + Vector2(2.0, -14.0), Vector2(2.0, 2.0)), COLOR_STATUE_DARK)
 		return
 	var body: Color = COLOR_NPC_BODY
+	var hero: HeroData = null
 	if entity.kind == ExploreEntity.Kind.HERO and entity.hero != null:
 		body = entity.hero.color
+		hero = entity.hero
 	var feet: Vector2 = cell_feet(entity.cell)
-	_draw_person(feet, body, Vector2i.DOWN, 0.5)
+	_draw_walker(hero, feet, body, Vector2i.DOWN, 0.5, 1.0, false)
 	var top: Vector2 = (feet + Vector2(0.0, -30.0)).round()
 	var blink: float = 0.6 + 0.4 * sin(_time * TAU * 1.2)
 	draw_rect(Rect2(top + Vector2(-4.0, -2.0), Vector2(8.0, 5.0)), Color(1.0, 1.0, 1.0, blink))
@@ -458,12 +464,37 @@ func _draw_party() -> void:
 	# 사라지는 중인 영웅: 그 자리에서 흐려진다.
 	for leaving: Array in _leaving:
 		_person_alpha = float(leaving[3]) / LEAVE_TIME
-		_draw_person(leaving[1], (leaving[0] as HeroData).color, leaving[2], 0.0, _person_scale)
+		_draw_walker(leaving[0], leaving[1], (leaving[0] as HeroData).color, leaving[2], 0.0, _person_scale, false)
 	_person_alpha = 1.0
 	for k: int in order:
 		if k > _follower_feet.size():
 			continue
-		_draw_person(feet_of.call(k), party[k].color, _facing, k * 0.37, _person_scale)
+		var walking: bool = k < _walker_walking.size() and _walker_walking[k]
+		_draw_walker(party[k], feet_of.call(k), party[k].color, _facing, k * 0.37, _person_scale, walking)
+
+
+## 일행 한 명씩, 지난 화면보다 발이 움직였으면 걷는 중이다.
+func _update_walking() -> void:
+	var count: int = _follower_feet.size() + 1
+	if _walker_prev.size() != count:
+		_walker_prev.resize(count)
+		_walker_walking.resize(count)
+		for k: int in count:
+			_walker_prev[k] = _hero_feet if k == 0 else _follower_feet[k - 1]
+	for k: int in count:
+		var feet: Vector2 = _hero_feet if k == 0 else _follower_feet[k - 1]
+		_walker_walking[k] = feet.distance_squared_to(_walker_prev[k]) > 0.0001
+		_walker_prev[k] = feet
+
+
+## 영웅 한 명: 스프라이트가 있으면 스프라이트(1픽셀 = 크기 배율), 없으면 임시 그림(_draw_person).
+func _draw_walker(hero: HeroData, feet: Vector2, body: Color, facing: Vector2i, phase: float, scale: float, walking: bool) -> void:
+	if hero == null or hero.sprite_frames == null:
+		_draw_person(feet, body, facing, phase, scale)
+		return
+	var action: StringName = HeroSprite.WALK if walking else HeroSprite.IDLE
+	HeroSprite.draw(self, hero.sprite_frames, action, HeroSprite.dir_name(Vector2(facing)), _time + phase,
+			feet.round(), scale, Color(1.0, 1.0, 1.0, _person_alpha))
 
 
 ## 사람 하나 (feet: 발 위치). 머리 8x8 + 몸 10x12. 바라보는 방향에 따라 얼굴/뒷모습/옆모습.

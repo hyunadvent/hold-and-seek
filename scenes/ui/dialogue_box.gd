@@ -78,6 +78,7 @@ func _show_line() -> void:
 		face = hero.short_name if hero.short_name != "" else hero.display_name
 		border = HeroGrade.COLORS[hero.grade]
 	_portrait_text.text = face
+	HeroSprite.set_portrait(_portrait, _portrait_text, hero.portrait if hero != null else null)
 	var style: StyleBoxFlat = (_portrait.get_theme_stylebox("panel") as StyleBoxFlat).duplicate()
 	style.set_border_width_all(2)
 	style.border_color = border

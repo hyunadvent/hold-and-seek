@@ -160,6 +160,11 @@ func _setup_heroes(heroes: Array[HeroData], xs: Array[float], slots: Array[int])
 	for hero: HeroData in heroes:
 		colors.append(hero.color)
 	_battlefield.set_hero_colors(colors)
+	var frames: Array[SpriteFrames] = []
+	for hero: HeroData in heroes:
+		frames.append(hero.sprite_frames)
+	_battlefield.set_hero_frames(frames)
+	_battlefield.squad = _squad
 	if not xs.is_empty():
 		_battlefield.set_hero_homes(xs)
 	_squad.setup(heroes, _monsters)

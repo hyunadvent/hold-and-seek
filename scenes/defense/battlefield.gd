@@ -47,6 +47,9 @@ const HERO_WANDER_SPEED: float = 10.0     # 좌우로 걷는 속도(px/초)
 const HERO_WAIT_MIN: float = 0.6          # 다음 움직임까지 쉬는 시간(초)
 const HERO_WAIT_MAX: float = 3.0
 const HERO_BREATH_PERIOD: float = 1.4     # 숨쉬기 한 번 주기(초)
+## 영웅 스프라이트 1픽셀을 성벽 위에서 화면 몇 픽셀로 그리는지 (몸 약 18px → 36px로, 영웅 높이 32px에 맞춘다).
+## 성벽 앞(전장)에서는 크기 배율(기본 1/2)을 곱해 1배가 된다.
+const HERO_SPRITE_SCALE: float = 2.0
 
 ## 영웅이 어디에 있는지.
 ## WALL: 성벽 위 (자기 자리, 근접 쫓기, 돌아오기) / TO_LADDER: 성벽 위를 뛰어 사다리로 가는 중
@@ -89,6 +92,13 @@ var _hero_move_speed: Array[float] = []
 var _hero_target: Array[float] = []
 var _hero_wait: Array[float] = []
 var _hero_breath: Array[float] = []
+## 영웅 스프라이트 (없으면 null, 임시 그림). 걷는 중인지, 바라보는 방향(HeroSprite 방향 이름), 지난 화면의 발 위치.
+var _hero_frames: Array[SpriteFrames] = []
+var _hero_walking: Array[bool] = []
+var _hero_dir: Array[String] = []
+var _hero_prev_pos: Array[Vector2] = []
+## 영웅 상태(공격·스킬·쓰러짐 동작)를 읽어 오는 곳. 디펜스 화면이 정해 준다.
+var squad: HeroSquad
 
 ## 사다리 이동 규칙 (HeroRules에서 받는다).
 var _run_speed: float = 100.0
@@ -104,7 +114,7 @@ func set_hero_count(count: int) -> void:
 	_hero_count = count
 	for list: Array in [_hero_alive, _hero_mode, _hero_pos, _hero_scale, _hero_climb, _hero_ladder,
 			_hero_field_goal, _hero_offset, _hero_chase_x, _hero_returning, _hero_move_speed,
-			_hero_target, _hero_wait, _hero_breath]:
+			_hero_target, _hero_wait, _hero_breath, _hero_walking, _hero_dir, _hero_prev_pos]:
 		list.clear()
 	for i: int in count:
 		_hero_alive.append(true)
@@ -121,6 +131,9 @@ func set_hero_count(count: int) -> void:
 		_hero_target.append(0.0)
 		_hero_wait.append(randf_range(0.0, HERO_WAIT_MAX))
 		_hero_breath.append(randf_range(0.0, HERO_BREATH_PERIOD))
+		_hero_walking.append(false)
+		_hero_dir.append("back")
+		_hero_prev_pos.append(_hero_pos[i])
 	queue_redraw()
 
 
@@ -133,6 +146,11 @@ func set_movement_rules(run_speed: float, climb_time: float, field_scale: float)
 
 func set_hero_colors(colors: Array[Color]) -> void:
 	_hero_colors = colors
+	queue_redraw()
+
+
+func set_hero_frames(frames: Array[SpriteFrames]) -> void:
+	_hero_frames = frames
 	queue_redraw()
 
 
@@ -283,7 +301,21 @@ func _process(delta: float) -> void:
 					_hero_climb[i] = 0.0
 			HeroMode.ASCEND:
 				_update_climb(i, delta, false)
+		_update_facing(i)
 	queue_redraw()
+
+
+## 지난 화면보다 움직였으면 걷는 중이고, 움직인 쪽을 본다. 서 있으면 몬스터 쪽(위)을 본다.
+func _update_facing(i: int) -> void:
+	var step: Vector2 = _hero_pos[i] - _hero_prev_pos[i]
+	_hero_prev_pos[i] = _hero_pos[i]
+	_hero_walking[i] = step.length_squared() > 0.0001
+	if is_hero_climbing(i):
+		_hero_dir[i] = "back"
+	elif _hero_walking[i]:
+		_hero_dir[i] = HeroSprite.dir_name(step)
+	else:
+		_hero_dir[i] = "back"
 
 
 ## 사다리 오르내리기: _climb_time초 동안 위치와 크기가 바뀐다.
@@ -411,6 +443,9 @@ func _draw_heroes() -> void:
 	for i: int in _hero_count:
 		var feet: Vector2 = _hero_pos[i].round()
 		var s: float = _hero_scale[i]
+		if i < _hero_frames.size() and _hero_frames[i] != null:
+			_draw_hero_sprite(i, _hero_frames[i], feet, s)
+			continue
 		draw_set_transform(feet, 0.0, Vector2(s, s))
 		if not _hero_alive[i]:
 			# 쓰러진 영웅: 회색으로 옆으로 누운 모습.
@@ -430,3 +465,25 @@ func _draw_heroes() -> void:
 		var pulse: float = 0.55 + 0.45 * sin(_time * TAU * 2.0)
 		draw_rect(body.grow(2.0), Color(COLOR_MOVE_SELECT, pulse), false, 1.0)
 		draw_rect(body.grow(3.0), Color(COLOR_MOVE_SELECT, pulse * 0.4), false, 1.0)
+
+
+## 영웅 스프라이트: 공격·스킬·쓰러짐 동작 중이면 그 동작, 아니면 오르기 / 걷기 / 서 있기.
+func _draw_hero_sprite(i: int, frames: SpriteFrames, feet: Vector2, s: float) -> void:
+	var dir: String = _hero_dir[i]
+	var action: StringName = &""
+	var time: float = _time
+	if squad != null and i < squad.count():
+		var state: HeroSquad.HeroState = squad.get_state(i)
+		if state.action != &"" and (not _hero_alive[i] or not HeroSprite.is_finished(frames, state.action, dir, state.action_time)):
+			action = state.action
+			time = state.action_time
+	if not _hero_alive[i]:
+		action = HeroSprite.DEATH
+	if action == &"":
+		if is_hero_climbing(i):
+			action = HeroSprite.CLIMB
+		elif _hero_walking[i]:
+			action = HeroSprite.WALK
+		else:
+			action = HeroSprite.IDLE
+	HeroSprite.draw(self, frames, action, dir, time, feet, HERO_SPRITE_SCALE * s)

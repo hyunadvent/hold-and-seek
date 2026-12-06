@@ -27,6 +27,10 @@ extends Resource
 @export var defense: float = 0.0
 ## 임시 그림에서 이 영웅의 옷 색 (탐색 맵과 디펜스에서 영웅을 구분한다).
 @export var color: Color = Color("3d4a7a")
+## 영웅 스프라이트 (애니메이션 이름 "동작_방향", HeroSprite 참고). 없으면 color로 임시 그림을 그린다.
+@export var sprite_frames: SpriteFrames
+## 얼굴 그림 (스킬바와 대화 상자의 얼굴 자리). 없으면 short_name 글자를 쓴다.
+@export var portrait: Texture2D
 ## 성벽 위에서 걷는 속도(단위/초). 근접 영웅이 성벽에 붙은 몬스터에게 갈 때 쓴다.
 ## 설계에 없어 임시로 정한 값이다.
 @export var move_speed: float = 0.0

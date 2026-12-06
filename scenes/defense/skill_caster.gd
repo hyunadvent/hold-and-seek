@@ -290,6 +290,7 @@ func _cast(slot: Slot, point: Vector2, direction: Vector2, target_hero: int) -> 
 	context.damage_bonus = _squad.get_skill_damage_bonus(slot.hero_index)
 	context.monster_direction = monster_direction
 	slot.skill.cast(context)
+	_squad.play_action(slot.hero_index, HeroSprite.SKILL)
 	if slot.from_scroll:
 		_slots.erase(slot)
 		queue_redraw()

@@ -294,6 +294,11 @@ godot --headless --path . --quit-after 120
   - 옆을 보고 있으면 옆모습(바라보는 쪽에 얼굴과 눈)이다.
 - 영웅 색: 임시 그림에서 영웅마다 옷 색이 다르다 (`HeroData.color`. 탐색과 디펜스 모두). 크리스 파랑, 루이 빨강,
   멀린 보라, 클레어 흰색, 찰스 초록 (임시).
+- 영웅 스프라이트 (사용자 요청, 크리스부터): `HeroData.sprite_frames`(애니메이션 "동작_방향")가 있으면 임시 그림 대신 그린다 (`HeroSprite`).
+  얼굴 자리(스킬바, 대화 상자)는 `HeroData.portrait`. 크리스 그림은 `assets/characters/chris/`, 만드는 도구는 `tools/chris_sprite/`.
+  - 디펜스: 성벽 위 2배(몸 약 36px), 성벽 앞은 크기 배율을 곱해 1배. 서 있으면 뒷모습(몬스터 쪽), 걸으면 걷는 쪽, 사다리는 오르기.
+  - 탐색 전투: 1배, 오른쪽을 본다. 탐색 맵: 1배 x 일행 크기 배율, 바라보는 방향.
+  - 기본 공격·스킬·쓰러짐 때 그 동작을 한 번 보여 준다 (`HeroSquad.play_action`).
 - 프롤로그 첫 성채의 흐름 (요청 `data/quests/tutorial_go_to_wall.tres` → `return_to_wall.tres`):
   1. 멀린의 요청 "성벽으로 가": 첫 성채로 걸어가는 길에 첫 웨이브 몬스터의 근원지 옆(`travel_stop`)에서 멈추고
      크리스: "저건 뭐지?" (`data/dialogue/source_first_sight.json`). 처음 근원지를 발견하는 장면이다. 그다음 성벽에 오른다.
