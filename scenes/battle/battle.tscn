@@ -8,7 +8,7 @@
 [ext_resource type="Script" path="res://scenes/battle/battle_squad.gd" id="6_squad"]
 [ext_resource type="Script" path="res://scenes/battle/battle_skill_caster.gd" id="7_caster"]
 [ext_resource type="PackedScene" path="res://scenes/ui/skill_bar.tscn" id="8_bar"]
-[ext_resource type="Script" path="res://scenes/battle/battle_monster_shadows.gd" id="9_shadows"]
+[ext_resource type="Script" path="res://scenes/battle/battle_shadows.gd" id="9_shadows"]
 
 [node name="Battle" type="Control"]
 layout_mode = 3
@@ -38,7 +38,10 @@ render_target_update_mode = 4
 [node name="Field" type="Node2D" parent="GameView/GameViewport"]
 script = ExtResource("5_field")
 
-[node name="MonsterShadows" type="Node2D" parent="GameView/GameViewport/Field"]
+[node name="Shadows" type="CanvasGroup" parent="GameView/GameViewport/Field"]
+self_modulate = Color(1, 1, 1, 0.47)
+
+[node name="Draw" type="Node2D" parent="GameView/GameViewport/Field/Shadows"]
 script = ExtResource("9_shadows")
 
 [node name="Monsters" type="Node2D" parent="GameView/GameViewport/Field"]

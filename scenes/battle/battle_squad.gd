@@ -231,20 +231,37 @@ func _update_walking() -> void:
 		_prev_feet[i] = _feet[i]
 
 
+## 그림자 층(BattleShadows)이 부른다: 영웅 그림을 같은 자리에 그린다 (그 층의 셰이더가 그림자만 남긴다).
+func draw_shadows(canvas: CanvasItem) -> void:
+	for i: int in _heroes.size():
+		var frames: SpriteFrames = _heroes[i].data.sprite_frames
+		if frames != null:
+			var frame: Array = _current_frame(i)
+			HeroSprite.draw(canvas, frames, frame[0], "right", frame[1], _feet[i], SPRITE_SCALE)
+
+
+## 영웅이 지금 그리는 동작과 그 동작의 시간: [동작, 시간]. 하던 동작이 끝났으면 걷기나 서기로 돌아간다.
+func _current_frame(hero_index: int) -> Array:
+	var state: HeroState = _heroes[hero_index]
+	var action: StringName = state.action
+	if action == &"" or (state.alive and HeroSprite.is_finished(state.data.sprite_frames, action, "right", state.action_time)):
+		action = HeroSprite.WALK if hero_index < _walking.size() and _walking[hero_index] else HeroSprite.IDLE
+		state.action = &""
+	var time: float = state.action_time if state.action != &"" else _time
+	return [action, time]
+
+
 func _draw() -> void:
-	# 몸: 스프라이트가 있으면 오른쪽(몬스터 쪽)을 보는 그림.
+	# 몸: 스프라이트가 있으면 오른쪽(몬스터 쪽)을 보는 그림. 그림 속 발밑 그림자는 빼고 그린다 (BattleShadows 층이 그린다).
 	# 없으면 임시 그림 (색 사각형과 오른쪽을 보는 눈). 쓰러진 영웅은 누운 회색.
+	if material == null:
+		material = BattleShadows.body_material()
 	for i: int in _heroes.size():
 		var body: Rect2 = get_body_rect(i)
 		var frames: SpriteFrames = _heroes[i].data.sprite_frames
 		if frames != null:
-			var state: HeroState = _heroes[i]
-			var action: StringName = state.action
-			if action == &"" or (state.alive and HeroSprite.is_finished(frames, action, "right", state.action_time)):
-				action = HeroSprite.WALK if i < _walking.size() and _walking[i] else HeroSprite.IDLE
-				state.action = &""
-			var time: float = state.action_time if state.action != &"" else _time
-			HeroSprite.draw(self, frames, action, "right", time, _feet[i], SPRITE_SCALE)
+			var frame: Array = _current_frame(i)
+			HeroSprite.draw(self, frames, frame[0], "right", frame[1], _feet[i], SPRITE_SCALE)
 			continue
 		if not _heroes[i].alive:
 			draw_rect(Rect2(body.position.x - 5.0, body.end.y - 6.0, BODY_SIZE.y, 6.0), COLOR_DOWN)

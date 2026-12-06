@@ -146,17 +146,15 @@ func _draw() -> void:
 
 
 ## 몬스터 그림 한 칸: 공격 동작 중이면 공격, 걸으면 걷기, 아니면 서기.
-## 그림 안의 발밑 그림자는 빼고 그린다 (그림자는 BattleMonsterShadows 층이 모든 몬스터 아래에 그린다).
+## 그림 안의 발밑 그림자는 빼고 그린다 (그림자는 BattleShadows 층이 모든 몬스터 아래에 그린다).
 ## feet_y: 발 높이 (날면 위로 뜬다).
 func _draw_sprite(feet_y: int) -> void:
 	if material == null:
-		var shader_material: ShaderMaterial = ShaderMaterial.new()
-		shader_material.shader = BattleMonsterShadows.SHADER
-		material = shader_material
+		material = BattleShadows.body_material()
 	_draw_frame(self, Vector2(0, feet_y))
 
 
-## 그림자 층(BattleMonsterShadows)이 부른다: 지금 그림을 땅 위 발 자리에 그린다 (그 층의 셰이더가 그림자만 남긴다).
+## 그림자 층(BattleShadows)이 부른다: 지금 그림을 땅 위 발 자리에 그린다 (그 층의 셰이더가 그림자만 남긴다).
 ## 나는 몬스터도 그림자는 땅에 남는다.
 func draw_shadow(canvas: CanvasItem) -> void:
 	if _data == null or _data.sprite_frames == null:
