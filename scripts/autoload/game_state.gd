@@ -133,7 +133,7 @@ func move_explore(direction: Vector2i) -> bool:
 
 ## 이 칸으로 갈 수 있는지: 맵 안이고, 강이 아니고, 영웅·NPC가 없고, 밝혀졌거나 안개 걷기 횟수가 남아 있어야 한다.
 func can_enter(cell: Vector2i) -> bool:
-	return map.has_cell(cell) and not map.is_water(cell) and entity_at(cell) == null \
+	return map.has_cell(cell) and not map.is_blocked(cell) and entity_at(cell) == null \
 			and (is_revealed(cell) or run.fog_clears > 0)
 
 
@@ -318,6 +318,9 @@ func path_between(from: Vector2i, target: Vector2i) -> Array[Vector2i]:
 				continue
 			distance[next] = int(distance[cell]) + 1
 			queue.append(next)
+		# 출발 칸까지 거리가 정해지면 그만 잰다 (그보다 가까운 칸은 모두 이미 쟀다). 맵이 커서 끝까지 재면 느리다.
+		if distance.has(from):
+			break
 	var path: Array[Vector2i] = []
 	var here: Vector2i = from
 	if not distance.has(here):
@@ -337,7 +340,7 @@ func path_between(from: Vector2i, target: Vector2i) -> Array[Vector2i]:
 
 ## 자동으로 걸을 때 지나갈 수 있는 칸 (안개와 상관없이 강과 영웅·NPC만 피한다).
 func _is_walkable(cell: Vector2i) -> bool:
-	return map.has_cell(cell) and not map.is_water(cell) and entity_at(cell) == null
+	return map.has_cell(cell) and not map.is_blocked(cell) and entity_at(cell) == null
 
 
 ## 이번 디펜스의 설정 (게임 흐름으로 들어온 디펜스).

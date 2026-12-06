@@ -13,6 +13,66 @@ extends Resource
 @export var place_scale: float = 1.0
 ## 강(지나갈 수 없는 칸). 칸 범위(Rect2i) 목록.
 @export var water: Array[Rect2i] = []
+## 지형 그림: 맵과 같은 크기(한 칸 = 1px)의 PNG. 색마다 지형 종류가 정해져 있다 (TERRAIN_COLORS).
+## 그림판 같은 도구로 칸을 칠해 고친다. 처음 그림은 `tools/explore_map/build.js`가 만든다.
+@export var terrain_image: Texture2D
+## 지역 이름 (맵 위에서부터 차례로). 지역 하나는 region_height줄이다.
+@export var region_names: Array[String] = []
+@export var region_height: int = 0
+
+## 지형 종류. 번호는 지형 그림의 색(TERRAIN_COLORS)과 짝이다.
+enum Terrain {
+	GROUND,     ## 땅 (지역마다 모습이 다르다: 숲은 풀밭, 수도는 마른 풀밭, 헬그림은 메마른 땅)
+	FOREST,     ## 나무 (지나갈 수 있다)
+	LAKE,       ## 호수·물
+	ROCK,       ## 바위 (헬그림에서는 붉은 바위)
+	CAVE,       ## 동굴 입구
+	ROAD,       ## 흙길 (보급로)
+	PAVED,      ## 돌을 깐 길과 광장 (헬그림에서는 검은 돌)
+	RUIN,       ## 무너진 건물
+	WALL_RUIN,  ## 무너진 성벽
+	SCORCHED,   ## 불탄 땅 (전쟁 흔적)
+	DEBRIS,     ## 부서진 무기·방패가 흩어진 땅 (전쟁 흔적)
+	SAND,       ## 사막 모래
+	DUNE,       ## 모래 언덕 (지나갈 수 있다)
+	RED_RIVER,  ## 붉은 강
+	BRIDGE,     ## 다리
+	MAGIC,      ## 마법이 담긴 건물
+}
+
+## 지형 그림의 색 (RGB, 정확히 이 색이어야 한다).
+const TERRAIN_COLORS: Dictionary = {
+	Terrain.GROUND: Color8(106, 158, 74),
+	Terrain.FOREST: Color8(46, 107, 46),
+	Terrain.LAKE: Color8(58, 111, 176),
+	Terrain.ROCK: Color8(122, 122, 122),
+	Terrain.CAVE: Color8(42, 42, 42),
+	Terrain.ROAD: Color8(160, 124, 76),
+	Terrain.PAVED: Color8(176, 170, 154),
+	Terrain.RUIN: Color8(110, 90, 72),
+	Terrain.WALL_RUIN: Color8(154, 154, 166),
+	Terrain.SCORCHED: Color8(64, 56, 48),
+	Terrain.DEBRIS: Color8(140, 108, 92),
+	Terrain.SAND: Color8(224, 200, 144),
+	Terrain.DUNE: Color8(200, 168, 104),
+	Terrain.RED_RIVER: Color8(160, 30, 30),
+	Terrain.BRIDGE: Color8(192, 128, 64),
+	Terrain.MAGIC: Color8(122, 42, 160),
+}
+
+## 지나갈 수 없는 지형과 그 앞에서 나오는 알림.
+const BLOCKED_NOTICES: Dictionary = {
+	Terrain.LAKE: "물이 있어 지나갈 수 없습니다",
+	Terrain.ROCK: "바위가 막고 있어 지나갈 수 없습니다",
+	Terrain.CAVE: "동굴 입구다. 아직 들어갈 수 없다",
+	Terrain.RUIN: "무너진 건물이 막고 있어 지나갈 수 없습니다",
+	Terrain.WALL_RUIN: "무너진 성벽이 막고 있어 지나갈 수 없습니다",
+	Terrain.RED_RIVER: "붉은 강이 있어 지나갈 수 없습니다",
+	Terrain.MAGIC: "이상한 힘이 감도는 건물이다. 아직 들어갈 수 없다",
+}
+
+## 칸마다 지형 번호 (terrain_image에서 처음 쓸 때 읽는다).
+var _terrain: PackedByteArray = PackedByteArray()
 ## 한 칸 움직일 때 안개가 걷히는 범위: 선 칸에서 이만큼 떨어진 칸까지 (1이면 3x3).
 @export var reveal_radius: int = 0
 ## 튜토리얼 탐색을 시작하는 칸.
@@ -86,6 +146,58 @@ func is_water(cell: Vector2i) -> bool:
 		if rect.has_point(cell):
 			return true
 	return false
+
+
+## 칸의 지형 (Terrain). 지형 그림이 없거나 맵 밖이면 GROUND.
+func terrain_at(cell: Vector2i) -> int:
+	if _terrain.is_empty():
+		_load_terrain()
+	if not has_cell(cell) or _terrain.size() != width * height:
+		return Terrain.GROUND
+	return _terrain[cell_index(cell)]
+
+
+## 지나갈 수 없는 칸인지 (강 칸 범위와 지나갈 수 없는 지형).
+func is_blocked(cell: Vector2i) -> bool:
+	return is_water(cell) or BLOCKED_NOTICES.has(terrain_at(cell))
+
+
+## 지나갈 수 없는 칸 앞에서 나오는 알림.
+func blocked_notice(cell: Vector2i) -> String:
+	if is_water(cell):
+		return "강이 있어 지나갈 수 없습니다"
+	return BLOCKED_NOTICES.get(terrain_at(cell), "지나갈 수 없습니다")
+
+
+## 칸이 어느 지역인지 (맨 위 지역이 0). 지역이 없으면 0.
+func region_at(cell: Vector2i) -> int:
+	if region_height <= 0 or region_names.is_empty():
+		return 0
+	return clampi(cell.y / region_height, 0, region_names.size() - 1)
+
+
+func region_name_at(cell: Vector2i) -> String:
+	if region_names.is_empty():
+		return ""
+	return region_names[region_at(cell)]
+
+
+func _load_terrain() -> void:
+	_terrain.resize(width * height)
+	_terrain.fill(Terrain.GROUND)
+	if terrain_image == null:
+		return
+	var image: Image = terrain_image.get_image()
+	if image == null or image.get_width() != width or image.get_height() != height:
+		push_error("지형 그림 크기가 맵(%dx%d)과 다릅니다" % [width, height])
+		return
+	var codes: Dictionary = {}
+	for terrain: int in TERRAIN_COLORS:
+		codes[TERRAIN_COLORS[terrain].to_rgba32() | 0xff] = terrain
+	for y: int in height:
+		for x: int in width:
+			var key: int = image.get_pixel(x, y).to_rgba32() | 0xff
+			_terrain[y * width + x] = codes.get(key, Terrain.GROUND)
 
 
 ## 후퇴 길의 칸들 (첫 점 다음 칸부터 마지막 점까지 한 칸씩).

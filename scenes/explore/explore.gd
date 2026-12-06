@@ -220,10 +220,10 @@ func _step(direction: Vector2i, fresh: bool) -> bool:
 			_start_event(entity)
 		return false
 	var next: Vector2i = GameState.run.explore_cell + direction
-	if GameState.map.is_water(next) and GameState.is_revealed(next):
+	if GameState.map.is_blocked(next) and GameState.is_revealed(next):
 		# 지나갈 수 없는 곳: 그 칸으로 가지 않고 알린다.
 		if fresh:
-			_show_notice("강이 있어 지나갈 수 없습니다")
+			_show_notice(GameState.map.blocked_notice(next))
 		return false
 	var from: Vector2i = GameState.run.explore_cell
 	var moved: bool = GameState.move_explore(direction)

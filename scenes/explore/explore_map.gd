@@ -81,6 +81,50 @@ const COLOR_STATUE_BASE: Color = Color("6a6a72")
 const COLOR_SOURCE: Color = Color("3a0f2a")
 const COLOR_SOURCE_OUTER: Color = Color(0.55, 0.1, 0.35, 0.55)
 const COLOR_SOURCE_LIGHT: Color = Color("d05a9a")
+# 지형 색 (임시 그림). 땅 색은 지역마다 [밝은 칸, 어두운 칸]: 헬그림, 잃어버린 수도, 메르카나의 숲.
+const TERRAIN_GROUND: Array = [
+	[Color("8a5a44"), Color("82543f")],
+	[Color("8d9a5c"), Color("869356")],
+	[Color("4f8f3e"), Color("4a883a")],
+]
+const COLOR_FOREST_FLOOR: Color = Color("2f5f2c")
+const COLOR_DRY_CROWN: Color = Color("6a7440")
+const COLOR_DRY_CROWN_LIGHT: Color = Color("858f52")
+const COLOR_ROCK: Color = Color("8a8a8e")
+const COLOR_ROCK_LIGHT: Color = Color("a8a8ac")
+const COLOR_ROCK_DARK: Color = Color("55555c")
+const COLOR_RED_ROCK: Color = Color("9c4a36")
+const COLOR_RED_ROCK_DARK: Color = Color("5e2a20")
+const COLOR_CAVE: Color = Color("0e0c10")
+const COLOR_ROAD: Color = Color("9c7b4f")
+const COLOR_ROAD_DARK: Color = Color("7d6040")
+const COLOR_PAVED: Color = Color("9a958a")
+const COLOR_PAVED_DARKLAND: Color = Color("3c3240")
+const COLOR_RUIN_FLOOR: Color = Color("6e6a60")
+const COLOR_RUIN_WALL: Color = Color("a39c8c")
+const COLOR_RUIN_WALL_LIGHT: Color = Color("c2bba9")
+const COLOR_RUIN_WALL_DARK: Color = Color("58534a")
+const COLOR_SCORCHED: Color = Color("3e3830")
+const COLOR_SCORCHED_DARK: Color = Color("241f1a")
+const COLOR_EMBER: Color = Color("e0662a")
+const COLOR_METAL: Color = Color("b8bcc4")
+const COLOR_DEBRIS_WOOD: Color = Color("6a4a2a")
+const COLOR_SHIELD: Color = Color("5a4a7a")
+const COLOR_SHIELD_LIGHT: Color = Color("7a6a9a")
+const COLOR_BANNER: Color = Color("8a2a2a")
+const COLOR_SAND_A: Color = Color("d9b979")
+const COLOR_SAND_B: Color = Color("d2b273")
+const COLOR_DUNE: Color = Color("b8945a")
+const COLOR_DUNE_DARK: Color = Color("9c7a48")
+const COLOR_RED_RIVER: Color = Color("8a1c1c")
+const COLOR_RED_RIVER_LIGHT: Color = Color("c8452e")
+const COLOR_BRIDGE: Color = Color("8a6038")
+const COLOR_BRIDGE_DARK: Color = Color("553a20")
+const COLOR_MAGIC_WALL: Color = Color("2e2438")
+const COLOR_MAGIC_WALL_DARK: Color = Color("1a1422")
+const COLOR_MAGIC_ROOF: Color = Color("4a3a5e")
+const COLOR_MAGIC_GLOW: Color = Color("c05ae0")
+const COLOR_MAGIC_CRYSTAL: Color = Color("e090ff")
 
 var _map: ExploreMapData
 ## 주인공(일행 맨 앞)의 발 위치 (맵 좌표).
@@ -295,7 +339,7 @@ func _draw() -> void:
 			if _map.is_water(cell):
 				_draw_water(rect, x, y)
 			else:
-				draw_rect(rect, COLOR_GROUND_A if (x + y) % 2 == 0 else COLOR_GROUND_B)
+				_draw_terrain(cell, rect)
 				draw_rect(rect, COLOR_GRID, false, 1.0)
 	for wall: Vector2i in [_map.first_wall, _map.last_wall]:
 		_draw_defense_place(_map.get_wall_origin(wall), _map.place_scale)
@@ -321,13 +365,249 @@ func _draw() -> void:
 	_draw_party()
 
 
-func _draw_water(rect: Rect2, x: int, y: int) -> void:
-	draw_rect(rect, COLOR_WATER)
+## 칸마다 정해진 0~65535 사이의 수 (같은 칸은 늘 같은 모습으로 그린다).
+func _cell_hash(x: int, y: int, salt: int = 0) -> int:
+	var h: int = (x * 73856093) ^ (y * 19349663) ^ (salt * 83492791)
+	h = (h ^ (h >> 13)) * 1274126177
+	return (h ^ (h >> 16)) & 0xffff
+
+
+## 지역에 따라 다른 땅 색: [밝은 칸, 어두운 칸].
+func _ground_colors(region: int) -> Array[Color]:
+	var pair: Array = TERRAIN_GROUND[clampi(region, 0, TERRAIN_GROUND.size() - 1)]
+	var colors: Array[Color] = [pair[0], pair[1]]
+	return colors
+
+
+## 칸 하나의 지형을 그린다. 지역(0 헬그림, 1 잃어버린 수도, 2 메르카나의 숲)에 따라 색이 다르다.
+func _draw_terrain(cell: Vector2i, rect: Rect2) -> void:
+	var x: int = cell.x
+	var y: int = cell.y
+	var region: int = _map.region_at(cell)
+	var terrain: int = _map.terrain_at(cell)
+	var ground: Array[Color] = _ground_colors(region)
+	var base: Color = ground[0] if (x + y) % 2 == 0 else ground[1]
+	var p: Vector2 = rect.position
+	var h: int = _cell_hash(x, y)
+	match terrain:
+		ExploreMapData.Terrain.LAKE:
+			_draw_water(rect, x, y)
+		ExploreMapData.Terrain.RED_RIVER:
+			_draw_water(rect, x, y, COLOR_RED_RIVER, COLOR_RED_RIVER_LIGHT)
+		ExploreMapData.Terrain.BRIDGE:
+			_draw_water(rect, x, y, COLOR_RED_RIVER, COLOR_RED_RIVER_LIGHT)
+			var vertical: bool = _is_bridge_vertical(cell)
+			for i: int in 4:
+				if vertical:
+					draw_rect(Rect2(p + Vector2(4, i * 8 + 1), Vector2(24, 6)), COLOR_BRIDGE)
+					draw_rect(Rect2(p + Vector2(4, i * 8 + 6), Vector2(24, 1)), COLOR_BRIDGE_DARK)
+				else:
+					draw_rect(Rect2(p + Vector2(i * 8 + 1, 4), Vector2(6, 24)), COLOR_BRIDGE)
+					draw_rect(Rect2(p + Vector2(i * 8 + 6, 4), Vector2(1, 24)), COLOR_BRIDGE_DARK)
+			if vertical:
+				draw_rect(Rect2(p + Vector2(3, 0), Vector2(2, 32)), COLOR_BRIDGE_DARK)
+				draw_rect(Rect2(p + Vector2(27, 0), Vector2(2, 32)), COLOR_BRIDGE_DARK)
+			else:
+				draw_rect(Rect2(p + Vector2(0, 3), Vector2(32, 2)), COLOR_BRIDGE_DARK)
+				draw_rect(Rect2(p + Vector2(0, 27), Vector2(32, 2)), COLOR_BRIDGE_DARK)
+		ExploreMapData.Terrain.FOREST:
+			draw_rect(rect, COLOR_FOREST_FLOOR if region == 2 else base.darkened(0.15))
+			_draw_cell_trees(p, h, region)
+		ExploreMapData.Terrain.ROCK:
+			draw_rect(rect, base)
+			_draw_boulder(p, h, COLOR_RED_ROCK if region == 0 else COLOR_ROCK,
+					COLOR_RED_ROCK_DARK if region == 0 else COLOR_ROCK_DARK)
+		ExploreMapData.Terrain.CAVE:
+			draw_rect(rect, base)
+			draw_rect(Rect2(p + Vector2(1, 4), Vector2(30, 27)), COLOR_ROCK_DARK)
+			draw_rect(Rect2(p + Vector2(3, 2), Vector2(26, 28)), COLOR_ROCK)
+			draw_rect(Rect2(p + Vector2(6, 4), Vector2(12, 4)), COLOR_ROCK_LIGHT)
+			# 입구: 아래가 열린 검은 굴
+			draw_rect(Rect2(p + Vector2(9, 13), Vector2(14, 19)), COLOR_CAVE)
+			draw_rect(Rect2(p + Vector2(11, 10), Vector2(10, 3)), COLOR_CAVE)
+			draw_rect(Rect2(p + Vector2(8, 30), Vector2(16, 2)), COLOR_ROCK_DARK)
+		ExploreMapData.Terrain.ROAD:
+			draw_rect(rect, COLOR_ROAD)
+			for i: int in 3:
+				var dot: int = _cell_hash(x, y, i + 1)
+				draw_rect(Rect2(p + Vector2(dot % 28 + 2, (dot >> 5) % 28 + 2), Vector2(2, 1)), COLOR_ROAD_DARK)
+		ExploreMapData.Terrain.PAVED:
+			var stone: Color = COLOR_PAVED_DARKLAND if region == 0 else COLOR_PAVED
+			draw_rect(rect, stone)
+			var line: Color = stone.darkened(0.25)
+			draw_rect(Rect2(p + Vector2(0, 15), Vector2(32, 1)), line)
+			draw_rect(Rect2(p + Vector2(0, 31), Vector2(32, 1)), line)
+			draw_rect(Rect2(p + Vector2(10 + (y % 2) * 8, 0), Vector2(1, 15)), line)
+			draw_rect(Rect2(p + Vector2(2 + (y % 2) * 8, 16), Vector2(1, 15)), line)
+			draw_rect(Rect2(p + Vector2(26 - (y % 2) * 8, 16), Vector2(1, 15)), line)
+			if h % 3 == 0:
+				# 금 간 돌
+				draw_rect(Rect2(p + Vector2(h % 20 + 4, 5), Vector2(5, 1)), line)
+				draw_rect(Rect2(p + Vector2(h % 20 + 8, 6), Vector2(1, 4)), line)
+			if region == 0 and h % 7 == 0:
+				draw_rect(Rect2(p + Vector2(14, 21), Vector2(4, 4)), Color(COLOR_MAGIC_GLOW, 0.5 + 0.3 * sin(_time * 2.0 + x)))
+		ExploreMapData.Terrain.RUIN:
+			draw_rect(rect, COLOR_RUIN_FLOOR)
+			_draw_ruin(p, h)
+		ExploreMapData.Terrain.WALL_RUIN:
+			draw_rect(rect, base)
+			_draw_wall_ruin(p, h)
+		ExploreMapData.Terrain.SCORCHED:
+			draw_rect(rect, COLOR_SCORCHED)
+			for i: int in 4:
+				var dot: int = _cell_hash(x, y, i + 7)
+				draw_rect(Rect2(p + Vector2(dot % 26 + 3, (dot >> 5) % 26 + 3), Vector2(3, 2)), COLOR_SCORCHED_DARK)
+			if h % 5 == 0:
+				draw_rect(Rect2(p + Vector2(h % 24 + 4, 20), Vector2(2, 2)), Color(COLOR_EMBER, 0.4 + 0.4 * sin(_time * 3.0 + y)))
+		ExploreMapData.Terrain.DEBRIS:
+			draw_rect(rect, base.lerp(COLOR_SCORCHED, 0.35))
+			_draw_debris(p, h)
+		ExploreMapData.Terrain.SAND:
+			draw_rect(rect, COLOR_SAND_A if (x + y) % 2 == 0 else COLOR_SAND_B)
+			if h % 4 == 0:
+				draw_rect(Rect2(p + Vector2(h % 24 + 2, (h >> 4) % 24 + 4), Vector2(6, 1)), COLOR_DUNE)
+		ExploreMapData.Terrain.DUNE:
+			draw_rect(rect, COLOR_SAND_A)
+			for row: int in 3:
+				var offset: int = (x * 5 + row * 11) % 10
+				draw_rect(Rect2(p + Vector2(offset, row * 10 + 6), Vector2(18, 2)), COLOR_DUNE)
+				draw_rect(Rect2(p + Vector2(offset + 2, row * 10 + 8), Vector2(14, 1)), COLOR_DUNE_DARK)
+		ExploreMapData.Terrain.MAGIC:
+			draw_rect(rect, COLOR_PAVED_DARKLAND)
+			_draw_magic_building(cell, p)
+		_:
+			draw_rect(rect, base)
+			if h % 6 == 0:
+				# 풀 포기 (헬그림은 마른 땅의 돌 부스러기)
+				var tuft: Color = base.darkened(0.2) if region != 0 else COLOR_RED_ROCK_DARK
+				draw_rect(Rect2(p + Vector2(h % 24 + 3, (h >> 5) % 22 + 6), Vector2(1, 3)), tuft)
+				draw_rect(Rect2(p + Vector2(h % 24 + 5, (h >> 5) % 22 + 5), Vector2(1, 4)), tuft)
+
+
+## 다리가 세로(위아래로 건넘)인지: 위나 아래에 다리나 땅이 이어지면 세로다.
+func _is_bridge_vertical(cell: Vector2i) -> bool:
+	var left: int = _map.terrain_at(cell + Vector2i.LEFT)
+	var right: int = _map.terrain_at(cell + Vector2i.RIGHT)
+	return left == ExploreMapData.Terrain.RED_RIVER or right == ExploreMapData.Terrain.RED_RIVER
+
+
+## 숲 칸: 나무 두세 그루 (칸마다 자리가 조금씩 다르다). 수도 쪽은 잎이 성긴 마른 나무.
+func _draw_cell_trees(p: Vector2, h: int, region: int) -> void:
+	var crown: Color = COLOR_TREE_CROWN if region == 2 else COLOR_DRY_CROWN
+	var light: Color = COLOR_TREE_CROWN_LIGHT if region == 2 else COLOR_DRY_CROWN_LIGHT
+	var spots: Array[Vector2] = [Vector2(2, 2), Vector2(16, 6), Vector2(6, 16), Vector2(18, 18)]
+	var count: int = 2 + h % 2
+	for i: int in count:
+		var spot: Vector2 = spots[(h >> (i * 2) + i) % spots.size()] if i > 0 else spots[h % spots.size()]
+		var q: Vector2 = p + spot
+		draw_rect(Rect2(q + Vector2(5, 10), Vector2(2, 4)), COLOR_TREE_TRUNK)
+		draw_rect(Rect2(q + Vector2(0, 2), Vector2(12, 9)), crown)
+		draw_rect(Rect2(q + Vector2(2, 0), Vector2(8, 2)), crown)
+		draw_rect(Rect2(q + Vector2(2, 2), Vector2(4, 3)), light)
+		draw_rect(Rect2(q + Vector2(0, 10), Vector2(12, 1)), crown.darkened(0.3))
+
+
+func _draw_boulder(p: Vector2, h: int, color: Color, dark: Color) -> void:
+	var shift: float = float(h % 5) - 2.0
+	draw_rect(Rect2(p + Vector2(3 + shift, 9), Vector2(26, 20)), dark)
+	draw_rect(Rect2(p + Vector2(5 + shift, 6), Vector2(22, 20)), color)
+	draw_rect(Rect2(p + Vector2(8 + shift, 4), Vector2(14, 3)), color)
+	draw_rect(Rect2(p + Vector2(8 + shift, 7), Vector2(8, 3)), color.lightened(0.25))
+	draw_rect(Rect2(p + Vector2(18 + shift, 14), Vector2(1, 6)), dark)
+	if h % 3 == 0:
+		# 작은 돌 하나 더
+		draw_rect(Rect2(p + Vector2(24, 24), Vector2(6, 5)), color)
+		draw_rect(Rect2(p + Vector2(24, 28), Vector2(6, 2)), dark)
+
+
+## 무너진 건물: 벽 조각 두세 개와 떨어진 돌, 부러진 들보.
+func _draw_ruin(p: Vector2, h: int) -> void:
+	var tall: int = 10 + h % 8
+	draw_rect(Rect2(p + Vector2(1, 32 - tall - 4), Vector2(9, tall)), COLOR_RUIN_WALL)
+	draw_rect(Rect2(p + Vector2(1, 32 - tall - 4), Vector2(9, 2)), COLOR_RUIN_WALL_LIGHT)
+	draw_rect(Rect2(p + Vector2(1, 28), Vector2(30, 3)), COLOR_RUIN_WALL_DARK)
+	var tall2: int = 6 + (h >> 3) % 10
+	draw_rect(Rect2(p + Vector2(20, 32 - tall2 - 4), Vector2(10, tall2)), COLOR_RUIN_WALL)
+	draw_rect(Rect2(p + Vector2(20, 32 - tall2 - 4), Vector2(10, 2)), COLOR_RUIN_WALL_LIGHT)
+	draw_rect(Rect2(p + Vector2(12, 22), Vector2(5, 4)), COLOR_RUIN_WALL)
+	if h % 2 == 0:
+		# 부러진 들보 (불탄 나무)
+		draw_rect(Rect2(p + Vector2(8, 10), Vector2(16, 2)), COLOR_SCORCHED_DARK)
+		draw_rect(Rect2(p + Vector2(10, 12), Vector2(2, 2)), COLOR_SCORCHED_DARK)
+
+
+## 무너진 성벽: 성가퀴가 군데군데 빠진 돌벽.
+func _draw_wall_ruin(p: Vector2, h: int) -> void:
+	var top: int = 6 + h % 6
+	draw_rect(Rect2(p + Vector2(0, top), Vector2(32, 30 - top)), COLOR_WALL_EDGE)
+	draw_rect(Rect2(p + Vector2(0, top + 2), Vector2(32, 24 - top)), COLOR_WALL_WALK)
+	for i: int in 3:
+		if (h >> i) % 3 != 0:
+			draw_rect(Rect2(p + Vector2(i * 11 + 1, top - 4), Vector2(8, 4)), COLOR_WALL_MERLON)
+	draw_rect(Rect2(p + Vector2(0, top + 12), Vector2(32, 1)), COLOR_WALL_LINE)
+	draw_rect(Rect2(p + Vector2(h % 20 + 4, top + 3), Vector2(1, 8)), COLOR_WALL_LINE)
+	# 무너져 내린 돌
+	draw_rect(Rect2(p + Vector2(h % 22 + 2, 27), Vector2(5, 3)), COLOR_WALL_MERLON)
+	draw_rect(Rect2(p + Vector2((h >> 4) % 22 + 6, 28), Vector2(4, 3)), COLOR_WALL_EDGE)
+
+
+## 전쟁 흔적: 꽂힌 칼, 부러진 창, 깨진 방패, 찢긴 깃발.
+func _draw_debris(p: Vector2, h: int) -> void:
+	match h % 4:
+		0:
+			draw_rect(Rect2(p + Vector2(15, 8), Vector2(2, 16)), COLOR_METAL)
+			draw_rect(Rect2(p + Vector2(11, 12), Vector2(10, 2)), COLOR_DEBRIS_WOOD)
+			draw_rect(Rect2(p + Vector2(15, 6), Vector2(2, 2)), COLOR_DEBRIS_WOOD)
+		1:
+			draw_rect(Rect2(p + Vector2(4, 20), Vector2(20, 2)), COLOR_DEBRIS_WOOD)
+			draw_rect(Rect2(p + Vector2(24, 19), Vector2(4, 4)), COLOR_METAL)
+		2:
+			draw_rect(Rect2(p + Vector2(9, 14), Vector2(12, 12)), COLOR_SHIELD)
+			draw_rect(Rect2(p + Vector2(11, 16), Vector2(8, 8)), COLOR_SHIELD_LIGHT)
+			draw_rect(Rect2(p + Vector2(15, 14), Vector2(2, 12)), COLOR_SCORCHED_DARK)
+		_:
+			draw_rect(Rect2(p + Vector2(10, 4), Vector2(2, 22)), COLOR_DEBRIS_WOOD)
+			draw_rect(Rect2(p + Vector2(12, 5), Vector2(10, 6)), COLOR_BANNER)
+			draw_rect(Rect2(p + Vector2(18, 11), Vector2(4, 3)), COLOR_BANNER)
+	if (h >> 6) % 2 == 0:
+		draw_rect(Rect2(p + Vector2((h >> 3) % 24 + 3, 27), Vector2(4, 2)), COLOR_METAL.darkened(0.3))
+
+
+## 마법 건물: 검은 돌탑과 위의 빛나는 수정. 이어진 건물 칸은 한 덩어리로 보이게 벽 테두리를 바깥쪽에만 그린다.
+func _draw_magic_building(cell: Vector2i, p: Vector2) -> void:
+	var magic: int = ExploreMapData.Terrain.MAGIC
+	draw_rect(Rect2(p, Vector2(32, 32)), COLOR_MAGIC_WALL)
+	var up: bool = _map.terrain_at(cell + Vector2i.UP) == magic
+	var down: bool = _map.terrain_at(cell + Vector2i.DOWN) == magic
+	var left: bool = _map.terrain_at(cell + Vector2i.LEFT) == magic
+	var right: bool = _map.terrain_at(cell + Vector2i.RIGHT) == magic
+	if not up:
+		draw_rect(Rect2(p, Vector2(32, 4)), COLOR_MAGIC_ROOF)
+	if not down:
+		draw_rect(Rect2(p + Vector2(0, 26), Vector2(32, 6)), COLOR_MAGIC_WALL_DARK)
+		# 문
+		if (cell.x + cell.y) % 2 == 0:
+			draw_rect(Rect2(p + Vector2(12, 18), Vector2(8, 14)), COLOR_CAVE)
+	if not left:
+		draw_rect(Rect2(p, Vector2(3, 32)), COLOR_MAGIC_WALL_DARK)
+	if not right:
+		draw_rect(Rect2(p + Vector2(29, 0), Vector2(3, 32)), COLOR_MAGIC_WALL_DARK)
+	# 빛나는 무늬와 수정
+	var glow: float = 0.55 + 0.35 * sin(_time * 2.2 + cell.x * 0.7 + cell.y * 0.4)
+	draw_rect(Rect2(p + Vector2(8, 10), Vector2(2, 6)), Color(COLOR_MAGIC_GLOW, glow))
+	draw_rect(Rect2(p + Vector2(22, 10), Vector2(2, 6)), Color(COLOR_MAGIC_GLOW, glow))
+	if not up and not left:
+		draw_rect(Rect2(p + Vector2(4, -8), Vector2(6, 10)), COLOR_MAGIC_WALL)
+		draw_rect(Rect2(p + Vector2(5, -14), Vector2(4, 6)), Color(COLOR_MAGIC_CRYSTAL, 0.6 + 0.4 * glow))
+
+
+func _draw_water(rect: Rect2, x: int, y: int, color: Color = COLOR_WATER, light: Color = COLOR_WATER_LIGHT) -> void:
+	draw_rect(rect, color)
 	# 물결: 칸마다 조금씩 어긋나게 짧은 밝은 줄 두 개가 천천히 흐른다.
 	var shift: float = fposmod(_time * 6.0 + (x * 7 + y * 3), rect.size.x)
 	for row: float in [0.3, 0.7]:
 		var line_x: float = rect.position.x + fposmod(shift + row * 13.0, rect.size.x - 10.0)
-		draw_rect(Rect2(line_x, rect.position.y + rect.size.y * row, 10.0, 1.0), COLOR_WATER_LIGHT)
+		draw_rect(Rect2(line_x, rect.position.y + rect.size.y * row, 10.0, 1.0), light)
 
 
 ## 첫 성채의 디펜스 장소: 디펜스 화면과 같은 숲, 들판, 성벽, 사다리를 scale배로 그린다.
@@ -435,8 +715,8 @@ func _draw_steps() -> void:
 		if GameState.entity_toward(direction) != null:
 			# 영웅·NPC 칸은 테두리 대신 머리 위 말풍선 표시로 보인다.
 			continue
-		if _map.is_water(cell) and GameState.is_revealed(cell):
-			continue  # 강은 보이는 그대로 막혀 있다
+		if _map.is_blocked(cell) and GameState.is_revealed(cell):
+			continue  # 강·바위 등은 보이는 그대로 막혀 있다
 		var color: Color = COLOR_STEP_FREE
 		if not GameState.can_enter(cell):
 			color = COLOR_STEP_BLOCKED

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ExploreMapData" load_steps=21 format=3]
+[gd_resource type="Resource" script_class="ExploreMapData" load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/explore_map_data.gd" id="1_map"]
 [ext_resource type="Script" path="res://scripts/explore_entity.gd" id="2_entity"]
@@ -16,11 +16,12 @@
 [ext_resource type="Resource" path="res://data/battle/explore_goblin_archers.tres" id="14_goblin_archers"]
 [ext_resource type="Resource" path="res://data/battle/explore_big_slime_pack.tres" id="15_big_slime"]
 [ext_resource type="Resource" path="res://data/battle/explore_ogre_band.tres" id="16_ogre_band"]
+[ext_resource type="Texture2D" path="res://data/explore/prologue_terrain.png" id="17_terrain"]
 
 [sub_resource type="Resource" id="Entity_merlin"]
 script = ExtResource("2_entity")
 kind = 0
-cell = Vector2i(79, 4)
+cell = Vector2i(79, 154)
 hero = ExtResource("3_merlin")
 dialogue = "res://data/dialogue/merlin_first_meet.json"
 quest = ExtResource("4_quest")
@@ -29,7 +30,7 @@ joins_party = true
 [sub_resource type="Resource" id="Entity_source_first"]
 script = ExtResource("2_entity")
 kind = 2
-cell = Vector2i(68, 8)
+cell = Vector2i(68, 158)
 npc_name = "첫 웨이브 몬스터의 근원지"
 dialogue = "res://data/dialogue/source1_statue.json"
 statue_monster = ExtResource("5_monster_a")
@@ -39,89 +40,92 @@ active_after_round = 1
 [sub_resource type="Resource" id="Entity_source_retreat"]
 script = ExtResource("2_entity")
 kind = 2
-cell = Vector2i(105, 105)
+cell = Vector2i(105, 430)
 npc_name = "최후의 성채 근처의 근원지"
 guard_battle = ExtResource("8_stage1_guard")
 
 [sub_resource type="Resource" id="Encounter_stage1_source"]
 script = ExtResource("6_encounter")
-area = Rect2i(102, 108, 8, 4)
+area = Rect2i(102, 433, 8, 4)
 battle = ExtResource("7_stage1_battle")
 
 [sub_resource type="Resource" id="Entity_source_second"]
 script = ExtResource("2_entity")
 kind = 2
-cell = Vector2i(120, 103)
+cell = Vector2i(120, 428)
 npc_name = "최후의 성채 동쪽의 근원지"
 guard_battle = ExtResource("9_stage2_guard")
 
 [sub_resource type="Resource" id="Encounter_west"]
 script = ExtResource("6_encounter")
-area = Rect2i(91, 108, 6, 5)
+area = Rect2i(91, 433, 6, 5)
 battle = ExtResource("10_slime_pack")
 
 [sub_resource type="Resource" id="Encounter_north"]
 script = ExtResource("6_encounter")
-area = Rect2i(98, 97, 8, 4)
+area = Rect2i(98, 422, 8, 4)
 battle = ExtResource("10_slime_pack")
 
 [sub_resource type="Resource" id="Encounter_east"]
 script = ExtResource("6_encounter")
-area = Rect2i(113, 106, 6, 4)
+area = Rect2i(113, 431, 6, 4)
 battle = ExtResource("10_slime_pack")
 
 [sub_resource type="Resource" id="Entity_sign_east"]
 script = ExtResource("2_entity")
 kind = 3
-cell = Vector2i(110, 113)
+cell = Vector2i(110, 438)
 npc_name = "팻말"
 dialogue = "res://data/dialogue/sign_east_source.json"
 
 [sub_resource type="Resource" id="Entity_sign_west"]
 script = ExtResource("2_entity")
 kind = 3
-cell = Vector2i(99, 113)
+cell = Vector2i(99, 438)
 npc_name = "팻말"
 dialogue = "res://data/dialogue/sign_west_monsters.json"
 
 [sub_resource type="Resource" id="Encounter_far_west"]
 script = ExtResource("6_encounter")
-area = Rect2i(84, 110, 6, 5)
+area = Rect2i(84, 435, 6, 5)
 battle = ExtResource("13_goblin_pack")
 
 [sub_resource type="Resource" id="Encounter_far_east"]
 script = ExtResource("6_encounter")
-area = Rect2i(122, 110, 6, 5)
+area = Rect2i(122, 435, 6, 5)
 battle = ExtResource("14_goblin_archers")
 
 [sub_resource type="Resource" id="Encounter_far_north"]
 script = ExtResource("6_encounter")
-area = Rect2i(106, 92, 8, 4)
+area = Rect2i(106, 417, 8, 4)
 battle = ExtResource("15_big_slime")
 
 [sub_resource type="Resource" id="Encounter_north_east"]
 script = ExtResource("6_encounter")
-area = Rect2i(118, 95, 6, 4)
+area = Rect2i(118, 420, 6, 4)
 battle = ExtResource("16_ogre_band")
 
 [resource]
 script = ExtResource("1_map")
 width = 220
-height = 124
+height = 450
 cell_size = 32
 place_scale = 0.625
-water = Array[Rect2i]([Rect2i(78, 5, 1, 5), Rect2i(80, 5, 1, 5), Rect2i(79, 9, 1, 1)])
+water = Array[Rect2i]([Rect2i(78, 155, 1, 5), Rect2i(80, 155, 1, 5), Rect2i(79, 159, 1, 1)])
+terrain_image = ExtResource("17_terrain")
+region_names = Array[String](["헬그림", "잃어버린 수도", "메르카나의 숲"])
+region_height = 150
 reveal_radius = 1
-tutorial_start = Vector2i(79, 8)
+tutorial_start = Vector2i(79, 158)
 tutorial_fog_clears = 11
-first_wall = Vector2i(69, 24)
-last_wall = Vector2i(104, 119)
-first_wall_back = Vector2i(69, 26)
-retreat_waypoints = Array[Vector2i]([Vector2i(69, 26), Vector2i(69, 40), Vector2i(78, 40), Vector2i(78, 55), Vector2i(87, 55), Vector2i(87, 70), Vector2i(96, 70), Vector2i(96, 85), Vector2i(104, 85), Vector2i(104, 119)])
-retreat_stop = Vector2i(104, 105)
-travel_stop = Vector2i(69, 8)
-retreat_dropoffs = Array[Vector2i]([Vector2i(78, 40), Vector2i(87, 55), Vector2i(96, 70)])
+first_wall = Vector2i(69, 174)
+last_wall = Vector2i(104, 444)
+first_wall_back = Vector2i(69, 176)
+retreat_waypoints = Array[Vector2i]([Vector2i(69, 176), Vector2i(69, 220), Vector2i(78, 220), Vector2i(78, 270), Vector2i(87, 270), Vector2i(87, 330), Vector2i(96, 330), Vector2i(96, 390), Vector2i(104, 390), Vector2i(104, 444)])
+retreat_stop = Vector2i(104, 430)
+travel_stop = Vector2i(69, 158)
+retreat_dropoffs = Array[Vector2i]([Vector2i(78, 220), Vector2i(87, 270), Vector2i(96, 330)])
 entities = Array[ExtResource("2_entity")]([SubResource("Entity_merlin"), SubResource("Entity_source_first"), SubResource("Entity_source_retreat"), SubResource("Entity_source_second"), SubResource("Entity_sign_east"), SubResource("Entity_sign_west")])
 encounters = Array[ExtResource("6_encounter")]([SubResource("Encounter_stage1_source"), SubResource("Encounter_west"), SubResource("Encounter_north"), SubResource("Encounter_east"), SubResource("Encounter_far_west"), SubResource("Encounter_far_east"), SubResource("Encounter_far_north"), SubResource("Encounter_north_east")])
 placed_items = Array[ExtResource("12_item_script")]([ExtResource("11_lich_staff")])
-placed_item_cells = Array[Vector2i]([Vector2i(86, 3)])
+placed_item_cells = Array[Vector2i]([Vector2i(86, 153)])
