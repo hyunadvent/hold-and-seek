@@ -64,6 +64,8 @@ var _buffs: Array[BuffState] = []
 var _monsters: Array[Monster] = []
 ## 근접 공격 연출: [중심, 반지름, 남은 시간]
 var _melee_flashes: Array[Array] = []
+## 직사각형 근접 공격 연출: [범위 Rect2, 남은 시간]
+var _rect_flashes: Array[Array] = []
 var _time: float = 0.0
 
 
@@ -281,6 +283,9 @@ func _process(delta: float) -> void:
 	for flash: Array in _melee_flashes:
 		flash[2] -= delta
 	_melee_flashes = _melee_flashes.filter(func(flash: Array) -> bool: return flash[2] > 0.0)
+	for flash: Array in _rect_flashes:
+		flash[1] -= delta
+	_rect_flashes = _rect_flashes.filter(func(flash: Array) -> bool: return flash[1] > 0.0)
 	if active:
 		_update_attacks(delta)
 	queue_redraw()
@@ -373,10 +378,25 @@ func _update_attacks(delta: float) -> void:
 			state.attack_timer = 0.0
 
 
+## 직사각형 근접 공격: origin에서 facing으로 뻗은 직사각형 안의 몬스터를 모두 친다. 하나라도 맞으면 true.
+func _rect_attack(origin: Vector2, facing: Vector2, attack: BasicAttackData, damage: float) -> bool:
+	var hit: bool = false
+	for monster: Monster in _monsters.duplicate():
+		if attack.rect_hits(origin, facing, monster.get_center(), monster.get_radius()):
+			monster.take_damage(damage, attack.element, false)
+			hit = true
+	if hit:
+		_rect_flashes.append([attack.get_rect_px(origin, facing), MELEE_FLASH_TIME])
+	return hit
+
+
 func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 	var origin: Vector2 = get_front_point(hero_index)
 	var reach: float = Units.to_px(attack.attack_range)
 	var damage: float = get_basic_damage(hero_index) * get_attack_multiplier(hero_index)
+	if attack.is_rect():
+		# 바라보는 방향(디펜스에서는 위, 몬스터 쪽)으로 뻗은 직사각형 안의 몬스터를 모두 친다.
+		return _rect_attack(origin, Vector2.UP, attack, damage)
 	if attack.kind == BasicAttackData.Kind.MELEE:
 		# 앞쪽 반원(지름 = 범위) 안의 몬스터를 모두 친다.
 		# 전장에 내려가 있으면 몬스터가 옆에서도 붙으므로 몸 가운데를 기준으로 한다.
@@ -440,6 +460,9 @@ func _draw() -> void:
 	for flash: Array in _melee_flashes:
 		var alpha: float = float(flash[2]) / MELEE_FLASH_TIME
 		draw_arc(flash[0], flash[1], PI, TAU, 16, Color(1.0, 1.0, 1.0, alpha * 0.8), 1.0)
+	for flash: Array in _rect_flashes:
+		var rect_alpha: float = float(flash[1]) / MELEE_FLASH_TIME
+		draw_rect(flash[0], Color(1.0, 1.0, 1.0, rect_alpha * 0.8), false, 1.0)
 
 
 func _is_buffed(hero_index: int) -> bool:

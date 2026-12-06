@@ -100,7 +100,11 @@ func _process(delta: float) -> void:
 		var reach: float = _reach(attack) + target.get_radius()
 		var front: Vector2 = get_front_point(i)
 		var center: Vector2 = target.get_center()
-		if front.distance_to(center) > reach * (RANGED_STOP if attack.kind == BasicAttackData.Kind.RANGED else 0.95):
+		# 직사각형 근접은 몬스터가 직사각형 안에 들어올 때까지 다가간다 (폭이 좁아 거리만으로는 안 맞을 수 있다).
+		var too_far: bool = front.distance_to(center) > reach * (RANGED_STOP if attack.kind == BasicAttackData.Kind.RANGED else 0.95)
+		if attack.is_rect():
+			too_far = not attack.rect_hits(front, Vector2.RIGHT, center, target.get_radius())
+		if too_far:
 			var speed: float = move_speed_px
 			if attack.kind == BasicAttackData.Kind.RANGED:
 				# 원거리는 줄을 지키며 앞으로만 가고, 근접 영웅보다 앞서지 않는다 (뒤에서 쏜다).
@@ -150,6 +154,9 @@ func _closest_monster(hero_index: int) -> Monster:
 func _attack(hero_index: int, attack: BasicAttackData) -> bool:
 	var front: Vector2 = get_front_point(hero_index)
 	var damage: float = get_basic_damage(hero_index) * get_attack_multiplier(hero_index)
+	if attack.is_rect():
+		# 바라보는 방향(오른쪽, 몬스터 쪽)으로 뻗은 직사각형 안의 몬스터를 모두 친다.
+		return _rect_attack(front, Vector2.RIGHT, attack, damage)
 	if attack.kind == BasicAttackData.Kind.MELEE:
 		# 앞쪽 범위(지름 = area) 안의 몬스터를 모두 친다.
 		var reach: float = _reach(attack)
