@@ -85,6 +85,8 @@ func _ready() -> void:
 	if GameState.in_game and GameState.get_defense_config() != null:
 		# 이번 디펜스의 설정 (최후의 성채: 스테이지 1).
 		config = GameState.get_defense_config()
+	# 첫 성채(잃어버린 수도의 튜토리얼 성채)는 낡고 부서진 성벽으로 그린다.
+	_battlefield.ruined_fortress = GameState.in_game and not GameState.run.at_last_wall
 	if use_party:
 		config = config.duplicate()
 		config.heroes = GameState.run.party.duplicate()

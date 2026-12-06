@@ -17,6 +17,9 @@
 //   성문 탑  (128, 92) 28x40  남쪽 성문 양옆의 작은 탑.
 //   성       (0, 160) 288x184 안뜰 가운데의 성 (지붕, 앞면, 문, 앞쪽 둥근 탑 둘) [임시].
 //   무너진 성 (288, 160) 288x184 튜토리얼 성채의 낡고 부서진 성 (지붕 구멍, 무너진 탑, 금, 돌 더미) [임시].
+//   낡은 성벽 (344줄) 튜토리얼 성채의 낡고 부서진 성벽 조각들 [임시]: 흉벽 3장 (0/16/32), 통로 2장 (48/80), 안쪽 벽 2장 (112/128),
+//            서쪽 성벽 2장 (144/176), 동쪽 성벽 2장 (208/240), 남쪽 성벽 2장 (272/288), 모서리 탑 (304), 성문 탑 (352), 찢어진 깃발 (380).
+//   안뜰 물건 (410줄) [임시]: 수레, 물통, 누운 통, 물 여물통, 무기대, 나무 상자, 부서진 상자, 자루 더미, 건초 더미, 돌 더미 둘.
 // 사다리는 위에서 보면 성벽 위로 나온 꼭지 둘만 보인다: fortress_art.gd가 원으로 그린다.
 'use strict';
 const fs = require('fs');
@@ -25,7 +28,7 @@ const zlib = require('zlib');
 
 const OUT = path.join(__dirname, '../../assets/tiles/fortress/sheet.png');
 const W = 576;
-const H = 344;
+const H = 430;
 
 const hex = (s) => [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16), 255];
 const PALETTE = {
@@ -50,6 +53,12 @@ const PALETTE = {
 	C: hex('b83c3c'), // 깃발 천 [임시]
 	c: hex('7a2430'), // 깃발 그늘
 	Q: hex('ffe047'), // 깃발 무늬
+	b: hex('4a7fb5'), // 물 [임시]
+	w: hex('8fc0e0'), // 물 반짝임 [임시]
+	s: hex('d9c59a'), // 자루 [임시]
+	S: hex('a8905f'), // 자루 그늘 [임시]
+	h: hex('e0c060'), // 건초 [임시]
+	H: hex('b08a36'), // 건초 그늘 [임시]
 };
 
 const img = Array.from({ length: H }, () => Array(W).fill('.'));
@@ -473,6 +482,304 @@ towerTop(128, 92, 28, 12, false);
 	rubble(196, 178, 5, 10);
 	rubble(100, 179, 4, 10);
 	rubble(30, 178, 3, 8);
+}
+
+// ---------- 낡고 부서진 성벽 (튜토리얼 성채) [임시] ----------
+// 멀쩡한 조각을 복사한 뒤 금, 떨어져 나간 돌, 이끼, 무너진 돌출부, 통로의 돌 부스러기를 만든다.
+// 같은 조각이 되풀이돼 보이지 않게 조각마다 2~3장을 만들고, fortress_art.gd가 칸마다 멀쩡한 것과 섞어 고른다.
+{
+	let rs = 91;
+	const rnd = () => { rs = (rs * 1103515245 + 12345) >>> 0; return (rs >>> 8) / 16777216; };
+	const ri = (n) => Math.floor(rnd() * n);
+	const g = (x, y) => (y >= 0 && y < H && x >= 0 && x < W ? img[y][x] : '.');
+	const stone = (ch) => ch === 'L' || ch === 'K' || ch === 'M' || ch === 'N';
+	const copy = (sx, sy, w, h, dx, dy, flip = false) => {
+		for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) img[dy + y][dx + x] = img[sy + y][sx + (flip ? w - 1 - x : x)];
+	};
+	// 금: 돌 위에 지그재그 테두리 선
+	const cracks = (x0, y0, w, h, n, len) => {
+		for (let k = 0; k < n; k++) {
+			let x = x0 + ri(w), y = y0 + ri(h);
+			const dir = rnd() < 0.5 ? -1 : 1;
+			for (let i = 0; i < len; i++) {
+				if (x < x0 || x >= x0 + w || y < y0 || y >= y0 + h) break;
+				if (stone(g(x, y))) at(x, y, 'O');
+				if (rnd() < 0.6) y += 1; else x += dir;
+			}
+		}
+	};
+	// 떨어져 나간 돌: 위 테두리 + 그늘
+	const chips = (x0, y0, w, h, n) => {
+		for (let k = 0; k < n; k++) {
+			const x = x0 + ri(Math.max(1, w - 3)), y = y0 + ri(Math.max(1, h - 2));
+			const cw = 2 + ri(2);
+			for (let dx = 0; dx < cw; dx++) {
+				if (stone(g(x + dx, y))) at(x + dx, y, 'O');
+				if (stone(g(x + dx, y + 1))) at(x + dx, y + 1, 'E');
+			}
+		}
+	};
+	// 이끼: 테두리·그늘 옆 돌에 몇 점씩
+	const moss = (x0, y0, w, h, rate) => {
+		for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+			const ch = g(x, y);
+			if (!(stone(ch) || ch === 'D' || ch === 'E')) continue;
+			const near = g(x, y + 1) === 'O' || g(x - 1, y) === 'O' || g(x + 1, y) === 'O';
+			if (near && rnd() < rate) at(x, y, 'G');
+		}
+	};
+	// 돌 부스러기 몇 개: 작은 돌(밝은 윗면)과 아래·오른쪽 그늘
+	const pebbles = (x0, y0, w, h, n) => {
+		for (let k = 0; k < n; k++) {
+			const x = x0 + ri(Math.max(1, w - 2)), y = y0 + ri(Math.max(1, h - 2));
+			const pw = 1 + ri(2);
+			for (let dx = 0; dx < pw; dx++) { at(x + dx, y, 'K'); at(x + dx, y + 1, 'O'); }
+			at(x + pw, y, 'O');
+		}
+	};
+	// 무너진 돌출부: 위에서부터 들쭉날쭉 깎여 낮아진 그늘진 돌 부스러기, 깎인 가장자리는 테두리 (투명으로 두면 디펜스 화면에서 뒤가 검게 보인다)
+	const breakTop = (x0, y0, w, depthMax) => {
+		const cut = [];
+		for (let x = 0; x < w; x++) cut.push(Math.max(0, Math.round(depthMax * (0.55 + 0.45 * Math.sin((x / w) * Math.PI)) - ri(2))));
+		for (let x = 0; x < w; x++) {
+			for (let y = 0; y < cut[x]; y++) at(x0 + x, y0 + y, (x + y) % 5 === 0 ? 'D' : 'E');
+			at(x0 + x, y0 + cut[x], 'O');
+			if (stone(g(x0 + x, y0 + cut[x] + 1))) at(x0 + x, y0 + cut[x] + 1, 'D');
+		}
+	};
+	// 왼쪽에서부터 깎기 (서쪽 성벽의 바깥 흉벽)
+	const breakLeft = (x0, y0, h, depthMax) => {
+		for (let y = 0; y < h; y++) {
+			const d = Math.max(0, Math.round(depthMax * (0.55 + 0.45 * Math.sin((y / h) * Math.PI)) - ri(2)));
+			for (let x = 0; x < d; x++) at(x0 + x, y0 + y, (x + y) % 5 === 0 ? 'D' : 'E');
+			at(x0 + d, y0 + y, 'O');
+		}
+	};
+
+	const R = 344;
+	// 흉벽 3장 (0,344) (16,344) (32,344): 1 = 돌출부가 무너짐, 2 = 금과 이끼, 3 = 돌출부 반쯤 무너짐 + 금
+	for (let i = 0; i < 3; i++) {
+		copy(0, 0, 16, 12, i * 16, R);
+		cracks(i * 16, R, 16, 12, 1 + (i === 1 ? 2 : 0), 6);
+		chips(i * 16, R + 1, 9, 6, 1);
+		moss(i * 16, R, 16, 12, 0.15);
+	}
+	breakTop(1, R, 8, 5);
+	breakTop(32 + 4, R, 6, 3);
+	pebbles(1, R + 7, 14, 4, 2);
+	// 통로 2장 (48,344) (80,344): 금, 깨진 판석, 이끼 낀 틈, 부스러기
+	for (let i = 0; i < 2; i++) {
+		const X = 48 + i * 32;
+		copy(16, 0, 32, 34, X, R);
+		cracks(X, R, 32, 34, 3 + i, 9);
+		chips(X, R, 32, 34, 3);
+		moss(X, R, 32, 34, 0.12);
+		pebbles(X, R, 32, 34, 3 + i * 2);
+	}
+	// 깨져 빠진 판석 하나 (어두운 구멍)
+	pebbles(84, R + 16, 10, 8, 4);
+	// 안쪽 벽 2장 (112,344) (128,344)
+	for (let i = 0; i < 2; i++) {
+		const X = 112 + i * 16;
+		copy(48, 0, 16, 10, X, R);
+		cracks(X, R + 2, 16, 8, 2, 6);
+		moss(X, R, 16, 10, 0.3);
+	}
+	box(118, R + 4, 4, 3, 'X'); frame(117, R + 3, 6, 5, 'O');
+	// 서쪽 성벽 2장 (144,344) (176,344), 동쪽은 좌우 뒤집기 (208,344) (240,344)
+	for (let i = 0; i < 2; i++) {
+		const X = 144 + i * 32;
+		copy(48, 92, 32, 16, X, R);
+		cracks(X, R, 32, 16, 2, 7);
+		chips(X + 8, R, 20, 16, 2);
+		moss(X, R, 32, 16, 0.14);
+		pebbles(X + 9, R, 18, 16, 2);
+	}
+	breakLeft(144, R + 1, 9, 5);
+	for (let i = 0; i < 2; i++) copy(144 + i * 32, R, 32, 16, 208 + i * 32, R, true);
+	// 남쪽 성벽 2장 (272,344) (288,344)
+	for (let i = 0; i < 2; i++) {
+		const X = 272 + i * 16;
+		copy(112, 92, 16, 66, X, R);
+		cracks(X, R + 4, 16, 62, 3, 8);
+		chips(X, R + 4, 16, 34, 2);
+		moss(X, R, 16, 66, 0.15);
+		pebbles(X, R + 5, 16, 30, 2);
+	}
+	breakTop(272 + 1, R + 38, 8, 4);
+	// 모서리 탑 (304,344): 흉벽 돌출부 두 곳이 무너지고 금·이끼·부스러기
+	copy(0, 92, 48, 58, 304, R);
+	cracks(304, R, 48, 58, 6, 9);
+	chips(304 + 6, R + 6, 36, 36, 5);
+	moss(304, R, 48, 58, 0.12);
+	pebbles(304 + 8, R + 8, 32, 32, 5);
+	breakTop(304 + 30, R, 12, 4);
+	breakLeft(304, R + 26, 12, 4);
+	// 성문 탑 (352,344)
+	copy(128, 92, 28, 40, 352, R);
+	cracks(352, R, 28, 40, 3, 7);
+	moss(352, R, 28, 40, 0.15);
+	pebbles(352 + 5, R + 5, 18, 18, 2);
+	breakTop(352 + 16, R, 9, 3);
+	// 찢어진 깃발 (380,344): 천에 구멍, 아래 끝이 찢겨 나갔다
+	copy(88, 0, 10, 22, 380, R);
+	for (let y = R + 13; y < R + 22; y++) for (let x = 381; x < 389; x++) {
+		const cut = R + 13 + ((x * 5) % 7);
+		if (y > cut) at(x, y, '.');
+		else if (y === cut && g(x, y) !== '.') at(x, y, 'O');
+	}
+	at(383, R + 7, 'O'); at(384, R + 7, 'O'); at(383, R + 8, '.'); at(385, R + 10, 'O');
+}
+
+// ---------- 안뜰 물건 (410줄) [임시] ----------
+// 위에서 비스듬히 본 모습 (윗면 + 앞면), 성과 같은 시점.
+//   수레 (0,410) 28x18, 물통 (28,410) 10x13, 누운 통 (38,410) 14x6, 물 여물통 (52,410) 24x9, 무기대 (76,410) 24x16,
+//   나무 상자 (100,410) 12x12, 부서진 상자 (112,410) 12x12, 자루 더미 (124,410) 16x10, 건초 더미 (140,410) 18x11,
+//   돌 더미 (158,410) 22x12, 작은 돌 더미 (180,410) 12x7
+{
+	const P = 410;
+	const g2 = (x, y) => (y >= 0 && y < H && x >= 0 && x < W ? img[y][x] : '.');
+	// 수레: 짐칸(판자), 바퀴 둘, 앞으로 나온 손잡이 둘. 짐칸에 자루 하나.
+	{
+		const x0 = 0, y0 = P;
+		box(x0 + 1, y0 + 1, 20, 12, 'W'); frame(x0, y0, 22, 14, 'O');
+		for (let x = x0 + 1; x < x0 + 21; x++) { at(x, y0 + 1, 'Y'); at(x, y0 + 5, 'V'); at(x, y0 + 9, 'V'); }
+		for (let y = y0 + 1; y < y0 + 13; y++) { at(x0 + 1, y, 'Y'); at(x0 + 20, y, 'V'); }
+		box(x0 + 1, y0 + 14, 20, 2, 'V'); for (let x = x0; x < x0 + 22; x++) at(x, y0 + 16, 'O'); at(x0, y0 + 14, 'O'); at(x0, y0 + 15, 'O'); at(x0 + 21, y0 + 14, 'O'); at(x0 + 21, y0 + 15, 'O');
+		for (const wx of [x0 + 2, x0 + 14]) { frame(wx, y0 + 12, 6, 6, 'O'); box(wx + 1, y0 + 13, 4, 4, 'V'); at(wx + 2, y0 + 14, 'W'); at(wx + 3, y0 + 15, 'W'); }
+		for (const sy of [y0 + 3, y0 + 9]) { for (let x = x0 + 22; x < x0 + 28; x++) { at(x, sy - 1, 'O'); at(x, sy, 'W'); at(x, sy + 1, 'O'); } at(x0 + 27, sy, 'O'); }
+		box(x0 + 5, y0 + 3, 7, 5, 's'); frame(x0 + 4, y0 + 2, 9, 7, 'O'); at(x0 + 6, y0 + 4, 'S'); at(x0 + 10, y0 + 6, 'S'); box(x0 + 5, y0 + 7, 7, 1, 'S');
+	}
+	// 물통 (물이 든 나무통)
+	put(28, P, [
+		'..OOOOOO..',
+		'.OYYYYYYO.',
+		'OYbbbbbbYO',
+		'OYbwbbbbYO',
+		'OYbbbbwbYO',
+		'.OYYYYYYO.',
+		'OOOOOOOOOO',
+		'OWWDWWWDWO',
+		'OWWDWWWDWO',
+		'ODDDDDDDDO',
+		'OWWDWWWDWO',
+		'OVVDVVVDVO',
+		'.OOOOOOOO.',
+	]);
+	// 누운 통
+	put(38, P, [
+		'.OOOOOOOOOOOO.',
+		'OYYWWDWWWWDWWO',
+		'OYYWWDWWWWDWWO',
+		'OYYWWDWWWWDWVO',
+		'OVYVVDVVVVDVVO',
+		'.OOOOOOOOOOOO.',
+	]);
+	// 물 여물통
+	put(52, P, [
+		'OOOOOOOOOOOOOOOOOOOOOOOO',
+		'OYYYYYYYYYYYYYYYYYYYYYYO',
+		'OYbbbbbbbbbbbbbbbbbbbbYO',
+		'OYbwwbbbbbbbbbbwbbbbbbYO',
+		'OYbbbbbbbbbbbbbbbbbbbbYO',
+		'OYYYYYYYYYYYYYYYYYYYYYYO',
+		'OWWWWWWWWWWWWWWWWWWWWWWO',
+		'OVWWWWWWWWWWWWWWWWWWWWVO',
+		'OOOOOOOOOOOOOOOOOOOOOOOO',
+	]);
+	// 무기대: 기둥 둘과 가로대, 창 셋과 검 둘을 세워 두었다
+	{
+		const x0 = 76, y0 = P;
+		for (const px of [x0 + 1, x0 + 21]) { for (let y = y0 + 4; y < y0 + 16; y++) { at(px - 1, y, 'O'); at(px, y, 'V'); at(px + 1, y, 'O'); } at(px, y0 + 3, 'O'); }
+		for (let x = x0 + 1; x < x0 + 22; x++) { at(x, y0 + 6, 'O'); at(x, y0 + 7, 'W'); at(x, y0 + 8, 'O'); at(x, y0 + 13, 'O'); at(x, y0 + 14, 'V'); at(x, y0 + 15, 'O'); }
+		const spear = (x) => {
+			at(x, y0, 'O'); at(x - 1, y0 + 1, 'O'); at(x, y0 + 1, 'L'); at(x + 1, y0 + 1, 'O'); at(x - 1, y0 + 2, 'O'); at(x, y0 + 2, 'K'); at(x + 1, y0 + 2, 'O');
+			for (let y = y0 + 3; y < y0 + 14; y++) { if (g2(x, y) !== 'O' || y === y0 + 3) at(x, y, 'V'); at(x + 1, y, 'O'); }
+		};
+		const sword = (x) => {
+			for (let y = y0 + 1; y < y0 + 10; y++) { at(x - 1, y, 'O'); at(x, y, 'L'); at(x + 1, y, 'O'); }
+			at(x, y0, 'O');
+			for (let dx = -2; dx <= 2; dx++) { at(x + dx, y0 + 9, 'O'); at(x + dx, y0 + 10, dx === 0 ? 'V' : 'Y'); at(x + dx, y0 + 11, 'O'); }
+			at(x, y0 + 12, 'V'); at(x - 1, y0 + 12, 'O'); at(x + 1, y0 + 12, 'O');
+		};
+		spear(x0 + 5); sword(x0 + 9); spear(x0 + 13); sword(x0 + 16); spear(x0 + 19);
+	}
+	// 나무 상자
+	put(100, P, [
+		'OOOOOOOOOOOO',
+		'OYYYYYYYYYYO',
+		'OYWWWWWWWWYO',
+		'OYVVVVVVVVYO',
+		'OYWWWWWWWWYO',
+		'OYYYYYYYYYYO',
+		'OOOOOOOOOOOO',
+		'OWVWWWWWWVWO',
+		'OWWVWWWWVWWO',
+		'OWWWVWWVWWWO',
+		'OVVVVVVVVVVO',
+		'OOOOOOOOOOOO',
+	]);
+	// 부서진 상자: 윗판이 빠져 속이 어둡고 판자 하나가 옆에 떨어졌다
+	put(112, P, [
+		'OOOOOOOO....',
+		'OYYYYYYO....',
+		'OYXXXXXOOOOO',
+		'OYXXVXXXXXYO',
+		'OYXXXXXXXXYO',
+		'OYYYYYYYYYYO',
+		'OOOOOOOOOOOO',
+		'OWVWWWWWOWWO',
+		'OWWVWWWO.OWO',
+		'OWWWVWWWOWWO',
+		'OVVVVVVVVVVO',
+		'OOOOOOOOOOOO',
+	]);
+	// 자루 더미
+	put(124, P, [
+		'.....OOOOO......',
+		'....OsssssO.....',
+		'..OOOsSssssOOO..',
+		'.OsssOsSsSOsssO.',
+		'OssssOOsSOssssSO',
+		'OsSsssOOOsssSsSO',
+		'OssSssSOsssssSSO',
+		'OSsssSSOSsssSSSO',
+		'.OSSSSO.OSSSSSO.',
+		'..OOOO...OOOOO..',
+	]);
+	// 건초 더미
+	put(140, P, [
+		'.....OOOOOOO......',
+		'...OOhhhhhhhOO....',
+		'..OhhHhhhhHhhhO...',
+		'.OhhhhhHhhhhhhhOO.',
+		'.OhHhhhhhhhHhhhhhO',
+		'OhhhhHhhhHhhhhHhhO',
+		'OhhhhhhhhhhhhhhhhO',
+		'OHhHhhHhhHhhHhhHhO',
+		'OHHHHHHHHHHHHHHHHO',
+		'.OHHHHHHHHHHHHHHO.',
+		'..OOOOOOOOOOOOOO..',
+	]);
+	// 돌 더미 (무너진 성벽 조각)
+	const pile = (x0, y0, w, h, n, seed) => {
+		let s = seed;
+		const r = () => { s = (s * 1103515245 + 12345) >>> 0; return (s >>> 8) / 16777216; };
+		for (let k = 0; k < n; k++) {
+			const t = k / n;
+			const bw = 3 + Math.floor(r() * 4), bh = 2 + Math.floor(r() * 2);
+			const cx = x0 + Math.floor(w / 2 + (r() - 0.5) * (w - bw - 2) * (1 - t * 0.5)) - Math.floor(bw / 2);
+			const cy = y0 + Math.floor((h - bh - 2) * (1 - t) * (0.6 + r() * 0.4)) + 1;
+			for (let dy = -1; dy <= bh; dy++) for (let dx = -1; dx <= bw; dx++) {
+				const x = cx + dx, y = cy + dy;
+				if (x < x0 || y < y0 || x >= x0 + w || y >= y0 + h) continue;
+				const edge = dy === -1 || dx === -1 || dy === bh || dx === bw;
+				at(x, y, edge ? 'O' : (dy === 0 ? 'K' : (dx === bw - 1 ? 'N' : 'M')));
+			}
+		}
+	};
+	pile(158, P, 22, 12, 11, 7);
+	pile(180, P, 12, 7, 6, 3);
 }
 
 const crcTable = new Uint32Array(256).map((_, n) => {

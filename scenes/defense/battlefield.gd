@@ -96,6 +96,8 @@ var _field_scale: float = 0.5
 ## 옮기려고 고른 영웅 (없으면 -1). 테두리와 사다리를 강조해서 그린다.
 var _move_selected: int = -1
 var _time: float = 0.0
+## 낡은 성채(튜토리얼 성채)에서 하는 디펜스면 성벽을 낡고 부서진 그림으로 그린다 (탐색 맵과 같게).
+var ruined_fortress: bool = false
 
 
 ## 성벽 위에 세울 영웅 수를 정한다 (1~5명).
@@ -361,7 +363,7 @@ func _update_on_wall(i: int, delta: float) -> void:
 func _draw() -> void:
 	FortressArt.draw_field(self)
 	FortressArt.draw_forest(self)
-	FortressArt.draw_wall(self, _time)
+	FortressArt.draw_wall(self, _time, ruined_fortress)
 	_draw_ladders()
 	_draw_heroes()
 

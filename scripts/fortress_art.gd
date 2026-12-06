@@ -20,6 +20,30 @@ const SHEET_GATE_TOWER: Rect2i = Rect2i(128, 92, 28, 40)
 const SHEET_CASTLE: Rect2i = Rect2i(0, 160, 288, 184)
 ## 무너진 성: 튜토리얼 성채(잃어버린 수도)의 낡고 부서진 성 (사용자 요청) [임시].
 const SHEET_CASTLE_RUINED: Rect2i = Rect2i(288, 160, 288, 184)
+## 낡고 부서진 성벽 조각 (튜토리얼 성채, 사용자 요청) [임시]. 조각마다 2~3장이고, 칸마다 멀쩡한 조각과 섞어 고른다 (RUINED_RATE).
+const SHEET_PARAPET_RUINED: Array[Rect2i] = [Rect2i(0, 344, 16, 12), Rect2i(16, 344, 16, 12), Rect2i(32, 344, 16, 12)]
+const SHEET_WALKWAY_RUINED: Array[Rect2i] = [Rect2i(48, 344, 32, 34), Rect2i(80, 344, 32, 34)]
+const SHEET_INNER_RUINED: Array[Rect2i] = [Rect2i(112, 344, 16, 10), Rect2i(128, 344, 16, 10)]
+const SHEET_WEST_WALL_RUINED: Array[Rect2i] = [Rect2i(144, 344, 32, 16), Rect2i(176, 344, 32, 16)]
+const SHEET_EAST_WALL_RUINED: Array[Rect2i] = [Rect2i(208, 344, 32, 16), Rect2i(240, 344, 32, 16)]
+const SHEET_SOUTH_WALL_RUINED: Array[Rect2i] = [Rect2i(272, 344, 16, 66), Rect2i(288, 344, 16, 66)]
+const SHEET_CORNER_TOWER_RUINED: Rect2i = Rect2i(304, 344, 48, 58)
+const SHEET_GATE_TOWER_RUINED: Rect2i = Rect2i(352, 344, 28, 40)
+const SHEET_BANNER_TORN: Rect2i = Rect2i(380, 344, 10, 22)
+## [임시] 낡은 성채에서 낡은 조각을 쓰는 칸의 비율 (%).
+const RUINED_RATE: int = 60
+## 안뜰 물건 (사용자 요청: 성벽과 성 사이에 성 안의 여러 물건) [임시] 그림.
+const SHEET_CART: Rect2i = Rect2i(0, 410, 28, 18)
+const SHEET_WATER_BARREL: Rect2i = Rect2i(28, 410, 10, 13)
+const SHEET_BARREL_LYING: Rect2i = Rect2i(38, 410, 14, 6)
+const SHEET_TROUGH: Rect2i = Rect2i(52, 410, 24, 9)
+const SHEET_WEAPON_RACK: Rect2i = Rect2i(76, 410, 24, 16)
+const SHEET_CRATE: Rect2i = Rect2i(100, 410, 12, 12)
+const SHEET_CRATE_BROKEN: Rect2i = Rect2i(112, 410, 12, 12)
+const SHEET_SACKS: Rect2i = Rect2i(124, 410, 16, 10)
+const SHEET_HAY: Rect2i = Rect2i(140, 410, 18, 11)
+const SHEET_RUBBLE: Rect2i = Rect2i(158, 410, 22, 12)
+const SHEET_RUBBLE_SMALL: Rect2i = Rect2i(180, 410, 12, 7)
 
 ## 성벽 세로 배치: 흉벽 12px, 통로 34px, 안쪽 벽 10px (WALL_TOP 248 ~ WALL_BOTTOM 304).
 const PARAPET_HEIGHT: int = 12
@@ -66,6 +90,29 @@ const COLOR_PATH: Color = Color("b8ada3")
 const COLOR_PATH_SEAM: Color = Color("7a7a66")
 ## [임시] 안쪽 벽에 거는 깃발의 가로 중심. 디펜스 화면에서는 스킬바에 가려지고 탐색 맵에서 보인다.
 const BANNER_X: Array[int] = [168, 472]
+## [임시] 안뜰 물건 자리 ([그림, 왼쪽 위], 디펜스 화면 좌표, 그리는 순서 = 위에서 아래). 두 성채 모두.
+## 성(176~464, 336~520)과 후퇴 길(서쪽 성벽 안쪽 x 80까지, 성 남쪽 y 527~579의 x 330까지, 성문 길)을 비웠다.
+## 물건은 지나가는 것을 막지 않는다 (탐색 맵 칸보다 작다).
+const COURTYARD_PROPS: Array = [
+	[SHEET_WATER_BARREL, Vector2(152, 312)], [SHEET_WATER_BARREL, Vector2(162, 317)],
+	[SHEET_CART, Vector2(98, 316)], [SHEET_HAY, Vector2(130, 322)],
+	[SHEET_WEAPON_RACK, Vector2(498, 316)], [SHEET_WEAPON_RACK, Vector2(526, 316)],
+	[SHEET_CRATE, Vector2(572, 322)], [SHEET_CRATE, Vector2(566, 334)], [SHEET_CRATE, Vector2(579, 334)],
+	[SHEET_WATER_BARREL, Vector2(124, 366)], [SHEET_TROUGH, Vector2(94, 372)],
+	[SHEET_CART, Vector2(520, 398)],
+	[SHEET_SACKS, Vector2(100, 420)], [SHEET_CRATE, Vector2(130, 428)], [SHEET_CRATE, Vector2(143, 434)],
+	[SHEET_WATER_BARREL, Vector2(560, 438)], [SHEET_WATER_BARREL, Vector2(571, 443)], [SHEET_TROUGH, Vector2(480, 450)],
+	[SHEET_WEAPON_RACK, Vector2(92, 470)], [SHEET_WEAPON_RACK, Vector2(120, 470)], [SHEET_HAY, Vector2(540, 480)],
+	[SHEET_SACKS, Vector2(500, 518)],
+	[SHEET_WATER_BARREL, Vector2(420, 558)], [SHEET_WATER_BARREL, Vector2(431, 563)], [SHEET_CRATE, Vector2(470, 566)],
+	[SHEET_CRATE, Vector2(575, 560)],
+]
+## [임시] 낡은 성채에만 더 놓는 것: 무너진 돌 더미, 부서진 상자, 누운 통.
+const RUINED_PROPS: Array = [
+	[SHEET_RUBBLE, Vector2(238, 308)], [SHEET_RUBBLE_SMALL, Vector2(410, 312)], [SHEET_RUBBLE, Vector2(580, 404)],
+	[SHEET_RUBBLE_SMALL, Vector2(150, 498)], [SHEET_BARREL_LYING, Vector2(538, 548)], [SHEET_CRATE_BROKEN, Vector2(492, 560)],
+	[SHEET_RUBBLE_SMALL, Vector2(382, 582)], [SHEET_RUBBLE_SMALL, Vector2(590, 540)],
+]
 
 ## 숲 줄: 나무 발 높이 간격과 가로 간격 (px).
 const FOREST_ROW_STEP: int = 11
@@ -133,36 +180,60 @@ static func draw_field(canvas: CanvasItem) -> void:
 
 ## 성채 전체 (사용자 요청: 위에서 보면 사각형이고 안쪽은 성): 북쪽 성벽(디펜스에서 영웅이 서는 곳) + 서·동·남쪽 성벽,
 ## 네 귀퉁이 탑, 남쪽 성문과 성문 탑, 안뜰과 가운데의 성. 디펜스 화면에서는 북쪽 성벽 아래가 스킬바에 가려진다.
-## ruined면 성을 무너진 성으로 그린다 (튜토리얼 성채).
+## ruined면 낡은 성채로 그린다 (튜토리얼 성채): 무너진 성, 낡고 부서진 성벽과 탑, 찢어진 깃발, 안뜰의 돌 더미.
 static func draw_wall(canvas: CanvasItem, time: float, ruined: bool = false) -> void:
 	_draw_courtyard(canvas)
 	var castle: Rect2i = SHEET_CASTLE_RUINED if ruined else SHEET_CASTLE
 	canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(CASTLE_X, CASTLE_Y), castle.size), castle)
-	_draw_side_walls(canvas)
-	_draw_south_wall(canvas)
-	_draw_north_wall(canvas, time)
+	_draw_props(canvas, ruined)
+	_draw_side_walls(canvas, ruined)
+	_draw_south_wall(canvas, ruined)
+	_draw_north_wall(canvas, time, ruined)
+	var tower_rect: Rect2i = SHEET_CORNER_TOWER_RUINED if ruined else SHEET_CORNER_TOWER
 	for i: int in CORNER_TOWERS.size():
 		var tower: Vector2 = CORNER_TOWERS[i]
-		canvas.draw_texture_rect_region(SHEET, Rect2(tower, SHEET_CORNER_TOWER.size), SHEET_CORNER_TOWER)
+		canvas.draw_texture_rect_region(SHEET, Rect2(tower, tower_rect.size), tower_rect)
 		# 탑 위 깃발 [임시]: 북쪽 흉벽 바로 안쪽에 깃대를 세운다.
 		var flag: Rect2i = SHEET_TOWER_FLAG[int(time * 3.0 + i * 0.5) % 2]
 		canvas.draw_texture_rect_region(SHEET, Rect2(tower + Vector2(10, -9), flag.size), flag)
 
 
+## 낡은 성채면 칸마다 RUINED_RATE% 확률로 낡은 조각 중 하나를 고른다 (자리로 정해져 늘 같다).
+static func _pick(intact: Rect2i, ruined_tiles: Array[Rect2i], ruined: bool, x: int, y: int, salt: int) -> Rect2i:
+	if not ruined:
+		return intact
+	var h: int = _hash(x, y, salt)
+	if h % 100 >= RUINED_RATE:
+		return intact
+	return ruined_tiles[(h >> 7) % ruined_tiles.size()]
+
+
+## 안뜰 물건 (낡은 성채는 돌 더미 등이 더 있다).
+static func _draw_props(canvas: CanvasItem, ruined: bool) -> void:
+	var props: Array = COURTYARD_PROPS + RUINED_PROPS if ruined else COURTYARD_PROPS
+	for prop: Array in props:
+		var rect: Rect2i = prop[0]
+		canvas.draw_texture_rect_region(SHEET, Rect2(prop[1], rect.size), rect)
+
+
 ## 북쪽 성벽: 흉벽(몬스터 쪽 가장자리) → 판석 통로 → 안쪽 벽돌 면. 흉벽 돌출부에 횃불, 안쪽 벽에 깃발.
-static func _draw_north_wall(canvas: CanvasItem, time: float) -> void:
+static func _draw_north_wall(canvas: CanvasItem, time: float, ruined: bool) -> void:
 	var width: int = Battlefield.SCREEN_WIDTH
 	var top: int = Battlefield.WALL_TOP
 	var walk_top: int = top + PARAPET_HEIGHT
 	var inner_top: int = walk_top + WALKWAY_HEIGHT
 	for x: int in range(0, width, SHEET_WALKWAY.size.x):
-		canvas.draw_texture_rect_region(SHEET, Rect2(x, walk_top, SHEET_WALKWAY.size.x, WALKWAY_HEIGHT), SHEET_WALKWAY)
+		var walkway: Rect2i = _pick(SHEET_WALKWAY, SHEET_WALKWAY_RUINED, ruined, x, walk_top, 41)
+		canvas.draw_texture_rect_region(SHEET, Rect2(x, walk_top, walkway.size.x, WALKWAY_HEIGHT), walkway)
 	for x: int in range(0, width, SHEET_PARAPET.size.x):
-		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, top), SHEET_PARAPET.size), SHEET_PARAPET)
+		var parapet: Rect2i = _pick(SHEET_PARAPET, SHEET_PARAPET_RUINED, ruined, x, top, 42)
+		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, top), parapet.size), parapet)
 	for x: int in range(0, width, SHEET_INNER.size.x):
-		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, inner_top), SHEET_INNER.size), SHEET_INNER)
+		var inner: Rect2i = _pick(SHEET_INNER, SHEET_INNER_RUINED, ruined, x, inner_top, 43)
+		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, inner_top), inner.size), inner)
+	var banner: Rect2i = SHEET_BANNER_TORN if ruined else SHEET_BANNER
 	for x: int in BANNER_X:
-		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x - SHEET_BANNER.size.x * 0.5, inner_top + 1), SHEET_BANNER.size), SHEET_BANNER)
+		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x - banner.size.x * 0.5, inner_top + 1), banner.size), banner)
 	for i: int in TORCH_X.size():
 		# 불꽃 두 장을 번갈아 (횃불마다 조금씩 어긋나게)
 		var frame: Rect2i = SHEET_TORCH[int(time * 5.0 + i * 0.7) % 2]
@@ -170,24 +241,28 @@ static func _draw_north_wall(canvas: CanvasItem, time: float) -> void:
 
 
 ## 서·동쪽 성벽: 북쪽 성벽 아래부터 남쪽 성벽까지 세로로.
-static func _draw_side_walls(canvas: CanvasItem) -> void:
+static func _draw_side_walls(canvas: CanvasItem, ruined: bool) -> void:
 	var x_east: int = Battlefield.SCREEN_WIDTH - SIDE_WALL
 	var y: int = Battlefield.WALL_BOTTOM
 	while y < SOUTH_WALL_TOP:
 		var h: int = mini(SHEET_WEST_WALL.size.y, SOUTH_WALL_TOP - y)
-		canvas.draw_texture_rect_region(SHEET, Rect2(0, y, SIDE_WALL, h), Rect2(SHEET_WEST_WALL.position, Vector2(SIDE_WALL, h)))
-		canvas.draw_texture_rect_region(SHEET, Rect2(x_east, y, SIDE_WALL, h), Rect2(SHEET_EAST_WALL.position, Vector2(SIDE_WALL, h)))
+		var west: Rect2i = _pick(SHEET_WEST_WALL, SHEET_WEST_WALL_RUINED, ruined, 0, y, 44)
+		var east: Rect2i = _pick(SHEET_EAST_WALL, SHEET_EAST_WALL_RUINED, ruined, x_east, y, 45)
+		canvas.draw_texture_rect_region(SHEET, Rect2(0, y, SIDE_WALL, h), Rect2(west.position, Vector2(SIDE_WALL, h)))
+		canvas.draw_texture_rect_region(SHEET, Rect2(x_east, y, SIDE_WALL, h), Rect2(east.position, Vector2(SIDE_WALL, h)))
 		y += SHEET_WEST_WALL.size.y
 
 
 ## 남쪽 성벽: 가운데에 성문(트인 곳)과 양옆 성문 탑.
-static func _draw_south_wall(canvas: CanvasItem) -> void:
+static func _draw_south_wall(canvas: CanvasItem, ruined: bool) -> void:
 	for x: int in range(0, Battlefield.SCREEN_WIDTH, SHEET_SOUTH_WALL.size.x):
 		if x + SHEET_SOUTH_WALL.size.x > GATE_LEFT and x < GATE_RIGHT:
 			continue
-		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, SOUTH_WALL_TOP), SHEET_SOUTH_WALL.size), SHEET_SOUTH_WALL)
+		var wall: Rect2i = _pick(SHEET_SOUTH_WALL, SHEET_SOUTH_WALL_RUINED, ruined, x, SOUTH_WALL_TOP, 46)
+		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, SOUTH_WALL_TOP), wall.size), wall)
+	var gate_tower: Rect2i = SHEET_GATE_TOWER_RUINED if ruined else SHEET_GATE_TOWER
 	for x: int in [GATE_LEFT - SHEET_GATE_TOWER.size.x + 4, GATE_RIGHT - 4]:
-		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, SOUTH_WALL_TOP - 8), SHEET_GATE_TOWER.size), SHEET_GATE_TOWER)
+		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, SOUTH_WALL_TOP - 8), gate_tower.size), gate_tower)
 
 
 ## 안뜰: 다진 흙바닥, 성문에서 성 문까지 판석 길.
