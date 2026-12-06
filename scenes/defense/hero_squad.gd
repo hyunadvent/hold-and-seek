@@ -479,8 +479,7 @@ func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 	# 그림에 정해진 곳(멀린의 지팡이 끝 등)이 있으면 거기서 나간다. 사거리는 몸 앞쪽 가운데에서 잰다.
 	var sprite: Dictionary = _battlefield().get_hero_sprite_point(hero_index)
 	projectile.position = HeroSprite.attack_point(_heroes[hero_index].data, sprite["dir"], sprite["feet"], sprite["scale"], origin)
-	projectile.setup(target, damage, attack.element, Units.to_px(attack.projectile_speed),
-			Units.to_px(attack.area) * 0.5, _monsters, attack.vfx)
+	projectile.setup(target, damage, attack, _monsters)
 	_battlefield().add_child(projectile)
 	return true
 

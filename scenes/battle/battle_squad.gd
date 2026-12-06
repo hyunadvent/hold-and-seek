@@ -195,8 +195,7 @@ func _attack(hero_index: int, attack: BasicAttackData) -> bool:
 	var projectile: HeroProjectile = HeroProjectile.new()
 	# 그림에 정해진 곳(멀린의 지팡이 끝 등)이 있으면 거기서 나간다. 탐색 전투에서는 오른쪽을 본다.
 	projectile.position = HeroSprite.attack_point(_heroes[hero_index].data, "right", _feet[hero_index], SPRITE_SCALE, front)
-	projectile.setup(target, damage, attack.element, Units.to_px(attack.projectile_speed),
-			Units.to_px(attack.area) * 0.5, _monsters, attack.vfx)
+	projectile.setup(target, damage, attack, _monsters)
 	get_parent().add_child(projectile)
 	return true
 

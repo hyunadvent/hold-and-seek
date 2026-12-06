@@ -24,6 +24,10 @@ enum Shape { SEMICIRCLE, RECT }
 @export var cooldown: float = 0.0
 ## 원거리 투사체 속도(단위/초). 설계에 없어 임시로 정한 값이다.
 @export var projectile_speed: float = 0.0
+## 원거리 곧은 광선: 켜면 투사체가 날아가지 않고, 쏘는 순간 맞으며 쏜 곳에서 맞은 곳까지 광선이 잠깐 보인다.
+@export var beam: bool = false
+## 광선 색 (가운데는 더 밝게 그린다).
+@export var beam_color: Color = Color("ff3030")
 ## 공격 이펙트 그림.
 ## 원거리: 투사체 그림. 오른쪽을 보는 되풀이 그림이고, 날아가는 쪽으로 돌린다. pivot = 투사체 자리(화살촉 등), 크기 = hero_scale배.
 ## 근접: 있으면 범위 테두리 대신 이것을 보여 준다.
