@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/hero_data.gd" id="5_6x0uh"]
 [ext_resource type="Resource" path="res://data/vfx/blood_path.tres" id="7_vfx"]
 [ext_resource type="Texture2D" path="res://assets/icons/skills/blood_path.png" id="20_icon"]
+[ext_resource type="SpriteFrames" path="res://assets/characters/charles/charles_frames.tres" id="21_frames"]
+[ext_resource type="Texture2D" path="res://assets/characters/charles/charles_portrait.png" id="22_face"]
 
 [sub_resource type="Resource" id="Resource_47bsi"]
 script = ExtResource("1_qidhe")
@@ -75,6 +77,8 @@ max_hp = 700.0
 defense = 7.0
 move_speed = 15.0
 color = Color(0.239, 0.541, 0.290, 1)
+sprite_frames = ExtResource("21_frames")
+portrait = ExtResource("22_face")
 basic_attack = SubResource("Resource_47bsi")
 skill = SubResource("Resource_t06uc")
 special_skills = Array[ExtResource("2_4blm5")]([SubResource("Resource_ss5jy")])

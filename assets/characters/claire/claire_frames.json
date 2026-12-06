@@ -1,0 +1,58 @@
+{
+  "cell": [
+    64,
+    48
+  ],
+  "origin": [
+    32,
+    41
+  ],
+  "directions": [
+    "front",
+    "left",
+    "right",
+    "back"
+  ],
+  "animations": {
+    "idle": {
+      "frames": 2,
+      "fps": 3,
+      "loop": true
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "attack": {
+      "frames": 4,
+      "fps": 10,
+      "loop": false,
+      "hit_frame": 1
+    },
+    "skill": {
+      "frames": 6,
+      "fps": 8,
+      "loop": false,
+      "hit_frame": 3
+    },
+    "hurt": {
+      "frames": 2,
+      "fps": 8,
+      "loop": false
+    },
+    "death": {
+      "frames": 3,
+      "fps": 6,
+      "loop": false
+    },
+    "climb": {
+      "frames": 2,
+      "fps": 4,
+      "loop": true,
+      "directions": [
+        "back"
+      ]
+    }
+  }
+}

@@ -9,6 +9,8 @@
 [ext_resource type="Resource" path="res://data/vfx/taunt.tres" id="8_vfx"]
 [ext_resource type="Resource" path="res://data/vfx/shield.tres" id="9_vfx"]
 [ext_resource type="Texture2D" path="res://assets/icons/skills/taunt.png" id="20_icon"]
+[ext_resource type="SpriteFrames" path="res://assets/characters/louis/louis_frames.tres" id="21_frames"]
+[ext_resource type="Texture2D" path="res://assets/characters/louis/louis_portrait.png" id="22_face"]
 
 [sub_resource type="Resource" id="Resource_f4yyq"]
 script = ExtResource("1_6gojq")
@@ -118,6 +120,8 @@ level = 6
 max_hp = 1500.0
 defense = 10.0
 color = Color(0.604, 0.239, 0.239, 1)
+sprite_frames = ExtResource("21_frames")
+portrait = ExtResource("22_face")
 basic_attack = SubResource("Resource_f4yyq")
 skill = SubResource("Resource_nfwq7")
 special_skills = Array[ExtResource("2_0to8a")]([SubResource("Resource_i2y8f"), SubResource("Resource_08jqv")])
