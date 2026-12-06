@@ -61,6 +61,14 @@ static func draw(canvas: CanvasItem, frames: SpriteFrames, action: StringName, d
 	canvas.draw_texture_rect(texture, Rect2((feet - ORIGIN * pixel_scale).round(), size), false, modulate)
 
 
+## 원거리 기본 공격이 나가는 곳 (HeroData.attack_points). 그 방향 값이 없으면 fallback.
+## feet: 발 위치, pixel_scale: 그림 1픽셀이 화면 몇 픽셀인지 (draw와 같다).
+static func attack_point(data: HeroData, dir: String, feet: Vector2, pixel_scale: float, fallback: Vector2) -> Vector2:
+	if data == null or not data.attack_points.has(dir):
+		return fallback
+	return feet + (data.attack_points[dir] as Vector2) * pixel_scale
+
+
 ## 얼굴 자리(panel)에 얼굴 그림을 넣는다. 그림이 있으면 글자(label)를 숨기고, 없으면 글자를 보인다.
 ## 얼굴 그림은 panel 크기에 들어가는 가장 큰 정수 배로 키워(픽셀이 고르게) 가운데에 둔다.
 static func set_portrait(panel: Control, label: Label, texture: Texture2D) -> void:

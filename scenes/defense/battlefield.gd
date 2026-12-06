@@ -210,6 +210,11 @@ func get_hero_body_rect(i: int) -> Rect2:
 	return Rect2(feet.x - 10.0 * s, feet.y - 32.0 * s, 20.0 * s, 32.0 * s)
 
 
+## i번째 영웅 그림을 그리는 발 위치(feet), 바라보는 방향(dir), 그림 배율(scale). 그림 위의 한 점을 화면 좌표로 바꿀 때 쓴다.
+func get_hero_sprite_point(i: int) -> Dictionary:
+	return { "feet": _hero_pos[i].round(), "dir": _hero_dir[i], "scale": HERO_SPRITE_SCALE * _hero_scale[i] }
+
+
 ## 사다리 k의 영역 (누를 수 있는 곳).
 func get_ladder_rect(k: int) -> Rect2:
 	return Rect2(LADDER_X[k] - LADDER_HALF_WIDTH - 2.0, LADDER_TOP_Y,

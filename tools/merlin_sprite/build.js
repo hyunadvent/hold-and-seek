@@ -350,5 +350,18 @@ info.animations.climb = { frames: 2, fps: 4, loop: true, directions: ['back'] };
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const c = P[g[y0 + y][x0 + x]]; if (c) o.set(c, (y * S + x) * 4); }
   writePng(path.join(OUT, 'merlin_portrait.png'), S, S, o);
 }
+// 기본 공격이 나가는 곳: 쏘는 칸(hit)의 지팡이 보석 가운데 (빛의 가운데와 같다).
+// 발밑 기준점에서 그림 1배 픽셀로 잰 값 (칸 가운데 = +0.5). data/heroes/merlin.tres의 attack_points에 넣는다.
+{
+  const a = ANIMS.attack; info.attack_points = {};
+  for (const d of DIRS) {
+    const p = a.frames(d)[a.hit];
+    const len = Math.hypot(p.tip[0], p.tip[1]), ux = p.tip[0] / len, uy = p.tip[1] / len;
+    let cx = p.grip[0] + p.tip[0] + Math.round(ux * 2) + OX, cy = p.grip[1] + p.tip[1] + Math.round(uy * 2) + OY;
+    if (d === 'left') cx = CW - 1 - cx;
+    info.attack_points[d] = [cx + 0.5 - 32, cy + 0.5 - 41];
+  }
+  console.log('기본 공격이 나가는 곳 (발밑에서):', JSON.stringify(info.attack_points));
+}
 fs.writeFileSync(path.join(OUT, 'merlin_frames.json'), JSON.stringify(info, null, 2));
 console.log('만듦:', Object.keys(all).join(', '), '→', OUT);

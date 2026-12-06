@@ -31,6 +31,9 @@ extends Resource
 @export var sprite_frames: SpriteFrames
 ## 얼굴 그림 (스킬바와 대화 상자의 얼굴 자리). 없으면 short_name 글자를 쓴다.
 @export var portrait: Texture2D
+## 원거리 기본 공격이 나가는 곳 (방향 이름 → 발밑에서 그림 1배 픽셀로 잰 위치, 예: 멀린의 지팡이 끝).
+## 쏘는 칸의 그림에서 잰다 (tools/<영웅>_sprite). 없는 방향은 몸 앞쪽 가운데에서 나간다.
+@export var attack_points: Dictionary = {}
 ## 성벽 위에서 걷는 속도(단위/초). 근접 영웅이 성벽에 붙은 몬스터에게 갈 때 쓴다.
 ## 설계에 없어 임시로 정한 값이다.
 @export var move_speed: float = 0.0
