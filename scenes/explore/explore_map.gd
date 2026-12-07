@@ -26,6 +26,10 @@ const SURFACE_CHUNK: int = 16
 ## objects.png 그림 id (지역 = 헬그림, 수도, 숲 순서).
 const CAVE_OBJECTS: Array[String] = ["cave_hell", "cave_capital", "cave_forest"]
 const BOULDER_OBJECTS: Array[String] = ["boulder_hell", "boulder_capital", "boulder_forest"]
+## decor.png 그림 id (README "decor.png").
+const DRY_TREES: Array[String] = ["tree_dry_a", "tree_dry_b", "tree_dry_c"]
+const DEAD_TREES: Array[String] = ["tree_dead_a", "tree_dead_b"]
+const DEBRIS_ITEMS: Array[String] = ["sword_stuck", "spear_broken", "shield_cracked", "banner_torn", "arrows_stuck", "helmet", "rubble"]
 const COLOR_WATER: Color = Color("3a6fb0")
 const COLOR_WATER_LIGHT: Color = Color("6a9ad0")
 const COLOR_WALL: Color = Color("9a9aa6")
@@ -181,6 +185,9 @@ var _art_wall_ruin: bool = false
 var _art_magic: bool = false
 ## 붉은 강 흐름 그림의 _tile_textures 번호 (없으면 -1).
 var _flow_texture: int = -1
+## 더하기 섞기로 그리는 빛 ([그릴 자리, 그림 자리]). ExploreMap의 _draw가 모으고, 자식 _glow_layer가 그 위에 그린다.
+var _glows: Array[Array] = []
+var _glow_layer: Node2D = null
 var _tile_textures: Array[Texture2D] = []
 ## 칸 묶음마다 그릴 땅 목록 [칸 땅, 경계 층] (_draw_surfaces).
 var _surface_chunks: Dictionary = {}
@@ -204,6 +211,17 @@ var _walker_prev: Array[Vector2] = []
 var _walker_walking: Array[bool] = []
 
 @onready var _camera: Camera2D = $Camera
+
+
+func _ready() -> void:
+	# 수정 빛·창 빛은 더하기 섞기라 따로 층을 둔다 (자식이라 이 노드의 그림 위에 그려진다).
+	_glow_layer = Node2D.new()
+	_glow_layer.name = "GlowLayer"
+	var material: CanvasItemMaterial = CanvasItemMaterial.new()
+	material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow_layer.material = material
+	_glow_layer.draw.connect(_draw_glows)
+	add_child(_glow_layer)
 
 
 func setup(map: ExploreMapData) -> void:
@@ -403,6 +421,7 @@ func _draw() -> void:
 			if _forest_handled(cell):
 				draw_rect(rect, FOREST_GRASS)
 				_draw_forest_ground(cell, rect, _map.terrain_at(cell), _cell_hash(x, y))
+	_glows.clear()
 	_draw_surfaces(first, last)
 	_draw_lake_shores(first, last)
 	# 성채(디펜스 장소)는 맵 물체보다 먼저 그린다: 성벽 바로 위 칸의 나무가 성벽에 잘리지 않고 겹쳐 보이게.
@@ -434,6 +453,7 @@ func _draw() -> void:
 		_draw_entity(entity)
 	# 안개는 맨 위에 덮는다 (디펜스 장소도 밝혀진 칸만 보인다).
 	_draw_fog(first, last)
+	_glow_layer.queue_redraw()
 	if editor_mode:
 		return
 	if is_nan(_camera_focus.x) and show_steps:
@@ -749,6 +769,8 @@ func _draw_cell_object(cell: Vector2i) -> void:
 	var terrain: int = _map.terrain_at(cell)
 	var p: Vector2 = Vector2(cell * _map.cell_size)
 	var h: int = _cell_hash(x, y)
+	if ExploreTiles.decor_texture() != null and _draw_decor(cell, p, terrain, region):
+		return
 	match terrain:
 		ExploreMapData.Terrain.RED_RIVER, ExploreMapData.Terrain.LAKE:
 			if terrain == ExploreMapData.Terrain.RED_RIVER and _flow_texture >= 0:
@@ -819,6 +841,84 @@ func _draw_cell_object(cell: Vector2i) -> void:
 			_draw_ground_deco(p, h, region)
 
 
+## decor.png 장식 (README "decor.png" 놓는 규칙, 칸 안 자리와 고르기는 칸 좌표 해시, [임시] 비율). 그린 지형이면 true.
+## 수도·헬그림의 나무 칸은 나무 하나(칸 위쪽), 60%는 하나 더(아래쪽). 부서진 무기는 물건 하나, 50%는 하나 더.
+## 불탄 땅 12%에 그루터기 (약 10%에 불씨), 모래 3%에 뼈, 헬그림 땅 5%에 덤불이나 뼈, 수도 땅 7%에 풀포기나 부스러기.
+func _draw_decor(cell: Vector2i, p: Vector2, terrain: int, region: int) -> bool:
+	var roll: int = _cell_hash(cell.x, cell.y, 101) % 1000
+	var jx: int = _cell_hash(cell.x, cell.y, 102) % 10
+	var jy: int = _cell_hash(cell.x, cell.y, 103) % 6
+	match terrain:
+		ExploreMapData.Terrain.FOREST:
+			var trees: Array[String] = DEAD_TREES if region == 0 else DRY_TREES
+			_draw_decor_piece(trees[_cell_hash(cell.x, cell.y, 104) % trees.size()], p + Vector2(9 + jx, 18), cell)
+			if roll < 600:
+				_draw_decor_piece(trees[_cell_hash(cell.x, cell.y, 105) % trees.size()], p + Vector2(18 + (jx >> 1), 31), cell)
+		ExploreMapData.Terrain.DEBRIS:
+			var items: Array[String] = DEBRIS_ITEMS.duplicate()
+			items.append("skull_hell" if region == 0 else "skull_capital")
+			_draw_decor_piece(items[_cell_hash(cell.x, cell.y, 106) % items.size()], p + Vector2(10 + jx, 16 + jy), cell)
+			if roll < 500:
+				_draw_decor_piece(items[_cell_hash(cell.x, cell.y, 107) % items.size()], p + Vector2(20 + (jx >> 1), 28), cell)
+		ExploreMapData.Terrain.SCORCHED:
+			var foot: Vector2 = p + Vector2(10 + jx, 18 + jy)
+			if roll < 120:
+				_draw_decor_piece("burnt_stump", foot, cell)
+			if _cell_hash(cell.x, cell.y, 108) % 100 < 10:
+				# 불씨: 그루터기 위나 땅 위
+				var at: Vector2 = foot + Vector2(-2, -12) if roll < 120 else p + Vector2(6 + _cell_hash(cell.x, cell.y, 109) % 20, 10 + jy * 2)
+				_draw_anim("ember", at, _cell_hash(cell.x, cell.y, 110))
+		ExploreMapData.Terrain.SAND:
+			if roll < 30:
+				_draw_decor_piece("bones_hell" if roll < 15 else "skull_hell", p + Vector2(10 + jx, 18 + jy), cell)
+		ExploreMapData.Terrain.GROUND:
+			if region == 0 and roll < 50:
+				_draw_decor_piece("thorn_bush" if roll < 30 else "bones_hell", p + Vector2(10 + jx, 18 + jy), cell)
+			elif region == 1 and roll < 70:
+				_draw_decor_piece("dry_clump" if roll < 50 else "rubble", p + Vector2(10 + jx, 18 + jy), cell)
+		_:
+			return false
+	return true
+
+
+## decor.png 그림 하나 (아래 가운데 = foot). 찢긴 깃발은 anim.png의 펄럭이는 깃발로 그린다.
+func _draw_decor_piece(id: String, foot: Vector2, cell: Vector2i) -> void:
+	if id == "banner_torn" and ExploreTiles.anim_rect(id, 0.0) != Rect2i():
+		var frame: Rect2i = ExploreTiles.anim_rect(id, _time, _cell_hash(cell.x, cell.y, 111))
+		var top: Vector2 = Vector2(roundf(foot.x - floorf(frame.size.x * 0.5)), roundf(foot.y - frame.size.y))
+		draw_texture_rect_region(ExploreTiles.anim_texture(), Rect2(top, frame.size), Rect2(frame))
+		return
+	var rect: Rect2i = ExploreTiles.decor_rect(id)
+	if rect.size == Vector2i.ZERO:
+		return
+	var top_left: Vector2 = Vector2(roundf(foot.x - floorf(rect.size.x * 0.5)), roundf(foot.y - rect.size.y))
+	draw_texture_rect_region(ExploreTiles.decor_texture(), Rect2(top_left, rect.size), Rect2(rect))
+
+
+## anim.png 그림 한 장을 왼쪽 위 = at에 그린다 (offset: 칸마다 시작 장을 비킨다).
+func _draw_anim(id: String, at: Vector2, offset: int) -> void:
+	var frame: Rect2i = ExploreTiles.anim_rect(id, _time, offset)
+	if frame.size == Vector2i.ZERO:
+		return
+	draw_texture_rect_region(ExploreTiles.anim_texture(), Rect2(at.round(), frame.size), Rect2(frame))
+
+
+## 더하기 섞기로 그릴 빛 (수정 빛, 창 빛): 이번 그리기에서 모아 두고 _glow_layer가 그린다. center = 그림 가운데.
+func _add_glow(id: String, center: Vector2, offset: int) -> void:
+	var frame: Rect2i = ExploreTiles.anim_rect(id, _time, offset)
+	if frame.size == Vector2i.ZERO:
+		return
+	_glows.append([Rect2((center - Vector2(frame.size) * 0.5).round(), frame.size), Rect2(frame)])
+
+
+func _draw_glows() -> void:
+	var texture: Texture2D = ExploreTiles.anim_texture()
+	if texture == null:
+		return
+	for glow: Array in _glows:
+		_glow_layer.draw_texture_rect_region(texture, glow[0], glow[1])
+
+
 ## objects.png 그림 하나를 아래 가운데가 foot에 오도록 그린다.
 func _draw_object(id: String, foot: Vector2) -> void:
 	var rect: Rect2i = ExploreTiles.object_rect(id)
@@ -852,10 +952,16 @@ func _draw_magic_objects(cell: Vector2i, p: Vector2) -> void:
 	if right and down and not left and not up and _map.terrain_at(cell + Vector2i(2, 0)) != magic \
 			and _map.terrain_at(cell + Vector2i(0, 2)) != magic:
 		_draw_object("magic_tower", p + Vector2(32, 38))
+		# 탑 창 둘 (탑 그림의 x 10~11, y 25~29·34~37): 탑 왼쪽 위 = 칸 + (20, -6)
+		var tower_h: int = _cell_hash(cell.x, cell.y, 112)
+		_add_glow("window_glow", p + Vector2(31, 21), tower_h)
+		_add_glow("window_glow", p + Vector2(31, 29.5), tower_h + 1)
 	elif left and right and up and down:
 		var h: int = _cell_hash(cell.x, cell.y, 93)
 		if h % 100 < 12:
-			_draw_object("crystal_big" if (h >> 7) % 2 == 0 else "crystal_small", p + Vector2(16, 20))
+			var big: bool = (h >> 7) % 2 == 0
+			_draw_object("crystal_big" if big else "crystal_small", p + Vector2(16, 20))
+			_add_glow("crystal_glow", p + Vector2(16, 9.0 if big else 13.5), h)
 
 
 ## 네 방향 이웃이 모두 kinds 중 하나인지 (물결은 물가에서 떨어진 칸에만 그린다).
@@ -1015,6 +1121,10 @@ func _draw_lake_shores(first: Vector2i, last: Vector2i) -> void:
 			if not open:
 				continue
 			var p: Vector2 = Vector2(cell) * size
+			if ExploreTiles.anim_texture() != null:
+				if lakes[at - span.x - 1] == 1 and lakes[at - span.x + 1] == 1 and lakes[at + span.x - 1] == 1 and lakes[at + span.x + 1] == 1:
+					_draw_anim("lake_ripple", p, _cell_hash(x, y, 113))
+				continue
 			var shift: float = fposmod(_time * 5.0 + (x * 7 + y * 3), 22.0)
 			draw_rect(Rect2(p + Vector2(shift, 9), Vector2(6, 1)), FOREST_WATER_LIGHT)
 			draw_rect(Rect2(p + Vector2(fposmod(shift + 11.0, 22.0) + 4, 22), Vector2(5, 1)), FOREST_WATER_LIGHT)

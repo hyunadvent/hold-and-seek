@@ -5,6 +5,8 @@ class_name ExploreTiles
 ##   (왼쪽 위 1 + 오른쪽 위 2 + 왼쪽 아래 4 + 오른쪽 아래 8). 열 0~15 = 모양, 16~19 = 가득 찬 칸(15)의 변형. 줄 = 층 하나.
 ## - 막힌 지형: blocked.png (높이가 있는 이중 격자). 열 = 모양 + 16 x 변형(0~2). 윗면·앞면·테두리·그림자가 타일 안에 있다.
 ## - 칸 위 물체: objects.png (자리 = tiles.json rects, 아래 가운데 기준).
+## - 장식: decor.png (나무, 전쟁 흔적, 뼈, 풀. 아래 가운데 기준). 움직이는 그림: anim.png (첫 장 자리, n번째 장은 x + n x 너비).
+## - 안개: fog.png (이중 격자 16종). 없으면 임시 그림.
 ## - 붉은 강: river.png (이중 격자 16종 x 흐름 그림 줄: 0~3 동서, 4~7 남북). 다리: bridge.png (칸마다 한 장).
 ## 그림 줄이 아직 없는 층(숲 밖 호수)은 문서 3장 색으로 같은 모양의 임시 그림을 여기서 만든다 [임시]
 ## (임시 시트: 가로 16장, 세로 변형 줄).
@@ -67,6 +69,11 @@ static var _ground_texture: Texture2D = null
 static var _ground_rows: Dictionary = {}
 static var _objects: Texture2D = null
 static var _bridge: Texture2D = null
+static var _decor: Texture2D = null
+static var _decor_rects: Dictionary = {}
+static var _anim: Texture2D = null
+## 움직이는 그림 이름 → [첫 장 Rect2i, 장 수, 초당 장 수]
+static var _anims: Dictionary = {}
 ## river.png 흐름 그림 장 수와 초당 장 수.
 static var _river_frames: int = 1
 static var _river_fps: float = 6.0
@@ -153,6 +160,34 @@ static func bridge_texture() -> Texture2D:
 	return _bridge
 
 
+## decor.png (없으면 null)와 그 안의 자리 (없으면 크기 0).
+static func decor_texture() -> Texture2D:
+	_load()
+	return _decor
+
+
+static func decor_rect(id: String) -> Rect2i:
+	_load()
+	return _decor_rects.get(id, Rect2i())
+
+
+## anim.png (없으면 null).
+static func anim_texture() -> Texture2D:
+	_load()
+	return _anim
+
+
+## 움직이는 그림의 time초 때 장 자리 (offset은 칸마다 시작 장을 비키는 값). 없으면 크기 0.
+static func anim_rect(id: String, time: float, offset: int = 0) -> Rect2i:
+	_load()
+	if not _anims.has(id):
+		return Rect2i()
+	var anim: Array = _anims[id]
+	var first: Rect2i = anim[0]
+	var frame: int = (int(time * float(anim[2])) + offset) % int(anim[1])
+	return Rect2i(first.position + Vector2i(frame * first.size.x, 0), first.size)
+
+
 ## objects.png의 그림 (없으면 null).
 static func objects_texture() -> Texture2D:
 	_load()
@@ -167,6 +202,8 @@ static func object_rect(id: String) -> Rect2i:
 
 ## 안개 시트 (가로 16장: 모양 = 안개 칸).
 static func fog_sheet() -> Texture2D:
+	if _fog == null and ResourceLoader.exists(SHEET_DIR + "fog.png"):
+		_fog = load(SHEET_DIR + "fog.png")
 	if _fog == null:
 		_fog = ImageTexture.create_from_image(_placeholder("fog"))
 	return _fog
@@ -202,6 +239,19 @@ static func _load() -> void:
 		for id: String in rects:
 			var r: Array = rects[id]
 			_object_rects[id] = Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))
+	if info_by_sheet.has("decor.png") and ResourceLoader.exists(SHEET_DIR + "decor.png"):
+		_decor = load(SHEET_DIR + "decor.png")
+		var decor_rects: Dictionary = (info_by_sheet["decor.png"] as Dictionary).get("rects", {})
+		for id: String in decor_rects:
+			var d: Array = decor_rects[id]
+			_decor_rects[id] = Rect2i(int(d[0]), int(d[1]), int(d[2]), int(d[3]))
+	if info_by_sheet.has("anim.png") and ResourceLoader.exists(SHEET_DIR + "anim.png"):
+		_anim = load(SHEET_DIR + "anim.png")
+		var anims: Dictionary = (info_by_sheet["anim.png"] as Dictionary).get("anims", {})
+		for id: String in anims:
+			var a: Dictionary = anims[id]
+			var f: Array = a.get("frame", [0, 0, 0, 0])
+			_anims[id] = [Rect2i(int(f[0]), int(f[1]), int(f[2]), int(f[3])), maxi(int(a.get("frames", 1)), 1), float(a.get("fps", 1))]
 	if sheets.has("river.png"):
 		_river_frames = int((info_by_sheet["river.png"] as Dictionary).get("frames", 1))
 		_river_fps = float((info_by_sheet["river.png"] as Dictionary).get("fps", 6))
