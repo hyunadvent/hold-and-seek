@@ -259,6 +259,33 @@ function rows() {
       },
     })]);
   }
+  {
+    // 숲 밖 물 (맵 데이터 water: 튜토리얼 시작 칸을 둘러싼 강). 숲 호수(lake_shore.png)와 같은 색과 돌 물가 [임시]
+    const hex = L.hex; const W = { water: hex('#3db8e0'), deep: hex('#2f9fcc'), light: hex('#7fd3ef'), foam: hex('#ebebd6'), stone: hex('#b8ada3'), joint: hex('#7a7a66'), line: hex('#293d47') };
+    out.push(['water', '물 (숲 밖, 맵 데이터 water). 돌 물가 [임시]', D.dualRow({
+      rough: 3, seed: 141,
+      pixel(c) {
+        if (c.d < 0) return c.d > -1.5 ? withAlpha(PAL.shadow, 60) : null; // 물가 바깥 그늘
+        if (c.d < 1) return W.line;
+        if (c.d < 4) {
+          // 돌 물가: 5x3 돌, 줄마다 비킴
+          const row = Math.floor(c.v / 3), col = Math.floor((c.u + (row % 2) * 2) / 5);
+          if (c.v % 3 === 2 || (c.u + (row % 2) * 2) % 5 === 4) return W.joint;
+          return hash(col, row, 142) < 0.25 ? W.joint : W.stone;
+        }
+        if (c.d < 5) return W.line;
+        if (c.d < 7) return W.deep;
+        return W.water;
+      },
+      details: (img, s, i, vr, k) => {
+        const r = rng(3900 + k); // 잔물결 (변형마다 다른 자리)
+        for (let n = 0; n < 3; n++) {
+          const x0 = 2 + Math.floor(r() * 24), y0 = 2 + Math.floor(r() * 27), len = 3 + Math.floor(r() * 3);
+          for (let j = 0; j < len; j++) if (s.dist(x0 + j + 0.5, y0 + 0.5) > 8) img.set(x0 + j, y0, j === 0 || j === len - 1 ? W.light : W.foam);
+        }
+      },
+    })]);
+  }
   return out;
 }
 
