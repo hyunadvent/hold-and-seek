@@ -81,8 +81,8 @@ const BLOCK_CASTLE: Rect2 = Rect2(CASTLE_X, CASTLE_Y, 288, 184)
 const FOOTPRINT: Rect2 = Rect2(-104, 222, 848, 450)
 ## 사다리 꼭지 둘의 간격 (가운데에서 좌우로).
 const LADDER_TIP_GAP: float = 4.0
-const COLOR_LADDER_WOOD: Color = Color("8a5a2b")
-const COLOR_LADDER_LIGHT: Color = Color("c98a4b")
+const COLOR_LADDER_WOOD: Color = Color("5e452c")
+const COLOR_LADDER_LIGHT: Color = Color("7a5c3b")
 const COLOR_LADDER_OUTLINE: Color = Color("1f1e22")
 ## [임시] 안쪽 벽에 거는 깃발의 가로 중심. 디펜스 화면에서는 스킬바에 가려지고 탐색 맵에서 보인다.
 const BANNER_X: Array[int] = [168, 472]
