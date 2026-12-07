@@ -2,7 +2,7 @@ class_name BattleMonster
 extends Monster
 ## 탐색 전투(횡스크롤)의 몬스터. 디펜스 몬스터(피해, 속성, 도발)를 그대로 쓰고 움직임만 바꾼다.
 ## 가장 가까운 살아 있는 영웅(도발당했으면 그 영웅)에게 다가가,
-## 근접 몬스터는 몸이 닿으면, 원거리 몬스터는 사거리에 들어오면 멈추고 공격 간격마다 때린다.
+## 근접 몬스터는 영웅 앞(오른쪽)에 붙으면, 원거리 몬스터는 사거리에 들어오면 멈추고 공격 간격마다 때린다.
 ## 위치의 기준점은 몸의 아래쪽 가운데다 (디펜스와 같다).
 
 ## 몬스터끼리 이 거리(px)보다 가까우면 서로 밀어낸다 (몸 크기의 비율).
@@ -55,15 +55,20 @@ func _process(delta: float) -> void:
 		var body: Rect2 = _squad.get_body_rect(target)
 		var hero_center: Vector2 = body.get_center()
 		var center: Vector2 = get_center()
-		var reach: float
-		if _data.attack_kind == MonsterData.AttackKind.RANGED:
-			reach = Units.to_px(_data.attack_range)
-		else:
-			reach = body.size.x * 0.5 + get_radius() + 1.0
 		if absf(hero_center.x - center.x) > 1.0:
 			_face_left = hero_center.x < center.x
-		if center.distance_to(hero_center) > reach:
-			position += _approach_direction(center, hero_center) * _move_speed * delta
+		var in_reach: bool
+		var goal: Vector2 = hero_center
+		if _data.attack_kind == MonsterData.AttackKind.RANGED:
+			in_reach = center.distance_to(hero_center) <= Units.to_px(_data.attack_range)
+		else:
+			# 근접은 영웅 앞(오른쪽)에 서야 친다 (사방에서 둘러싸지 않는다). 위아래로는 영웅 키만큼 비껴 서도 된다.
+			var front_x: float = body.end.x + _body_radius()
+			var reach_y: float = body.size.y * 0.5 + _body_radius() * 0.5
+			in_reach = center.x >= body.end.x and center.x <= front_x + 2.0 and absf(center.y - hero_center.y) <= reach_y
+			goal = Vector2(front_x, clampf(center.y, hero_center.y - reach_y, hero_center.y + reach_y))
+		if not in_reach:
+			position += _approach_direction(center, goal) * _move_speed * delta
 			_walking = true
 		elif _attack_timer <= 0.0:
 			_attack_timer = _data.attack_interval
@@ -95,11 +100,37 @@ func _pick_target() -> int:
 	return best
 
 
+## [임시] 그림 크기에 맞춘 몸 반지름 = 판정 크기(size)의 이 비율 (그림이 판정보다 커서 겹쳐 보였다).
+const BODY_RADIUS_RATE: float = 0.7
+
+
+## 그림 크기에 맞춘 몸 반지름 (근접이 서는 거리, 영웅·몬스터끼리 밀어내기에 쓴다).
+func _body_radius() -> float:
+	return _data.size * BODY_RADIUS_RATE
+
+
 func _separate() -> void:
+	# 영웅 몸 안으로 파고들지 않게 영웅에게서 밀려난다 (영웅은 밀리지 않는다).
+	var center: Vector2 = get_center()
+	for i: int in _squad.count():
+		if not _squad.is_alive(i):
+			continue
+		var hero: Rect2 = _squad.get_body_rect(i)
+		var hero_gap: float = hero.size.x * 0.5 + _body_radius()
+		var away: Vector2 = center - hero.get_center()
+		var hero_distance: float = away.length()
+		if hero_distance < hero_gap:
+			if hero_distance < 0.01:
+				away = Vector2.RIGHT
+				hero_distance = 1.0
+			var push: Vector2 = away / hero_distance * (hero_gap - hero_distance)
+			position += push
+			center += push
 	for other: Monster in others:
 		if other == self or not is_instance_valid(other):
 			continue
-		var gap: float = (get_radius() + other.get_radius()) * SEPARATION
+		var other_radius: float = (other as BattleMonster)._body_radius() if other is BattleMonster else other.get_radius()
+		var gap: float = (_body_radius() + other_radius) * SEPARATION
 		var offset: Vector2 = position - other.position
 		var distance: float = offset.length()
 		if distance < gap:
