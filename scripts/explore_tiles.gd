@@ -1,9 +1,11 @@
 class_name ExploreTiles
-## 탐색 맵 땅·경계 타일 (docs/art/explore_map.md 4장 "경계 타일 방식", 그림과 칸 배치는 assets/tiles/explore/README.md, tiles.json).
+## 탐색 맵 땅·경계·막힌 지형 타일 (docs/art/explore_map.md 4장, 그림과 칸 배치는 assets/tiles/explore/README.md, tiles.json).
 ## - 칸 땅: ground.png (보통 격자, 줄 = 땅 종류, 가로 = 변형. 칸마다 좌표 해시로 고른다).
 ## - 경계: edges.png (이중 격자). 칸 네 개의 가운데(꼭짓점)에 32x32 타일을 놓고, 네 모서리 칸이 그 층인지로 모양을 고른다
 ##   (왼쪽 위 1 + 오른쪽 위 2 + 왼쪽 아래 4 + 오른쪽 아래 8). 열 0~15 = 모양, 16~19 = 가득 찬 칸(15)의 변형. 줄 = 층 하나.
-## 그림 줄이 아직 없는 층(바위, 무너진 건물 바닥, 물, 붉은 강: 다음 단계 그림)은 문서 3장 색으로 같은 모양의 임시 그림을 여기서 만든다 [임시]
+## - 막힌 지형: blocked.png (높이가 있는 이중 격자). 열 = 모양 + 16 x 변형(0~2). 윗면·앞면·테두리·그림자가 타일 안에 있다.
+## - 칸 위 물체: objects.png (자리 = tiles.json rects, 아래 가운데 기준).
+## 그림 줄이 아직 없는 층(물, 붉은 강: 다음 단계 그림)은 문서 3장 색으로 같은 모양의 임시 그림을 여기서 만든다 [임시]
 ## (임시 시트: 가로 16장, 세로 변형 줄).
 
 const TILE: int = 32
@@ -11,28 +13,31 @@ const SHEET_DIR: String = "res://assets/tiles/explore/"
 const TILES_JSON: String = "res://assets/tiles/explore/tiles.json"
 ## 임시 그림의 변형 수.
 const PLACEHOLDER_VARIANTS: int = 3
+const REGIONS: int = 3
 
 ## 경계 모양 (임시 그림): 부드러움(땅끼리, 점점이 섞인다), 테두리(길·돌길·바닥: 짙은 가장자리), 높음(바위: 테두리 + 남쪽 앞면 + 그림자),
 ## 물(물가 띠와 밝은 물결), 안개.
 enum Edge {SOFT, RIM, HIGH, WATER, FOG}
 
-## 칠하는 층 (아래 → 위): [이름, edges.png 줄 id]. 그림 줄이 없으면 PLACEHOLDERS의 임시 그림, 그것도 없으면 그리지 않는다.
-## 지역 땅 둘(수도 땅 = 수도·헬그림 칸, 헬그림 땅 = 헬그림 칸)이 먼저고, 그 위 지형 땅의 순서는 README "그리는 순서"를 따른다.
+## 칠하는 층 (아래 → 위): [이름, 시트, 줄 id]. 줄 id가 배열이면 지역(헬그림, 수도, 숲)마다 다른 줄이고, 타일 하나는
+## 그 층인 첫 칸(왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래)의 지역 줄을 쓴다 (README).
+## 그림 줄이 없으면 PLACEHOLDERS의 임시 그림(줄 id나 층 이름), 그것도 없으면 그리지 않는다.
+## 순서는 README "그리는 순서": 지역 섞기 → 땅 위 층 → 물 → 막힌 지형(낮은 것부터).
 const LAYERS: Array = [
-	["ground_capital", "blend_capital_on_forest"],
-	["ground_hell", "blend_hell_on_capital"],
-	["sand", "sand"],
-	["debris_ground", "debris_ground"],
-	["scorched", "scorched"],
-	["road", "road_capital"],
-	["paved_capital", "paved_capital"],
-	["paved_hell", "paved_hell"],
-	["dune", "dune"],
-	["ruin_floor", ""],
-	["rock_capital", ""],
-	["rock_hell", ""],
-	["water", ""],
-	["red_river", ""],
+	["ground_capital", "edges.png", "blend_capital_on_forest"],
+	["ground_hell", "edges.png", "blend_hell_on_capital"],
+	["sand", "edges.png", "sand"],
+	["debris_ground", "edges.png", "debris_ground"],
+	["scorched", "edges.png", "scorched"],
+	["road", "edges.png", "road_capital"],
+	["paved", "edges.png", ["paved_hell", "paved_capital", "paved_capital"]],
+	["dune", "edges.png", "dune"],
+	["water", "edges.png", "water"],
+	["red_river", "edges.png", "red_river"],
+	["ruin", "blocked.png", "ruin"],
+	["wall_ruin", "blocked.png", "wall_ruin"],
+	["rock", "blocked.png", ["rock_hell", "rock_capital", "rock_forest"]],
+	["magic", "blocked.png", "magic"],
 ]
 ## 임시 그림 모양: 이름 → [경계, 어두운 색, 가운데 색, 밝은 색, 가장자리 색]. 색은 docs/art/explore_map.md 3장 [임시].
 const PLACEHOLDERS: Dictionary = {
@@ -43,7 +48,7 @@ const PLACEHOLDERS: Dictionary = {
 	"road": [Edge.RIM, "6e5434", "8c6c45", "a3835a", "4e3a24"],
 	"paved_capital": [Edge.RIM, "6c685e", "8a8578", "a39e90", "47443d"],
 	"paved_hell": [Edge.RIM, "1e1a22", "2e2834", "3c3444", "121016"],
-	"ruin_floor": [Edge.RIM, "4e4a42", "625d53", "777164", "38352f"],
+	"ruin": [Edge.RIM, "4e4a42", "625d53", "777164", "38352f"],
 	"rock_capital": [Edge.HIGH, "5e564c", "7f766a", "a0978a", "2a2622"],
 	"rock_hell": [Edge.HIGH, "5e2a20", "8a3e2e", "a85a40", "2a1210"],
 	"water": [Edge.WATER, "2c5a8e", "3a6fb0", "6a9ad0", "6a6050"],
@@ -51,14 +56,16 @@ const PLACEHOLDERS: Dictionary = {
 }
 const FOG_COLOR: Color = Color("12141c")
 
-## 층마다: 그림, 줄 y, 열 수 (20 = edges.png, 16 = 임시 그림), 변형 줄 수 (임시 그림).
-static var _layer_textures: Array[Texture2D] = []
-static var _layer_row_y: PackedInt32Array = PackedInt32Array()
-static var _layer_columns: PackedInt32Array = PackedInt32Array()
-static var _layer_variants: PackedInt32Array = PackedInt32Array()
+## 층 x 지역마다 (자리 = 층 번호 x REGIONS + 지역): 그림, 줄 y, 종류 (20 = edges.png, 48 = blocked.png, 16 = 임시 그림), 변형 줄 수 (임시 그림).
+static var _textures: Array[Texture2D] = []
+static var _row_y: PackedInt32Array = PackedInt32Array()
+static var _kinds: PackedInt32Array = PackedInt32Array()
+static var _variants: PackedInt32Array = PackedInt32Array()
 static var _ground_texture: Texture2D = null
 ## ground.png 줄 id → [줄 y, 변형 수]
 static var _ground_rows: Dictionary = {}
+static var _objects: Texture2D = null
+static var _object_rects: Dictionary = {}
 static var _fog: Texture2D = null
 
 
@@ -74,30 +81,37 @@ static func layer_count() -> int:
 	return LAYERS.size()
 
 
-## 그 층을 그리는지 (그림 줄이나 임시 그림이 있다).
+## 그 층을 그리는지 (어느 지역이든 그림 줄이나 임시 그림이 있다).
 static func has_layer(order: int) -> bool:
 	_load()
-	return _layer_textures[order] != null
+	for region: int in REGIONS:
+		if _textures[order * REGIONS + region] != null:
+			return true
+	return false
 
 
-## 그 층이 받은 그림(edges.png)인지 (임시 그림이 아니다).
+## 그 층이 받은 그림인지 (임시 그림이 아니다). 받은 그림이면 같은 것을 그리던 도형 그림은 그리지 않는다.
 static func has_art(order: int) -> bool:
 	_load()
-	return _layer_columns[order] == 20
+	return _kinds[order * REGIONS + 1] != 16 and _textures[order * REGIONS + 1] != null
 
 
-static func layer_texture(order: int) -> Texture2D:
+static func layer_texture(order: int, region: int) -> Texture2D:
 	_load()
-	return _layer_textures[order]
+	return _textures[order * REGIONS + clampi(region, 0, REGIONS - 1)]
 
 
-## 층의 mask(1~15) 모양 타일 자리. h는 칸 좌표 해시 (가득 찬 칸과 임시 그림의 변형을 고른다).
-static func layer_rect(order: int, mask: int, h: int) -> Rect2:
+## 층의 mask(1~15) 모양 타일 자리. h는 칸 좌표 해시 (변형을 고른다).
+static func layer_rect(order: int, region: int, mask: int, h: int) -> Rect2:
 	_load()
-	if _layer_columns[order] == 20:
-		var column: int = mask if mask != 15 else 15 + h % 5
-		return Rect2(column * TILE, _layer_row_y[order], TILE, TILE)
-	return Rect2(mask * TILE, (h % _layer_variants[order]) * TILE, TILE, TILE)
+	var at: int = order * REGIONS + clampi(region, 0, REGIONS - 1)
+	match _kinds[at]:
+		20:
+			var column: int = mask if mask != 15 else 15 + h % 5
+			return Rect2(column * TILE, _row_y[at], TILE, TILE)
+		48:
+			return Rect2((mask + 16 * (h % 3)) * TILE, _row_y[at], TILE, TILE)
+	return Rect2(mask * TILE, (h % maxi(_variants[at], 1)) * TILE, TILE, TILE)
 
 
 ## 칸 땅 그림과 자리 (ground.png의 줄 id. 없으면 지역 땅 층의 가득 찬 칸). 반환 [Texture2D, Rect2].
@@ -106,7 +120,19 @@ static func ground_tile(id: String, fallback_order: int, h: int) -> Array:
 	if _ground_rows.has(id):
 		var row: Array = _ground_rows[id]
 		return [_ground_texture, Rect2((h % int(row[1])) * TILE, int(row[0]), TILE, TILE)]
-	return [_layer_textures[fallback_order], layer_rect(fallback_order, 15, h)]
+	return [layer_texture(fallback_order, 1), layer_rect(fallback_order, 1, 15, h)]
+
+
+## objects.png의 그림 (없으면 null).
+static func objects_texture() -> Texture2D:
+	_load()
+	return _objects
+
+
+## objects.png 안의 자리 (없으면 크기 0).
+static func object_rect(id: String) -> Rect2i:
+	_load()
+	return _object_rects.get(id, Rect2i())
 
 
 ## 안개 시트 (가로 16장: 모양 = 안개 칸).
@@ -117,46 +143,62 @@ static func fog_sheet() -> Texture2D:
 
 
 static func _load() -> void:
-	if not _layer_textures.is_empty():
+	if not _textures.is_empty():
 		return
 	var rows: Dictionary = {}  # 시트 이름 → {줄 id: 줄 번호}
-	var columns: Dictionary = {}
+	var info_by_sheet: Dictionary = {}
 	if FileAccess.file_exists(TILES_JSON):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TILES_JSON))
 		if parsed is Dictionary:
 			for sheet_name: String in parsed:
 				var info: Dictionary = parsed[sheet_name]
+				info_by_sheet[sheet_name] = info
 				var ids: Dictionary = {}
 				var list: Array = info.get("rows", [])
 				for i: int in list.size():
 					ids[String((list[i] as Dictionary).get("id", ""))] = i
 				rows[sheet_name] = ids
-				columns[sheet_name] = int(info.get("columns", 16))
-	var edges: Texture2D = null
-	if rows.has("edges.png") and ResourceLoader.exists(SHEET_DIR + "edges.png"):
-		edges = load(SHEET_DIR + "edges.png")
-	if rows.has("ground.png") and ResourceLoader.exists(SHEET_DIR + "ground.png"):
-		_ground_texture = load(SHEET_DIR + "ground.png")
+	var sheets: Dictionary = {}
+	for sheet_name: String in rows:
+		if ResourceLoader.exists(SHEET_DIR + sheet_name):
+			sheets[sheet_name] = load(SHEET_DIR + sheet_name)
+	if sheets.has("ground.png"):
+		_ground_texture = sheets["ground.png"]
 		for id: String in rows["ground.png"]:
-			_ground_rows[id] = [int(rows["ground.png"][id]) * TILE, int(columns["ground.png"])]
+			_ground_rows[id] = [int(rows["ground.png"][id]) * TILE, int((info_by_sheet["ground.png"] as Dictionary).get("columns", 8))]
+	if info_by_sheet.has("objects.png") and ResourceLoader.exists(SHEET_DIR + "objects.png"):
+		_objects = load(SHEET_DIR + "objects.png")
+		var rects: Dictionary = (info_by_sheet["objects.png"] as Dictionary).get("rects", {})
+		for id: String in rects:
+			var r: Array = rects[id]
+			_object_rects[id] = Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))
+	var placeholders: Dictionary = {}
 	for layer: Array in LAYERS:
 		var name: String = layer[0]
-		var id: String = layer[1]
-		if edges != null and id != "" and (rows["edges.png"] as Dictionary).has(id):
-			_layer_textures.append(edges)
-			_layer_row_y.append(int(rows["edges.png"][id]) * TILE)
-			_layer_columns.append(20)
-			_layer_variants.append(1)
-		elif PLACEHOLDERS.has(name):
-			_layer_textures.append(ImageTexture.create_from_image(_placeholder(name)))
-			_layer_row_y.append(0)
-			_layer_columns.append(16)
-			_layer_variants.append(PLACEHOLDER_VARIANTS)
-		else:
-			_layer_textures.append(null)
-			_layer_row_y.append(0)
-			_layer_columns.append(16)
-			_layer_variants.append(1)
+		var sheet_name: String = layer[1]
+		for region: int in REGIONS:
+			var id: String = String(layer[2][region]) if layer[2] is Array else String(layer[2])
+			if sheets.has(sheet_name) and (rows[sheet_name] as Dictionary).has(id):
+				_textures.append(sheets[sheet_name])
+				_row_y.append(int(rows[sheet_name][id]) * TILE)
+				_kinds.append(48 if sheet_name == "blocked.png" else 20)
+				_variants.append(1)
+				continue
+			var key: String = id if PLACEHOLDERS.has(id) else (name if PLACEHOLDERS.has(name) else "")
+			if key == "" and layer[2] is Array:
+				for other: Variant in layer[2]:
+					if PLACEHOLDERS.has(String(other)):
+						key = String(other)
+						break
+			if key == "":
+				_textures.append(null)
+			else:
+				if not placeholders.has(key):
+					placeholders[key] = ImageTexture.create_from_image(_placeholder(key))
+				_textures.append(placeholders[key])
+			_row_y.append(0)
+			_kinds.append(16)
+			_variants.append(PLACEHOLDER_VARIANTS)
 
 
 # ---------- 임시 그림 ----------
