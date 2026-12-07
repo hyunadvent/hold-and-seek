@@ -38,6 +38,21 @@ var forest_cover: bool = false
 var _in_forest: bool = false
 ## 보이는 정도 0~1, 음수는 아직 정하지 않음.
 var _forest_alpha: float = -1.0
+## 투사체·보스 스킬 그림을 붙이는 곳. 디펜스는 몬스터를 높이 순서로 정렬하는 층에 두므로 그 위의 전장을 넣어 준다
+## (효과가 몬스터 사이에 섞여 가려지지 않게). 없으면 부모.
+var effect_layer: Node2D
+
+
+func _effect_parent() -> Node2D:
+	return effect_layer if effect_layer != null else get_parent() as Node2D
+
+
+## 죽을 때 쓰러짐 그림(death_*)을 다 보여 준 뒤 지운다 (사용자 요청: 그냥 사라지지 않고 부서지며 없어진다).
+## 디펜스 씬이 켠다 (탐색 전투 몬스터는 따로 움직여서 지금처럼 바로 지운다).
+var play_death: bool = false
+## 쓰러지는 중인 그림 이름 (비어 있으면 살아 있음)과 지난 시간.
+var _death_anim: StringName = &""
+var _death_time: float = 0.0
 ## 그림이 있는 몬스터의 동작 (디펜스만. _update_sprite_anim).
 var _sprite_time: float = 0.0
 var _sprite_attack_time: float = INF
@@ -122,7 +137,7 @@ func take_damage(damage: float, element: Element.Type, was_reserved: bool) -> fl
 	_hp -= dealt
 	if _hp <= 0.0:
 		died.emit(self)
-		queue_free()
+		_die()
 	elif _data is BossData:
 		# 보스 체력 막대를 바로 다시 그린다.
 		queue_redraw()
@@ -143,6 +158,9 @@ func get_taunt_hero() -> int:
 
 func _process(delta: float) -> void:
 	if _data == null:
+		return
+	if _death_anim != &"":
+		_update_death(delta)
 		return
 	_update_forest_cover(delta)
 	_update_sprite_anim(delta)
@@ -249,7 +267,7 @@ func _tick_ranged_attack(delta: float, target_hero: int) -> void:
 	shot.position = get_center()
 	shot.setup(target_hero, Vector2(position.x, Battlefield.WALL_TOP + 4.0), _data.attack_damage,
 			Units.to_px(_data.projectile_speed), _squad, wall_hit)
-	get_parent().add_child(shot)
+	_effect_parent().add_child(shot)
 
 
 ## 성벽과 사거리 안의 성벽 위 영웅 중 무작위로 하나 (-1이면 성벽). 도발당했으면 도발한 영웅.
@@ -346,6 +364,9 @@ func _draw() -> void:
 	@warning_ignore("integer_division")
 	var left: int = -size / 2
 	var top: int = -size + lunge
+	if _death_anim != &"":
+		_draw_death()
+		return
 	if _data.sprite_frames != null:
 		# 그림이 있는 몬스터 (그림 안에 발밑 그림자가 있다).
 		var fly: int = FLY_HEIGHT if _data.movement == MonsterData.Movement.FLYING else 0
@@ -390,6 +411,44 @@ func _update_sprite_anim(delta: float) -> void:
 		else:
 			_sprite_dir = "_front"
 	queue_redraw()
+
+
+## 죽음: 쓰러짐 그림이 있으면 (앞으로 오다 죽으면 death_front, 옆으로 가다 죽으면 death_left/right) 그 자리에서 다 보여 준 뒤 지운다.
+## 디펜스는 died를 받으면 몬스터 목록에서 뺀다. 그래서 쓰러지는 동안은 아무도 노리지 않고, 맞지 않고(체력 0), 길도 막지 않는다.
+## 쓰러짐 그림이 없으면 바로 지운다.
+func _die() -> void:
+	var frames: SpriteFrames = _data.sprite_frames
+	if not play_death or frames == null:
+		queue_free()
+		return
+	var anim: StringName = _sprite_anim_name("death")
+	if not frames.has_animation(anim):
+		queue_free()
+		return
+	_death_anim = anim
+	_death_time = 0.0
+	_taunt_hero = -1
+	queue_redraw()
+
+
+func _update_death(delta: float) -> void:
+	_death_time += delta
+	var frames: SpriteFrames = _data.sprite_frames
+	if _death_time >= frames.get_frame_count(_death_anim) / frames.get_animation_speed(_death_anim):
+		queue_free()
+		return
+	queue_redraw()
+
+
+func _draw_death() -> void:
+	var frames: SpriteFrames = _data.sprite_frames
+	var count: int = frames.get_frame_count(_death_anim)
+	var index: int = mini(int(floorf(_death_time * frames.get_animation_speed(_death_anim))), count - 1)
+	var texture: Texture2D = frames.get_frame_texture(_death_anim, index)
+	if texture == null:
+		return
+	var s: float = _data.sprite_scale
+	draw_texture_rect(texture, Rect2((-_data.sprite_origin * s).round(), texture.get_size() * s), false)
 
 
 func _sprite_anim_name(action: String) -> StringName:
@@ -471,7 +530,7 @@ func _update_boss_skill(delta: float) -> void:
 	context.origin = get_center()
 	context.point = get_center()
 	context.squad = _squad
-	context.layer = get_parent() as Node2D
+	context.layer = _effect_parent()
 	context.damage_multiplier = 1.0
 	boss.skill.cast(context)
 

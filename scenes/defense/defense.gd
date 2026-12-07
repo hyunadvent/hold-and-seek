@@ -54,6 +54,8 @@ var _archer_timer: Array[float] = []
 @onready var _dialogue: DialogueBox = $DialogueBox
 ## 떨어진 아이템 표시 (전장 위, 몬스터보다 아래에 그린다).
 var _item_drops: ItemDropLayer
+## 몬스터를 발 높이 순서로 그리는 층.
+var _monster_layer: Node2D
 ## 룰렛 표시와 스크롤 버튼 (게임 화면 밖 UI).
 var _roulette: RoulettePanel
 var _instant_bar: VBoxContainer
@@ -80,6 +82,13 @@ func _ready() -> void:
 	_item_drops = ItemDropLayer.new()
 	_battlefield.add_child(_item_drops)
 	_battlefield.move_child(_item_drops, _obstacles.get_index() + 1)
+	# 몬스터 층 (사용자 요청: 뒤에 있는 몬스터가 앞 몬스터를 가렸다): 발 높이 순서로 그려 화면 아래(앞) 몬스터가 위에 온다.
+	# 떨어진 아이템 위, 그 뒤에 넣는 화살·효과 아래.
+	_monster_layer = Node2D.new()
+	_monster_layer.name = "MonsterLayer"
+	_monster_layer.y_sort_enabled = true
+	_battlefield.add_child(_monster_layer)
+	_battlefield.move_child(_monster_layer, _item_drops.get_index() + 1)
 	# 게임 흐름으로 들어왔으면 일행(보유 영웅)이 성벽에 선다.
 	var use_party: bool = GameState.in_game and not GameState.run.party.is_empty()
 	if GameState.in_game and GameState.get_defense_config() != null:
@@ -671,12 +680,15 @@ func _spawn_monster(data: MonsterData) -> Monster:
 	)
 	# 숲 속의 지상 몬스터는 숲에 가려 보이지 않고 공격받지 않는다.
 	monster.forest_cover = true
+	# 쓰러짐 그림이 있으면 다 보여 준 뒤 지운다.
+	monster.play_death = true
 	monster.attacked.connect(_on_monster_attacked)
 	monster.wall_hit = _on_monster_attacked
 	monster.attacked_hero.connect(func(hero_index: int, damage: int) -> void: _squad.damage_hero(hero_index, damage))
 	monster.died.connect(_on_monster_died)
 	_monsters.append(monster)
-	_battlefield.add_child(monster)
+	monster.effect_layer = _battlefield
+	_monster_layer.add_child(monster)
 	return monster
 
 

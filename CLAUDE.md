@@ -132,6 +132,9 @@ godot --headless --path . --quit-after 120
 - 몬스터 크기는 종류마다 다르다.
 - 몬스터 그림 (사용자 요청: 튜토리얼 몬스터를 블러드 몬스터 그림으로): `MonsterData.sprite_frames`가 있으면 네모 대신 그 그림을 그린다 (`Monster._draw_defense_sprite`).
   성벽 쪽으로 오므로 앞모습(`idle_front`, `walk_front`, `attack_front`)이고, 옆으로 더 많이 움직이면 그쪽 모습(_left/_right). 때리면 공격 동작을 한 번 한다.
+  죽을 때 쓰러짐 그림(`death_front`, 옆으로 가다 죽으면 `death_left`/`death_right`)이 있으면 그 자리에서 다 보여 준 뒤 지운다 (사용자 요청: 그냥 사라지지 않고 부서지며 없어진다).
+  쓰러지는 동안은 몬스터 목록에서 빠져 노려지지도, 맞지도, 길을 막지도 않는다. 쓰러짐 그림이 없으면 바로 지운다 (`Monster.play_death`, 디펜스만 켠다).
+  몬스터는 발 높이 순서로 그린다 (사용자 요청: 뒤 몬스터가 앞 몬스터를 가렸다): 디펜스의 몬스터 층(`MonsterLayer`, y 정렬)에 두고, 몬스터 투사체·보스 스킬 그림은 그 위 전장에 붙인다 (`Monster.effect_layer`).
   발 기준점 `sprite_origin`, 크기 `sprite_scale`. 지금은 튜토리얼 몬스터(`tutorial_monster_a.tres`, 첫 디펜스와 보스전)만 블러드 몬스터 그림이다 ([임시] 크기 0.8).
 - 몬스터 이동 속도는 종류마다 다르며 4단계다: 매우 빠름, 빠름, 보통, 느림.
   매우 빠름은 24px/초, 보통은 그 50%(12px/초)다. 빠름과 느림의 값은 아직 정하지 않았다.
