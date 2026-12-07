@@ -58,6 +58,43 @@ function cellsOf(im) {
   for (let i = 0; i < n; i++) { const o = new Uint8Array(C * C * 4); for (let y = 0; y < C; y++) o.set(im.rgba.subarray((y * im.w + i * C) * 4, (y * im.w + i * C + C) * 4), y * C * 4); out.push(o); }
   return out;
 }
+// 옆모습 칸을 크게 (디펜스 요청 2026-12-07: 장애물을 비켜 갈 때 옆모습이 앞모습보다 훨씬 작아 보인다).
+// 묶음 옆모습은 높이 18칸, 사용자가 그린 앞모습은 30칸이라 옆모습을 5/3배로 키운다.
+// EPX로 2배 키워 비스듬한 선을 매끄럽게 한 뒤 f배 자리로 다시 뽑고, 두꺼워진 검은 윤곽을 1칸으로 깎는다.
+// (ax, ay): 원래 칸의 기준점 → (tx, ty): 키운 칸에서 그 점이 갈 자리.
+function upscaleCell(cell, f, ax, ay, tx, ty) {
+  const key = (x, y) => (x < 0 || y < 0 || x >= C || y >= C) ? -1 : (cell[(y*C+x)*4+3] ? ((cell[(y*C+x)*4]<<16)|(cell[(y*C+x)*4+1]<<8)|cell[(y*C+x)*4+2]) : -1);
+  const W = C*2, E = new Int32Array(W*W).fill(-1);
+  for (let y=0;y<C;y++) for (let x=0;x<C;x++) {
+    const P=key(x,y), A=key(x,y-1), B=key(x+1,y), Cc=key(x-1,y), D=key(x,y+1);
+    let p1=P,p2=P,p3=P,p4=P;
+    if (Cc===A && Cc!==D && A!==B) p1=A;
+    if (A===B && A!==Cc && B!==D) p2=B;
+    if (D===Cc && D!==B && Cc!==A) p3=Cc;
+    if (B===D && B!==A && D!==Cc) p4=D;
+    E[(2*y)*W+2*x]=p1; E[(2*y)*W+2*x+1]=p2; E[(2*y+1)*W+2*x]=p3; E[(2*y+1)*W+2*x+1]=p4;
+  }
+  const g = new Int32Array(C*C).fill(-1);
+  for (let Y=0;Y<C;Y++) for (let X=0;X<C;X++) {
+    const sx = Math.floor(((X+0.5-tx)/f + ax)*2), sy = Math.floor(((Y+0.5-ty)/f + ay)*2);
+    if (sx>=0&&sy>=0&&sx<W&&sy<W) g[Y*C+X]=E[sy*W+sx];
+  }
+  // 윤곽(검정) 깎기: 빈칸과 닿지 않고 다른 색과 닿은 검정은 그 색으로 
+  const OUT = 0;
+  for (let pass=0; pass<1; pass++) {
+    const ch=[];
+    for (let y=1;y<C-1;y++) for (let x=1;x<C-1;x++) {
+      if (g[y*C+x]!==OUT) continue;
+      const n=[g[y*C+x-1],g[y*C+x+1],g[(y-1)*C+x],g[(y+1)*C+x]];
+      if (n.includes(-1)) continue;
+      const o=n.filter(v=>v!==OUT); if (o.length>=2) ch.push([y*C+x,o[0]]);
+    }
+    for (const [i,v] of ch) g[i]=v;
+  }
+  const o = new Uint8Array(C*C*4);
+  for (let i=0;i<C*C;i++) if (g[i]>=0) o.set([g[i]>>16&255,g[i]>>8&255,g[i]&255,255],i*4);
+  return o;
+}
 function mirrorCell(cell) {
   const o = new Uint8Array(C * C * 4);
   for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) o.set(cell.subarray((y * C + x) * 4, (y * C + x) * 4 + 4), (y * C + (C - 1 - x)) * 4);
@@ -365,7 +402,7 @@ function bloodDeathFrames() {
 // ---------- 만들기 ----------
 const MONSTERS = {
   'Demon_A': { pal: DEMON_PAL, front: demonFrames },
-  'Blood Monster_A': { pal: BLOOD_PAL, front: bloodFrames },
+  'Blood Monster_A': { pal: BLOOD_PAL, front: bloodFrames, side: [5 / 3, 50, 57, 50, 58] }, // 옆모습: 그림자 윗줄(y 57)을 y 58에 두고 5/3배 → 발 y 57, 높이 30칸 (앞모습과 같다)
 };
 for (const [m, spec] of Object.entries(MONSTERS)) {
   const src = path.join(PACK, m, `${m} with shadows`);
@@ -374,12 +411,13 @@ for (const [m, spec] of Object.entries(MONSTERS)) {
   const front = spec.front();
   for (const anim of ['Idle', 'Walk', 'Attack01', 'Death']) {
     const im = readPng(path.join(src, `${m}_${anim}.png`));
-    const right = cellsOf(im);
+    let right = cellsOf(im);
+    if (spec.side) right = right.map((c) => upscaleCell(c, ...spec.side));
     const save = (dir, cells) => { const s = sheetOf(cells); writePng(path.join(out, `${m}_${anim}_${dir}.png`), s.w, s.h, s.rgba); };
     save('right', right);
     save('left', right.map(mirrorCell));
     if (!front[anim]) { console.log(m, anim, '앞모습 없음'); continue; } // 데몬 쓰러짐 앞모습은 아직 없다
-    // 쓰러짐 앞모습은 칸 수가 옆모습과 다르다 (부서지는 6칸, 옆모습 4칸)
+    // 쓰러짐 앞모습은 칸 수가 옆모습과 다르다 (부서지는 7칸, 옆모습 4칸)
     if (anim !== 'Death' && front[anim].length !== right.length) throw new Error(`${m} ${anim} 앞모습 칸 수 ${front[anim].length} != ${right.length}`);
     save('front', front[anim].map((g) => toRgba(g, spec.pal)));
     console.log(m, anim, right.length + '칸');
