@@ -1,4 +1,4 @@
-// 묶음 몬스터(데몬, 블러드 몬스터)의 방향별 그림을 만든다. node tools/monster_sprite/directions.js
+// 묶음 몬스터(데몬, 블러드 몬스터, 오크 궁수)의 방향별 그림을 만든다. node tools/monster_sprite/directions.js
 // 묶음 그림은 오른쪽 옆모습뿐이다. 디펜스는 앞(몬스터가 성벽 쪽 = 화면 아래로 온다), 탐색 전투는 왼쪽이 필요하다.
 //  - 오른쪽: 묶음 그림 그대로 (서기, 걷기, 공격1).
 //  - 왼쪽: 오른쪽 그림의 칸마다 좌우를 뒤집는다 (발 기준점 x 50 그대로. battle_monster.gd가 뒤집는 것과 같다).
@@ -8,6 +8,7 @@
 const zlib = require('zlib'), fs = require('fs'), path = require('path');
 const { writePng } = require('../chris_sprite/png');
 const PACK = path.join(__dirname, '..', '..', 'assets', 'Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A', 'Characters(100x100 split)');
+const PACK1 = path.join(__dirname, '..', '..', 'assets', 'Tiny RPG Character Asset Pack 01 v2.0 -Free Soldier&Orc', 'Characters(100x100 split)');
 const C = 100;
 
 function readPng(p) {
@@ -665,29 +666,148 @@ function bossRightFrames() {
   return { Idle: idle, Walk: walk, Attack01: attack, Attack02: slam, Death: death };
 }
 
+// ---------- 오크 궁수 (디펜스 원거리 몬스터, 2026-12-07 사용자 결정: 묶음의 오크·솔저 그림을 쓴다) ----------
+// 옆모습은 묶음 1의 솔저(활 쏘기) 몸에 오크 얼굴을 칠한 그림(orc_archer.js가 만든 "Soldier/Orc face with shadows")이다.
+// 앞모습은 묶음에 없어서 새로 그렸다 ([임시]): 둥근 쇠 투구(코 가리개), 초록 얼굴에 붉은 눈과 엄니, 붉은 옷과 가죽띠,
+// 왼손(보는 쪽 오른쪽)에 활, 오른 어깨 위로 화살통 깃이 보인다. 크기는 옆모습과 같다 (발밑 y 57).
+//  - 서기 6칸: 몸이 1칸 내려앉았다 오른다. 걷기 8칸: 다리를 번갈아 들고 몸이 오르내린다.
+//  - 쏘기 9칸 (옆모습과 같은 박자): 활을 들어(1) 가슴 앞에 가로로 겨누고(2) 화살을 메겨 당긴다(3~6, 화살촉이 밝게). 7칸에서 쏘고(번쩍임) 8칸에서 거둔다.
+//  - 쓰러짐: 앞모습은 블러드 몬스터처럼 부서진다(breakFrames), 옆모습은 묶음의 쓰러짐 그대로.
+// 색: 묶음 그림과 이 앞모습 모두 orcTone으로 채도와 밝기를 낮춘다 (docs/art/defense_battlefield.md 3절. 검은 윤곽은 어두운 남보라로).
+const ORC_PAL = {
+  a: [0, 0, 0, 255],
+  b: [66, 92, 107, 255], c: [96, 117, 129, 255], f: [111, 130, 141, 255], g: [127, 144, 154, 255], e: [155, 173, 183, 255], d: [197, 208, 213, 255], // 쇠 (어두운 → 밝은)
+  o: [93, 119, 45, 255], m: [163, 190, 113, 255], // 얼굴 (오크 초록)
+  i: [123, 8, 8, 255], k: [255, 255, 255, 255],    // 눈, 엄니
+  n: [177, 158, 154, 255], h: [201, 192, 190, 255], // 장갑, 화살 깃·활시위
+  y: [76, 26, 26, 255], s: [103, 32, 32, 255], u: [143, 56, 56, 255], // 옷 (어두운 → 밝은)
+  r: [123, 78, 22, 255], q: [141, 101, 52, 255], w: [183, 140, 97, 255], // 가죽·활 나무, 띠 고리
+  t: [67, 26, 11, 255], j: [31, 26, 26, 255],      // 바지, 신
+  v: [83, 69, 69, 255],                            // 그림자 (묶음 그림의 그림자 색)
+};
+const ORC_X = 43, ORC_Y = 41; // 격자 첫 칸 (가운데 칸 7 → x 50, 신 아랫줄 15 → y 56)
+const ORC_BODY = [
+  '......aaa........', // 0 투구 끝
+  '.....adeca.......',
+  '....adeegca......',
+  '...adeggfcba.....',
+  '...aegffccba.....',
+  '..abbbbbbbbba....', // 5 투구 테
+  '...amimcmioa.....', // 6 눈, 코 가리개
+  '...ammmmmmoa.....',
+  '...aokmmmkoa.....', // 8 엄니
+  '....aaoooaa......',
+  '..aecsuuuscba....', // 10 어깨
+  '..anssuuussna....',
+  '..ahsqrwrqsha....', // 12 띠
+  '...asuyyyusa.....',
+  '...atta.atta.....', // 14 다리
+  '...ajja.ajja.....',
+  '...vvvvvvvvv.....', // 16 그림자
+  '..vvvvvvvvvvv....',
+  '....vvvvvvv......',
+];
+// 활 (손에 든 옆모습): [칸, 줄, 글자]. 시위는 끝과 끝을 곧게 잇는다.
+const ORC_BOW_SIDE = [[12, 6, 'q'], [13, 7, 'q'], [13, 8, 'r'], [14, 9, 'r'], [14, 10, 'r'], [14, 11, 'r'], [14, 12, 'r'], [13, 13, 'r'], [13, 14, 'q'], [12, 15, 'q'],
+  [12, 7, 'h'], [12, 8, 'h'], [13, 9, 'h'], [13, 10, 'h'], [13, 11, 'h'], [13, 12, 'h'], [12, 13, 'h'], [12, 14, 'h'], [12, 11, 'j']];
+// 몸 앞에 겨눈 활: 보는 쪽으로 겨눠 활이 가슴 앞에 가로로 휜 모양으로 보인다 (세로 막대는 옷에 묻혀 안 보였다). 몸 위에서도 윤곽을 두른다.
+const ORC_BOW_AIM = [[2, 9, 'q'], [3, 10, 'q'], [4, 11, 'q'], [5, 11, 'r'], [6, 12, 'r'], [7, 12, 'j'], [8, 12, 'r'], [9, 11, 'r'], [10, 11, 'r'], [11, 10, 'r'], [12, 9, 'q']];
+const ORC_QUIVER = [[2, 8, 'k'], [3, 8, 'h'], [2, 9, 'h']]; // 오른 어깨 위 화살 깃
+function orcPart(r, c) { if (r >= 14 && r <= 15) return c <= 7 ? 'legL' : 'legR'; if (r >= 16) return 'shadow'; return 'body'; }
+// off: 부위별로 내려가는 칸 수. bow: 'side' | 'raise' | 'aim'. fx: [칸, 줄, 글자] (몸과 함께 움직인다)
+function orcFront(off, bow = 'side', fx = []) {
+  const g = blank();
+  const put = (x, y, ch) => { const X = ORC_X + x, Y = ORC_Y + y; if (X >= 0 && Y >= 0 && X < C && Y < C) g[Y][X] = ch; };
+  const parts = (want, d) => ORC_BODY.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.' && orcPart(y, x) === want) put(x, y + d, ch); }));
+  parts('shadow', 0);
+  // 몸이 올라가도 다리 위가 비지 않게 몸 아랫줄을 제자리에 한 번 깐다
+  [...ORC_BODY[13]].forEach((ch, x) => { if (ch !== '.') put(x, 13, ch); });
+  parts('legL', off.legL || 0); parts('legR', off.legR || 0);
+  const d = off.body || 0;
+  parts('body', d);
+  // 활·화살통·효과는 따로 윤곽을 두른다
+  const extra = [...ORC_QUIVER, ...(bow === 'aim' ? ORC_BOW_AIM : ORC_BOW_SIDE.map(([x, y, ch]) => (bow === 'raise' ? [x - 1, y - 1, ch] : [x, y, ch])))];
+  const lay = blank();
+  for (const [x, y, ch] of extra) { const X = ORC_X + x, Y = ORC_Y + y + d; if (X > 0 && Y > 0 && X < C - 1 && Y < C - 1) lay[Y][X] = ch; }
+  const over = bow === 'aim'; // 겨눈 활은 몸 위라 몸 쪽에도 윤곽
+  for (let y = 1; y < C - 1; y++) for (let x = 1; x < C - 1; x++) if (lay[y][x] !== '.' && lay[y][x] !== 'a') for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (lay[y + b][x + a] === '.' && (over || g[y + b][x + a] === '.' || g[y + b][x + a] === 'v')) g[y + b][x + a] = 'a';
+  for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) if (lay[y][x] !== '.') g[y][x] = lay[y][x];
+  for (const [x, y, ch] of fx) put(x, y + d, ch);
+  return g;
+}
+// 겨눈 활에 메긴 화살 (보는 쪽으로 향해 화살촉 점만 보인다), 쏘는 번쩍임
+const ORC_ARROW = [[7, 13, 'e']];
+const ORC_ARROW_DRAWN = [[7, 13, 'k'], [7, 14, 'd']]; // 당기면 화살촉이 활 앞으로 밝게 나온다
+const ORC_SHOT = [[7, 14, 'k'], [6, 13, 'd'], [8, 13, 'd'], [6, 15, 'd'], [8, 15, 'd'], [5, 14, 'h'], [9, 14, 'h'], [7, 16, 'h'], [7, 17, 'd']];
+function orcFrames() {
+  const all = (d, extra = {}) => ({ body: d, ...extra });
+  const idle = [0, 0, 1, 1, 0, 0].map((d) => orcFront(all(d)));
+  const walk = [[0, ''], [-1, 'A'], [0, ''], [1, ''], [0, ''], [-1, 'B'], [0, ''], [1, '']].map(([d, s]) => orcFront(all(d, s === 'A' ? { legL: -1 } : s === 'B' ? { legR: -1 } : {})));
+  const attack = [
+    orcFront(all(0)),
+    orcFront(all(0), 'raise'),
+    orcFront(all(0), 'aim'),
+    orcFront(all(0), 'aim', ORC_ARROW),
+    orcFront(all(-1), 'aim', ORC_ARROW_DRAWN),
+    orcFront(all(-1), 'aim', ORC_ARROW_DRAWN),
+    orcFront(all(-1), 'aim', ORC_ARROW_DRAWN),
+    orcFront(all(1), 'aim', ORC_SHOT),
+    orcFront(all(0), 'aim'),
+  ];
+  // 쓰러짐 그림: 서 있는 앞모습(활 포함)을 글자 줄로 뽑아 부순다
+  const still = orcFront(all(0));
+  const art = [], shadow = [];
+  for (let y = 0; y < 20; y++) { let r = ''; for (let x = 0; x < 18; x++) { const ch = still[ORC_Y + y][ORC_X + x]; r += ch; if (ch === 'v') shadow.push([x, y]); } art.push(r); }
+  const death = breakFrames({
+    art, shadow, X: ORC_X, Y: ORC_Y, ground: 16, cx: 7.5, cy: 8, lift: 0.3,
+    seeds: [[7, 1], [5, 4], [9, 4], [7, 7], [4, 11], [10, 11], [7, 11], [5, 14], [9, 14], [14, 10]],
+    shine: 'b', puddle: ['y', 's'], keep: 'kdh', bits: ['b', 'u'], bitsY: [2, 8], center: [7],
+  });
+  return { Idle: idle, Walk: walk, Attack01: attack, Death: death };
+}
+// 색 낮추기: 채도 60%, 밝기 90%. 아주 어두운 곳(윤곽)은 검정 대신 남보라 #1c1722 쪽으로.
+function orcTone(cell) {
+  const o = new Uint8Array(cell);
+  for (let i = 0; i < o.length; i += 4) {
+    if (!o[i + 3]) continue;
+    let [r, g, b] = [o[i], o[i + 1], o[i + 2]];
+    const l = (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
+    [r, g, b] = [r, g, b].map((c) => (l + (c - l) * 0.6) * 0.9);
+    const dark = Math.max(0, 1 - l / 40); // 윤곽에 가까울수록 남보라를 섞는다
+    [r, g, b] = [[r, 28], [g, 23], [b, 34]].map(([c, t]) => Math.round(c + (t - c) * dark));
+    o[i] = r; o[i + 1] = g; o[i + 2] = b;
+  }
+  return o;
+}
+
 // ---------- 만들기 ----------
 const MONSTERS = {
   'Demon_A': { pal: DEMON_PAL, front: demonFrames, side: [2.1, 50, 59, 50, 58] }, // 옆모습: 발 아래 윤곽(y 58)의 아래 끝을 y 58에 두고 2.1배 → 높이 46칸 (앞모습과 같다)
   // 묶음 그림이 아닌 몬스터: right로 오른쪽 모습도 만들고, out 폴더(assets/monsters/<이름>/)에 바로 쓴다. 방향 없는 그림(탐색 전투용)은 오른쪽과 같다.
   'Fortress_Boss': { pal: BOSS_PAL, front: bossFrontFrames, right: bossRightFrames, out: path.join(__dirname, '..', '..', 'assets', 'monsters', 'fortress_boss') },
   'Blood Monster_A': { pal: BLOOD_PAL, front: bloodFrames, side: [5 / 3, 50, 57, 50, 58] }, // 옆모습: 그림자 윗줄(y 57)을 y 58에 두고 5/3배 → 발 y 57, 높이 30칸 (앞모습과 같다)
+  // 묶음 1의 오크 얼굴 솔저. src: 읽을 옆모습 폴더, read: 옆모습 파일 이름 (공격은 활 쏘기 Attack03), tone: 모든 방향의 색 낮추기, base: 방향 없는 그림도 쓴다
+  'Orc_Archer': { pal: ORC_PAL, front: orcFrames, tone: orcTone, base: true, src: path.join(PACK1, 'Soldier', 'Orc face with shadows'), out: path.join(PACK1, 'Soldier', 'Orc archer directions'),
+    read: { Idle: 'Soldier_Idle', Walk: 'Soldier_Walk', Attack01: 'Soldier_Attack03', Death: 'Soldier_Death' } },
 };
 for (const [m, spec] of Object.entries(MONSTERS)) {
-  const src = path.join(PACK, m, `${m} with shadows`);
+  const src = spec.src || path.join(PACK, m, `${m} with shadows`);
   const out = spec.out || path.join(PACK, m, `${m} directions`);
   fs.mkdirSync(out, { recursive: true });
   const front = spec.front();
   const own = spec.right && spec.right();
   for (const anim of ['Idle', 'Walk', 'Attack01', 'Death', ...(own && own.Attack02 ? ['Attack02'] : [])]) {
-    let right = own ? own[anim].map((g) => toRgba(g, spec.pal)) : cellsOf(readPng(path.join(src, `${m}_${anim}.png`)));
+    let right = own ? own[anim].map((g) => toRgba(g, spec.pal)) : cellsOf(readPng(path.join(src, `${spec.read ? spec.read[anim] : m + '_' + anim}.png`)));
+    const tone = spec.tone || ((c) => c);
+    right = right.map(tone);
     if (spec.side) right = right.map((c) => upscaleCell(c, ...spec.side));
     const save = (dir, cells) => { const s = sheetOf(cells); writePng(path.join(out, `${m}_${anim}_${dir}.png`), s.w, s.h, s.rgba); };
     save('right', right);
-    if (own) { const sh = sheetOf(right); writePng(path.join(out, `${m}_${anim}.png`), sh.w, sh.h, sh.rgba); }
+    if (own || spec.base) { const sh = sheetOf(right); writePng(path.join(out, `${m}_${anim}.png`), sh.w, sh.h, sh.rgba); }
     save('left', right.map(mirrorCell));
     // 쓰러짐 앞모습은 칸 수가 옆모습과 다르다 (부서지는 7칸, 옆모습 4칸)
     if (anim !== 'Death' && !own && front[anim].length !== right.length) throw new Error(`${m} ${anim} 앞모습 칸 수 ${front[anim].length} != ${right.length}`);
-    save('front', front[anim].map((g) => toRgba(g, spec.pal)));
+    save('front', front[anim].map((g) => tone(toRgba(g, spec.pal))));
     console.log(m, anim, right.length + '칸');
   }
 }
