@@ -99,6 +99,8 @@ var squad: HeroSquad
 
 ## 사다리 이동 규칙 (HeroRules에서 받는다).
 var _run_speed: float = 100.0
+## 성벽 아래(전장)에서 걷는 속도 = 달리기 속도 x 이 값 (사용자 요청: 30% 느리게). 성벽 위와 사다리는 그대로. [임시]
+const FIELD_SPEED_RATE: float = 0.7
 var _climb_time: float = 2.0
 var _field_scale: float = 0.5
 ## 옮기려고 고른 영웅 (없으면 -1). 테두리와 사다리를 강조해서 그린다.
@@ -133,10 +135,10 @@ var _arrow_age: Array[float] = []
 
 
 ## 화면 흔들림 (사용자 요청 "실제 전장", 4-2의 7번, [임시]): 게임 화면(SubViewport)의 그리기 위치를 정수 px로 흔든다.
-## 성벽이 맞으면 1px 0.08초 (0.5초에 한 번까지: 몬스터가 많으면 계속 흔들리므로), 보스 내려치기는 3px 0.25초.
+## 성벽이 맞으면 1px 0.2초 (2초에 한 번까지: 맞는 동안 살짝 흔들리는 느낌만, 사용자 요청), 보스 내려치기는 3px 0.25초.
 const SHAKE_WALL_PX: int = 1
-const SHAKE_WALL_TIME: float = 0.08
-const SHAKE_WALL_COOLDOWN: float = 0.5
+const SHAKE_WALL_TIME: float = 0.2
+const SHAKE_WALL_COOLDOWN: float = 2.0
 const SHAKE_SLAM_PX: int = 3
 const SHAKE_SLAM_TIME: float = 0.25
 var _shake_px: int = 0
@@ -212,7 +214,73 @@ func add_stuck_arrow(point: Vector2, direction: Vector2) -> void:
 	_arrow_age.append(0.0)
 
 
+## 그을린 자국 (메테오 스크롤이 떨어진 자리, 사용자 요청) [임시]: 범위만큼 땅이 검게 탄다 (가장자리는 들쭉날쭉, 진하기 4단계).
+## 처음 SCORCH_GLOW_TIME초는 가운데 불씨가 붉게 빛나다 식고, SCORCH_DIM_TIME초에 걸쳐 SCORCH_DIM_TO까지 옅어진다.
+## SCORCH_MAX를 넘으면 가장 오래된 것부터 지운다. 숲과 성벽 쪽 픽셀은 그리지 않는다.
+const SCORCH_MAX: int = 6
+const SCORCH_GLOW_TIME: float = 3.0
+const SCORCH_DIM_TIME: float = 45.0
+const SCORCH_DIM_TO: float = 0.5
+const SCORCH_DARK: Color = Color("1a120c")
+const SCORCH_BROWN: Color = Color("2e2014")
+const SCORCH_EMBER: Color = Color("e2672a")
+const SCORCH_EMBER_HOT: Color = Color("f5a547")
+const SCORCH_EMBER_DIM: Color = Color("80221f")
+## {char: 탄 자국 그림, glow: 불씨 그림, pos: 그림 왼쪽 위, age: 지난 시간}
+var _scorches: Array[Dictionary] = []
+
+
+func add_scorch(center: Vector2, radius: float) -> void:
+	var r: int = ceili(radius)
+	var side: int = r * 2 + 1
+	var char_image: Image = Image.create(side, side, false, Image.FORMAT_RGBA8)
+	var glow_image: Image = Image.create(side, side, false, Image.FORMAT_RGBA8)
+	var noise: FastNoiseLite = FastNoiseLite.new()
+	noise.seed = randi()
+	noise.frequency = 0.09
+	var origin: Vector2 = center.round() - Vector2(r, r)
+	for y: int in side:
+		for x: int in side:
+			var offset: Vector2 = Vector2(x - r, y - r)
+			var d: float = offset.length() / maxf(radius, 1.0)
+			if d >= 1.25:
+				continue
+			var edge: float = d + noise.get_noise_2d(x, y) * 0.22
+			if edge >= 1.0:
+				continue
+			var world: Vector2 = origin + Vector2(x, y)
+			if world.y >= FortressArt.wall_front_y(world.x) - 1.0 or FortressArt.is_in_forest(world):
+				continue
+			var alpha: float = 0.8 if edge < 0.45 else (0.62 if edge < 0.7 else (0.42 if edge < 0.88 else 0.22))
+			char_image.set_pixel(x, y, Color(SCORCH_DARK if edge < 0.7 else SCORCH_BROWN, alpha))
+			# 불씨: 가운데 쪽에 듬성듬성 (픽셀마다 정해진 값으로 골라 깜빡이지 않게).
+			var h: int = absi(hash(Vector2i(x, y) + Vector2i(noise.seed, 0))) % 100
+			if edge < 0.3 and h < 22:
+				glow_image.set_pixel(x, y, SCORCH_EMBER_HOT)
+			elif edge < 0.55 and h < 12:
+				glow_image.set_pixel(x, y, SCORCH_EMBER)
+			elif edge < 0.4:
+				glow_image.set_pixel(x, y, Color(SCORCH_EMBER_DIM, 0.4))
+	_scorches.append({"char": ImageTexture.create_from_image(char_image),
+			"glow": ImageTexture.create_from_image(glow_image), "pos": origin, "age": 0.0})
+	while _scorches.size() > SCORCH_MAX:
+		_scorches.pop_front()
+
+
+func _draw_scorches() -> void:
+	for scorch: Dictionary in _scorches:
+		var age: float = scorch["age"]
+		var alpha: float = lerpf(1.0, SCORCH_DIM_TO, clampf(age / SCORCH_DIM_TIME, 0.0, 1.0))
+		draw_texture(scorch["char"], scorch["pos"], Color(1, 1, 1, alpha))
+		if age < SCORCH_GLOW_TIME:
+			# 식어 가는 불씨: 점점 옅어지며 조금 일렁인다.
+			var glow: float = (1.0 - age / SCORCH_GLOW_TIME) * (0.8 + 0.2 * sin(age * 18.0))
+			draw_texture(scorch["glow"], scorch["pos"], Color(1, 1, 1, glow))
+
+
 func _update_scars(delta: float) -> void:
+	for scorch: Dictionary in _scorches:
+		scorch["age"] = float(scorch["age"]) + delta
 	var i: int = _blood_pos.size() - 1
 	while i >= 0:
 		_blood_age[i] += delta
@@ -235,6 +303,7 @@ func _update_scars(delta: float) -> void:
 
 
 func _draw_scars() -> void:
+	_draw_scorches()
 	for i: int in _blood_pos.size():
 		var alpha: float = lerpf(1.0, BLOOD_DIM_TO, clampf(_blood_age[i] / BLOOD_DIM_TIME, 0.0, 1.0))
 		if _blood_removing[i] >= 0.0:
@@ -443,7 +512,7 @@ func step_hero_field(i: int, dir: Vector2, delta: float) -> bool:
 		return false
 	_hero_mode[i] = HeroMode.FIELD
 	_hero_field_goal[i] = Vector2(NAN, NAN)
-	var next: Vector2 = _hero_pos[i] + dir.normalized() * _run_speed * delta
+	var next: Vector2 = _hero_pos[i] + dir.normalized() * _run_speed * FIELD_SPEED_RATE * delta
 	next.x = clampf(next.x, HERO_EDGE_MARGIN, SCREEN_WIDTH - HERO_EDGE_MARGIN)
 	next.y = maxf(next.y, FIELD_FEET_MIN_Y)
 	_hero_pos[i] = _clamp_field_feet(i, next)
@@ -501,12 +570,12 @@ func _process(delta: float) -> void:
 				_update_climb(i, delta, true)
 			HeroMode.FIELD:
 				if not is_nan(_hero_field_goal[i].x):
-					_hero_pos[i] = _clamp_field_feet(i, _hero_pos[i].move_toward(_hero_field_goal[i], _run_speed * delta))
+					_hero_pos[i] = _clamp_field_feet(i, _hero_pos[i].move_toward(_hero_field_goal[i], _run_speed * FIELD_SPEED_RATE * delta))
 					if _hero_pos[i].is_equal_approx(_hero_field_goal[i]):
 						_hero_field_goal[i] = Vector2(NAN, NAN)
 			HeroMode.FIELD_TO_LADDER:
 				var goal: Vector2 = Vector2(LADDER_X[_hero_ladder[i]], FIELD_FEET_Y)
-				_hero_pos[i] = _hero_pos[i].move_toward(goal, _run_speed * delta)
+				_hero_pos[i] = _hero_pos[i].move_toward(goal, _run_speed * FIELD_SPEED_RATE * delta)
 				if _hero_pos[i].is_equal_approx(goal):
 					_hero_mode[i] = HeroMode.ASCEND
 					_hero_climb[i] = 0.0

@@ -17,6 +17,8 @@ extends SkillEffect
 ## 전장 흔들림 (디펜스에서만, px와 초). 0이면 없음.
 @export var shake_px: int = 0
 @export var shake_time: float = 0.0
+## 떨어진 자리에 그을린 자국을 남긴다 (디펜스에서만, 범위만큼).
+@export var scorch: bool = false
 ## 둘레의 작은 폭발: 범위 안 여기저기에 extra_count개를 extra_delay초 안에 차례로 터뜨린다.
 @export var extra_vfx: SkillVfx
 @export var extra_count: int = 0
@@ -57,6 +59,8 @@ func _add_big_fx(context: SkillContext, radius: float) -> void:
 		context.fx.add_screen_flash(screen_flash_color)
 	if ring_color.a > 0.0:
 		context.fx.add_ring_flash(context.point, radius * ring_scale, ring_color)
+	if scorch and context.field != null and context.field.has_method("add_scorch"):
+		context.field.add_scorch(context.point, radius)
 	if shake_px > 0 and context.field != null and context.field.has_method("shake_screen"):
 		context.field.shake_screen(shake_px, shake_time)
 	if extra_vfx != null:

@@ -1009,6 +1009,11 @@ func shake_screen(px: int, time: float) -> void:
 	_battlefield.shake(px, time)
 
 
+## 땅에 그을린 자국을 남긴다 (메테오 스크롤이 떨어진 자리, 반지름 px).
+func add_scorch(center: Vector2, radius: float) -> void:
+	_battlefield.add_scorch(center, radius)
+
+
 func _use_scroll(index: int = 0) -> void:
 	if _phase != Phase.WAVE:
 		return
