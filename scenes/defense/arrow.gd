@@ -20,7 +20,11 @@ func setup(target: Monster, damage: float, speed: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if not is_instance_valid(_target):
+	if not is_instance_valid(_target) or _target.is_dying():
+		# 목표가 먼저 쓰러졌다: 그 자리 앞 땅에 박힌다 (사용자 요청 "실제 전장", 잠시 남는다).
+		var field: Battlefield = BattleFx.find_battlefield(self)
+		if field != null:
+			field.add_stuck_arrow(position + _direction * 6.0, _direction)
 		queue_free()
 		return
 	var goal: Vector2 = _target.get_center()

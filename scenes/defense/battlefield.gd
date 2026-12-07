@@ -102,8 +102,101 @@ var _time: float = 0.0
 var ruined_fortress: bool = false
 
 
+## 전투 흔적 (사용자 요청 "실제 전장", docs/art/defense_battlefield.md 4-2의 5번, 값은 [임시]).
+## 핏자국: 쓰러진 자리에 남는다. 60초에 걸쳐 0.55까지 옅어지고, BLOOD_MAX를 넘으면 가장 오래된 것부터 3초에 걸쳐 사라진다.
+## 박힌 화살: 목표가 먼저 쓰러진 화살이 땅에 박혀 6초 남고 2초에 걸쳐 사라진다.
+const BLOOD_MAX: int = 120
+const BLOOD_DIM_TIME: float = 60.0
+const BLOOD_DIM_TO: float = 0.55
+const BLOOD_REMOVE_TIME: float = 3.0
+const ARROW_MAX: int = 40
+const ARROW_STAY: float = 6.0
+const ARROW_FADE: float = 2.0
+var _blood_pos: Array[Vector2] = []
+var _blood_variant: Array[int] = []
+var _blood_age: Array[float] = []
+## 사라지는 중인 핏자국의 남은 시간 (사라지지 않는 중이면 -1).
+var _blood_removing: Array[float] = []
+var _arrow_pos: Array[Vector2] = []
+var _arrow_dir: Array[Vector2] = []
+var _arrow_age: Array[float] = []
+
+
 func _ready() -> void:
 	BattleGrade.attach(self)
+
+
+func add_blood(feet: Vector2, count: int = 1) -> void:
+	if feet.y >= WALL_TOP - 2 or FortressArt.is_in_forest(feet):
+		return
+	for k: int in count:
+		var offset: Vector2 = Vector2.ZERO if k == 0 else Vector2(randf_range(-12.0, 12.0), randf_range(-4.0, 4.0))
+		_blood_pos.append((feet + offset + Vector2(0, -1)).round())
+		_blood_variant.append(randi() % BattleFx.BLOOD_VARIANTS)
+		_blood_age.append(0.0)
+		_blood_removing.append(-1.0)
+	# 너무 많으면 가장 오래된 것부터 사라지게 한다.
+	var alive: int = 0
+	for t: float in _blood_removing:
+		if t < 0.0:
+			alive += 1
+	var i: int = 0
+	while alive > BLOOD_MAX and i < _blood_removing.size():
+		if _blood_removing[i] < 0.0:
+			_blood_removing[i] = BLOOD_REMOVE_TIME
+			alive -= 1
+		i += 1
+
+
+func add_stuck_arrow(point: Vector2, direction: Vector2) -> void:
+	if point.y < FIELD_TOP or point.y >= WALL_TOP - 2 or FortressArt.is_in_forest(point):
+		return
+	if _arrow_pos.size() >= ARROW_MAX:
+		_arrow_pos.pop_front()
+		_arrow_dir.pop_front()
+		_arrow_age.pop_front()
+	_arrow_pos.append(point.round())
+	_arrow_dir.append(direction.normalized())
+	_arrow_age.append(0.0)
+
+
+func _update_scars(delta: float) -> void:
+	var i: int = _blood_pos.size() - 1
+	while i >= 0:
+		_blood_age[i] += delta
+		if _blood_removing[i] >= 0.0:
+			_blood_removing[i] -= delta
+			if _blood_removing[i] <= 0.0:
+				_blood_pos.remove_at(i)
+				_blood_variant.remove_at(i)
+				_blood_age.remove_at(i)
+				_blood_removing.remove_at(i)
+		i -= 1
+	i = _arrow_pos.size() - 1
+	while i >= 0:
+		_arrow_age[i] += delta
+		if _arrow_age[i] >= ARROW_STAY + ARROW_FADE:
+			_arrow_pos.remove_at(i)
+			_arrow_dir.remove_at(i)
+			_arrow_age.remove_at(i)
+		i -= 1
+
+
+func _draw_scars() -> void:
+	for i: int in _blood_pos.size():
+		var alpha: float = lerpf(1.0, BLOOD_DIM_TO, clampf(_blood_age[i] / BLOOD_DIM_TIME, 0.0, 1.0))
+		if _blood_removing[i] >= 0.0:
+			alpha *= _blood_removing[i] / BLOOD_REMOVE_TIME
+		var texture: ImageTexture = BattleFx.blood_texture(_blood_variant[i])
+		draw_texture(texture, _blood_pos[i] - (texture.get_size() * 0.5).round(), Color(1, 1, 1, alpha))
+	# 박힌 화살: 날아온 쪽으로 기운 짧은 대와 깃. 촉은 땅에 묻혀 보이지 않는다.
+	for i: int in _arrow_pos.size():
+		var alpha: float = clampf((ARROW_STAY + ARROW_FADE - _arrow_age[i]) / ARROW_FADE, 0.0, 1.0)
+		var back: Vector2 = Vector2(-_arrow_dir[i].x, -absf(_arrow_dir[i].y) - 0.6).normalized()
+		var p: Vector2 = _arrow_pos[i]
+		draw_line(p, p + back * 6.0, Color(BattleFx.ARROW_SHAFT, alpha), 1.0)
+		draw_line(p + back * 5.0, p + back * 7.0, Color(BattleFx.ARROW_FLETCH, alpha), 1.0)
+		draw_rect(Rect2(p + Vector2(-1, 0), Vector2(2, 1)), Color(BattleFx.SHADOW_COLOR, BattleFx.SHADOW_COLOR.a * alpha))
 
 
 ## F9: 색 보정 켜고 끄기 (전후 비교용).
@@ -282,6 +375,7 @@ func is_hero_away(i: int) -> bool:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_update_scars(delta)
 	for i: int in _hero_count:
 		if not _hero_alive[i]:
 			continue
@@ -376,6 +470,7 @@ func _update_on_wall(i: int, delta: float) -> void:
 func _draw() -> void:
 	FortressArt.draw_field(self)
 	FortressArt.draw_forest(self)
+	_draw_scars()
 	FortressArt.draw_wall(self, _time, ruined_fortress)
 	_draw_ladders()
 	_draw_heroes()

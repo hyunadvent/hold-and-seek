@@ -434,7 +434,17 @@ func _update_sprite_anim(delta: float) -> void:
 ## 죽음: 쓰러짐 그림이 있으면 (앞으로 오다 죽으면 death_front, 옆으로 가다 죽으면 death_left/right) 그 자리에서 다 보여 준 뒤 지운다.
 ## 디펜스는 died를 받으면 몬스터 목록에서 뺀다. 그래서 쓰러지는 동안은 아무도 노리지 않고, 맞지 않고(체력 0), 길도 막지 않는다.
 ## 쓰러짐 그림이 없으면 바로 지운다.
+## 쓰러졌는지 (쓰러지는 그림을 보이는 중이거나 이미 죽었다).
+func is_dying() -> bool:
+	return _hp <= 0.0 or _death_anim != &""
+
+
 func _die() -> void:
+	# 쓰러진 자리에 핏자국을 남긴다 (사용자 요청 "실제 전장", 디펜스만. 보스는 크게 여러 개).
+	if play_death:
+		var field: Battlefield = BattleFx.find_battlefield(self)
+		if field != null:
+			field.add_blood(position, 3 if _data is BossData else 1)
 	var frames: SpriteFrames = _data.sprite_frames
 	if not play_death or frames == null:
 		queue_free()
