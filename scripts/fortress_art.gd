@@ -380,8 +380,9 @@ static func _draw_north_wall(canvas: CanvasItem, time: float, ruined: bool) -> v
 		var frame: Rect2i = SHEET_TORCH[int(time * 5.0 + i * 0.7) % 2]
 		# 횃불은 보루 앞 끝 흉벽에 꽂는다. 낡은 성채의 꺼진 횃불은 검게 탄 막대만 남는다.
 		var lit: bool = is_torch_lit(i, ruined)
-		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(TORCH_X[i], torch_top_y(i)), frame.size), frame,
-				Color.WHITE if lit else COLOR_TORCH_OUT)
+		if not lit:
+			frame = SHEET_TORCH_OUT
+		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(TORCH_X[i], torch_top_y(i)), frame.size), frame)
 
 
 ## 사다리: 위에서 보면 성벽 위로 나온 꼭지 둘만 둥글게 보인다 (사용자 요청). (x, y)는 두 꼭지의 가운데.
@@ -421,27 +422,32 @@ static func _draw_bastions(canvas: CanvasItem, ruined: bool, top: int, _walk_top
 		canvas.draw_texture_rect_region(SHEET, Rect2(origin, bastion.size), bastion)
 
 
-## ── 두 성채의 성격 (사용자 요청: 튜토리얼 성채는 부서지고 낡게, 최후의 성채는 튼튼하고 정비가 잘되게). 모두 [임시].
+## 판정, 사다리, 영웅 자리, 보루 자리는 그대로다. 그림은 모두 도트 작업 세션의 것이다.
 ## 판정, 사다리, 영웅 자리, 보루 자리는 그대로다. 그림이 없는 것(버팀목, 화로)은 도형으로 그리고, 도트 그림이 오면 바꾼다.
-
+## 낡은 성채에서 꺼진 횃불 번호 (SHEET_TORCH_OUT으로 그리고 불빛·불씨를 뺀다).
 ## 꺼진 횃불 색 (검게 탄 막대만 남는다) 과 낡은 성채에서 꺼진 횃불 번호.
-const COLOR_TORCH_OUT: Color = Color(0.22, 0.2, 0.2)
 const RUINED_UNLIT_TORCHES: Array[int] = [0, 2]
 const COLOR_MOSS: Color = Color(0.25, 0.36, 0.2, 0.85)
-const COLOR_IRON: Color = Color("2b2a30")
-const COLOR_IRON_LIGHT: Color = Color("5a5862")
-const FLAME_COLORS: Array[Color] = [Color("ffe08a"), Color("f5a547"), Color("e2672a")]
 ## 도트 작업 세션의 낡은 성채 소품 [임시]: 나무 버팀목(아래 끝이 땅), 판자 더미, 비계, 바랜 깃발.
 const SHEET_BRACE: Rect2i = Rect2i(496, 344, 12, 22)
 const SHEET_PLANKS: Rect2i = Rect2i(508, 344, 16, 9)
 const SHEET_SCAFFOLD: Rect2i = Rect2i(524, 344, 24, 28)
 const SHEET_BANNER_FADED: Rect2i = Rect2i(552, 344, 10, 22)
-## 도트 작업 세션의 최후의 성채 소품 [임시]: 화살 묶음, 쌓은 상자, 늘어선 통, 화로(불꽃 1장), 쇠 보강판.
+## 도트 작업 세션의 최후의 성채 소품 [임시]: 화살 묶음, 쌓은 상자, 늘어선 통, 쇠 보강판.
 const SHEET_ARROW_BUNDLE: Rect2i = Rect2i(192, 410, 10, 14)
 const SHEET_CRATE_STACK: Rect2i = Rect2i(204, 410, 24, 20)
 const SHEET_BARREL_ROW: Rect2i = Rect2i(228, 410, 30, 14)
-const SHEET_BRAZIER: Rect2i = Rect2i(258, 410, 12, 16)
 const SHEET_IRON_PLATE: Rect2i = Rect2i(270, 410, 10, 10)
+## 도트 작업 세션 [임시]: 통로 버팀목(아래 끝 = 통로 바닥 y 292, 위 널 = 흉벽 y 258. 왼쪽 위 = (가운데 x - 8, 257)),
+## 꺼진 횃불(SHEET_TORCH와 같은 자리), 화로 3장(다리 아래 가운데 = 칸의 (5, 14)), 창걸이, 방패 줄, 보루 깃발(깃대 아래 끝 = 칸의 (1, 21)).
+const SHEET_WALKWAY_BRACE: Rect2i = Rect2i(344, 0, 16, 36)
+const SHEET_TORCH_OUT: Rect2i = Rect2i(362, 0, 6, 12)
+const SHEET_BRAZIER_FRAMES: Array[Rect2i] = [Rect2i(370, 0, 12, 16), Rect2i(382, 0, 12, 16), Rect2i(394, 0, 12, 16)]
+const BRAZIER_ANCHOR: Vector2 = Vector2(5, 14)
+const SHEET_SPEAR_RACK: Rect2i = Rect2i(406, 0, 16, 22)
+const SHEET_SHIELD_ROW: Rect2i = Rect2i(422, 0, 26, 14)
+const SHEET_BASTION_FLAG: Rect2i = Rect2i(450, 0, 12, 22)
+const BASTION_FLAG_FOOT: Vector2 = Vector2(1, 21)
 ## 낡은 성채: 성벽 앞 들판의 무너진 돌 더미 ([그림, 왼쪽 위]. 사다리 앞과 보루 앞은 비운다).
 const RUINED_FIELD_RUBBLE: Array = [
 	[SHEET_RUBBLE, Vector2(88, 236)], [SHEET_RUBBLE_SMALL, Vector2(200, 240)], [SHEET_RUBBLE, Vector2(306, 236)],
@@ -449,9 +455,9 @@ const RUINED_FIELD_RUBBLE: Array = [
 ]
 ## 낡은 성채: 성벽 위 통로의 물건 (영웅 자리 사이). 버팀목은 흉벽(y 258)에 기대 통로에 세우고, 비계는 무너진 흉벽 앞에 둔다.
 const RUINED_WALKWAY_PROPS: Array = [
-	[SHEET_CRATE_BROKEN, Vector2(76, 278)], [SHEET_PLANKS, Vector2(146, 283)], [SHEET_BRACE, Vector2(176, 258)],
-	[SHEET_BRACE, Vector2(238, 258)], [SHEET_RUBBLE_SMALL, Vector2(266, 284)],
-	[SHEET_SCAFFOLD, Vector2(360, 260)], [SHEET_BRACE, Vector2(494, 258)],
+	[SHEET_CRATE_BROKEN, Vector2(76, 278)], [SHEET_PLANKS, Vector2(146, 283)], [SHEET_WALKWAY_BRACE, Vector2(174, 257)],
+	[SHEET_WALKWAY_BRACE, Vector2(236, 257)], [SHEET_RUBBLE_SMALL, Vector2(266, 284)],
+	[SHEET_SCAFFOLD, Vector2(360, 260)], [SHEET_WALKWAY_BRACE, Vector2(492, 257)],
 	[SHEET_RUBBLE, Vector2(452, 280)], [SHEET_BARREL_LYING, Vector2(552, 286)],
 ]
 ## 낡은 성채: 그을음 자국 (장식 scorch, 성벽 위 자리).
@@ -462,7 +468,7 @@ const KEPT_WALKWAY_PROPS: Array = [
 	[SHEET_WEAPON_RACK, Vector2(146, 272)], [SHEET_ARROW_BUNDLE, Vector2(172, 276)], [SHEET_ARROW_BUNDLE, Vector2(183, 276)],
 	[SHEET_CRATE_STACK, Vector2(256, 270)],
 	[SHEET_BARREL_ROW, Vector2(342, 278)],
-	[SHEET_WEAPON_RACK, Vector2(450, 272)], [SHEET_ARROW_BUNDLE, Vector2(476, 276)],
+	[SHEET_SPEAR_RACK, Vector2(448, 268)], [SHEET_SHIELD_ROW, Vector2(466, 276)],
 	[SHEET_BARREL_ROW, Vector2(546, 278)],
 ]
 ## 최후의 성채: 안쪽 벽에 띄엄띄엄 박은 쇠 보강판 (가로 자리. 깃발 사이). 디펜스에서는 스킬바에 가려지고 탐색 맵에서 보인다.
@@ -477,7 +483,7 @@ static func is_torch_lit(i: int, ruined: bool) -> bool:
 static func brazier_points() -> Array[Vector2]:
 	var points: Array[Vector2] = []
 	for cx: int in BASTION_X:
-		points.append(Vector2(cx + 13, Battlefield.WALL_TOP - BASTION_DEPTH + 24))
+		points.append(Vector2(cx + 13, Battlefield.WALL_TOP - BASTION_DEPTH + 22))
 	return points
 
 
@@ -509,20 +515,16 @@ static func _draw_kept_dressing(canvas: CanvasItem, time: float) -> void:
 	var plate_y: int = Battlefield.WALL_BOTTOM + 6
 	for x: int in KEPT_IRON_PLATE_X:
 		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x - 5, plate_y), SHEET_IRON_PLATE.size), SHEET_IRON_PLATE)
-	# 보루마다 왼쪽 뒤 깃발 (탑 깃발 그림)과 오른쪽 뒤 화로.
+	# 보루마다 왼쪽 뒤 깃발(깃대 아래 끝이 보루 바닥 y 250)과 오른쪽 뒤 화로.
 	for k: int in BASTION_X.size():
 		var cx: int = BASTION_X[k]
-		var flag: Rect2i = SHEET_TOWER_FLAG[int(time * 3.0 + k * 0.7) % 2]
-		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(cx - 18, Battlefield.WALL_TOP - BASTION_DEPTH - 6), flag.size), flag)
+		var foot: Vector2 = Vector2(cx - 17, Battlefield.WALL_TOP - BASTION_DEPTH + 16)
+		canvas.draw_texture_rect_region(SHEET, Rect2(foot - BASTION_FLAG_FOOT, SHEET_BASTION_FLAG.size), SHEET_BASTION_FLAG)
 	for k: int in BASTION_X.size():
 		_draw_brazier(canvas, brazier_points()[k], time + k * 0.37)
 
 
-## 화로 (도트 작업 세션 그림, 불꽃 1장): 그림 위로 불꽃 점 몇 개를 흔들어 살아 있게 한다 [임시].
+## 화로 (도트 작업 세션 그림 3장, 불꽃만 다르다): 다리 아래 가운데(BRAZIER_ANCHOR)가 base에 온다.
 static func _draw_brazier(canvas: CanvasItem, base: Vector2, time: float) -> void:
-	var b: Vector2 = base.round()
-	var top_left: Vector2 = b - Vector2(SHEET_BRAZIER.size.x >> 1, SHEET_BRAZIER.size.y)
-	canvas.draw_texture_rect_region(SHEET, Rect2(top_left, SHEET_BRAZIER.size), SHEET_BRAZIER)
-	for i: int in 3:
-		var lift: int = int(1.5 + 1.5 * sin(time * 9.0 + i * 2.1))
-		canvas.draw_rect(Rect2(b.x - 2 + i * 2, top_left.y - lift, 1, 1), FLAME_COLORS[i % 2])
+	var frame: Rect2i = SHEET_BRAZIER_FRAMES[int(time * 8.0) % SHEET_BRAZIER_FRAMES.size()]
+	canvas.draw_texture_rect_region(SHEET, Rect2(base.round() - BRAZIER_ANCHOR, frame.size), frame)
