@@ -2,7 +2,9 @@
 //
 //   node tools/fortress_tiles/build.js [미리보기 파일]
 //
-// 색은 메르카나의 숲 타일 그림(사용자 제공)에서 잰 돌·테두리 색에 맞췄다. 나무 색은 [임시].
+// 색은 docs/art/defense_battlefield.md 3절의 경사를 쓴다 (2026-12-07 "실제 전장" 작업: 밝은 회색 장난감 블록 → 오래 버틴 무거운 회갈색 돌).
+// 외곽선은 검정 대신 가장 어두운 돌빛. 빛은 왼쪽 위. 그린 뒤 weather()로 이끼, 그을음, 금, 떨어져 나간 돌을 군데군데 넣는다.
+// 지붕·물·건초처럼 문서에 경사가 없는 색은 채도를 낮춘 [임시] 색이다.
 // 타일 자리(가로 위치, 크기)는 scripts/fortress_art.gd의 SHEET_* 와 같아야 한다.
 //   흉벽     (0, 0)   16x12  성벽 위쪽(몬스터 쪽) 가장자리. 돌출부(10px)와 틈(6px)이 번갈아 있다.
 //   통로     (16, 0)  32x34  영웅이 서는 성벽 위 돌바닥. 엇갈려 쌓은 판석.
@@ -35,34 +37,39 @@ const H = 430;
 const hex = (s) => [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16), 255];
 const PALETTE = {
 	'.': [0, 0, 0, 0],
-	O: hex('293d47'), // 테두리 (숲 타일 그림)
-	L: hex('ebebd6'), // 밝은 돌
-	K: hex('d3cdbf'), // 조금 밝은 돌
-	M: hex('b8ada3'), // 돌
-	N: hex('a39889'), // 조금 어두운 돌
-	D: hex('7a7a66'), // 어두운 돌
-	E: hex('5c5f55'), // 그늘진 돌
-	Y: hex('c98a4b'), // 밝은 나무 [임시]
-	A: hex('7a8aa8'), // 밝은 지붕 (슬레이트) [임시]
-	B: hex('5a6a8a'), // 지붕
-	Z: hex('3c4660'), // 어두운 지붕
-	X: hex('1d2a33'), // 창·문 안쪽 어둠
-	W: hex('8a5a2b'), // 나무
-	V: hex('5c3a17'), // 어두운 나무
-	G: hex('9cc43a'), // 이끼 (풀 그늘 색)
-	F: hex('ffe047'), // 불꽃 밝은 곳
-	R: hex('f08c3c'), // 불꽃
-	C: hex('b83c3c'), // 깃발 천 [임시]
-	c: hex('7a2430'), // 깃발 그늘
-	Q: hex('ffe047'), // 깃발 무늬
-	b: hex('4a7fb5'), // 물 [임시]
-	w: hex('8fc0e0'), // 물 반짝임 [임시]
-	s: hex('d9c59a'), // 자루 [임시]
-	S: hex('a8905f'), // 자루 그늘 [임시]
-	h: hex('e0c060'), // 건초 [임시]
-	H: hex('b08a36'), // 건초 그늘 [임시]
-	u: hex('cdb084'), // 안뜰 다진 흙 [임시]
-	U: hex('b39466'), // 안뜰 흙 얼룩
+	O: hex('1f1e22'), // 테두리 = 가장 어두운 돌 (성벽 돌 경사)
+	L: hex('9a9284'), // 밝은 돌 (빛 받는 위·왼쪽 면)
+	K: hex('7d776f'), // 조금 밝은 돌
+	M: hex('625e63'), // 돌
+	N: hex('4a4750'), // 조금 어두운 돌
+	D: hex('3c3a42'), // 어두운 돌 (경사 #33313a와 #4a4750 사이) [임시]
+	E: hex('33313a'), // 그늘진 돌
+	Y: hex('7a5c3b'), // 밝은 나무 (목재 경사)
+	A: hex('56596a'), // 밝은 지붕 (슬레이트, 채도 낮춤) [임시]
+	B: hex('3f4150'), // 지붕 [임시]
+	Z: hex('2a2a36'), // 어두운 지붕 [임시]
+	X: hex('141216'), // 창·문 안쪽 어둠
+	W: hex('5e452c'), // 나무
+	V: hex('43301f'), // 어두운 나무
+	G: hex('56603a'), // 이끼 (밝은)
+	g: hex('3f4a29'), // 이끼
+	F: hex('ffe08a'), // 불꽃 밝은 곳
+	R: hex('e2672a'), // 불꽃
+	r: hex('a8381a'), // 불꽃 어두운 곳
+	C: hex('80221f'), // 깃발 천 (피 경사, 바랜 붉은 천)
+	c: hex('5c1517'), // 깃발 그늘
+	Q: hex('b08a52'), // 깃발 무늬 (바랜 금실) [임시]
+	b: hex('3d4a52'), // 물 [임시]
+	w: hex('6f7f84'), // 물 반짝임 [임시]
+	s: hex('7e6a4e'), // 자루
+	S: hex('64503a'), // 자루 그늘
+	h: hex('8a7a45'), // 건초 [임시]
+	H: hex('64583a'), // 건초 그늘 [임시]
+	u: hex('64503a'), // 안뜰 다진 흙
+	U: hex('4a3a2b'), // 안뜰 흙 얼룩
+	1: [0xf5, 0xa5, 0x47, 110], // 횃불 빛 번짐 (가운데)
+	2: [0xe2, 0x67, 0x2a, 70],  // 횃불 빛 번짐
+	3: [0xa8, 0x38, 0x1a, 38],  // 횃불 빛 번짐 (가장자리)
 };
 
 const img = Array.from({ length: H }, () => Array(W).fill('.'));
@@ -74,10 +81,10 @@ function put(x0, y0, rows) {
 put(0, 0, [
 	'OOOOOOOOOOOOOOOO',
 	'OLLLLLLLKOEEEEEE',
-	'OLKKKKKKMODDDDDD',
-	'OLKMMMMMMONNNNNN',
-	'OLKMMMMMNONMMMMN',
-	'OKMMMMMMNONNNNNN',
+	'OLKKKKKKMOEEDDDD',
+	'OLKMMMMMMOEENNNN',
+	'OLKMMMMMNOEDMMMN',
+	'OKMMMMMMNOEDNNNN',
 	'OMNNNNNNNOOOOOOO',
 	'OOOOOOOOOODDDDDD',
 	'ODDDDDDDDOEEEEEE',
@@ -100,7 +107,7 @@ put(0, 0, [
 					const x = sx + dx;
 					if (x < 0 || x >= 32) continue;
 					let ch = tone;
-					if (dy === h - 1 || dx === 15) ch = 'N'; // 이음매 (아래·오른쪽, 바닥이라 옅게)
+					if (dy === h - 1 || dx === 15) ch = 'D'; // 이음매 (아래·오른쪽). 무거운 돌이라 깊게
 					else if (dy === 0 || dx === 0) ch = tone === 'K' ? 'L' : 'K'; // 위·왼쪽 밝은 모서리
 					// 돌마다 작은 흠
 					if (dy === 3 + ((k + r) & 1) && dx === 5 + ((r * 5 + k * 3) % 6)) ch = 'N';
@@ -136,7 +143,7 @@ put(64, 0, [
 ]);
 
 // 횃불 2장 (불꽃만 다르다)
-for (const [x0, flame] of [[76, ['..F...', '.FRF..', '.RFR..']], [82, ['...F..', '..RF..', '.RFR..']]]) {
+for (const [x0, flame] of [[76, ['..F...', '.FRF..', '.RFRr.']], [82, ['...F..', '..RF..', 'rRFR..']]]) {
 	put(x0, 0, [
 		...flame,
 		'.RRR..',
@@ -814,6 +821,73 @@ function writePng(file, w, h, pixel) {
 		chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]));
 }
 
+// ---------- 횃불 빛 번짐 (100, 0) 32x24 (2026-12-07 추가) ----------
+// 횃불 둘레에 깔리는 반투명 빛. 횃불 그림(6x12)의 불꽃 가운데(횃불 칸의 (2, 1))가 이 그림의 (16, 9)에 오게 겹쳐 그린다.
+// 계단 모양 고리 셋 + 경계 디더.
+{
+	const BAY = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+	for (let y = 0; y < 24; y++) for (let x = 0; x < 32; x++) {
+		const dx = (x + 0.5 - 16) / 16, dy = (y + 0.5 - 9) / 11, d = Math.sqrt(dx * dx + dy * dy) + (BAY[y & 3][x & 3] / 16 - 0.5) * 0.12;
+		const ch = d < 0.33 ? '1' : d < 0.62 ? '2' : d < 0.95 ? '3' : '.';
+		if (ch !== '.') img[y][100 + x] = ch;
+	}
+}
+
+// ---------- 낡음 (weather) ----------
+// 돌 칸에 이끼(틈 아래·그늘진 아래쪽), 그을음 얼룩(돌을 한 단 어둡게), 금, 떨어져 나간 돌 조각을 씨앗값으로 넣는다.
+// amount: 0~1 (영웅이 서는 통로는 낮게). 칸 자리와 크기는 바꾸지 않는다.
+const STONE_DARKER = { L: 'K', K: 'M', M: 'N', N: 'D', D: 'E', E: 'E' };
+function weather(g, x0, y0, w, h, seed, amount) {
+	let rs = seed >>> 0;
+	const rnd = () => { rs = (rs * 1103515245 + 12345) >>> 0; return (rs >>> 8) / 16777216; };
+	const hash = (x, y, k) => { let v = (x * 73856093) ^ (y * 19349663) ^ (k * 83492791) ^ seed; v = (v ^ (v >>> 13)) * 1274126177; return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
+	const vn = (x, y, sc, k) => {
+		const fx = x / sc, fy = y / sc, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+		const a = hash(ix, iy, k), b = hash(ix + 1, iy, k), c = hash(ix, iy + 1, k), d = hash(ix + 1, iy + 1, k);
+		return (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty;
+	};
+	const at = (x, y) => (y >= 0 && y < g.length && x >= 0 && x < g[0].length ? g[y][x] : '.');
+	const stone = (ch) => 'LKMNDE'.includes(ch);
+	for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+		const ch = g[y][x];
+		if (!stone(ch)) continue;
+		// 그을음: 큰 얼룩
+		if (vn(x, y, 7, 1) > 1 - 0.2 * amount) g[y][x] = STONE_DARKER[ch];
+		// 이끼: 테두리·그늘 바로 아래 칸 (위에 걸친 돌 밑 습한 곳)
+		const up = at(x, y - 1);
+		if ((up === 'O' || up === 'E') && ch !== 'E' && vn(x, y, 5, 2) > 0.62 && hash(x, y, 3) < 0.55 * amount + 0.1) {
+			g[y][x] = hash(x, y, 4) < 0.6 ? 'g' : 'G';
+			if (hash(x, y, 5) < 0.3 && stone(at(x, y + 1))) g[y + 1][x] = 'g';
+		}
+	}
+	// 금: 밝은 면에 짧은 비스듬한 선
+	const cracks = Math.round(w * h / 260 * amount);
+	for (let n = 0; n < cracks; n++) {
+		let x = x0 + Math.floor(rnd() * w), y = y0 + Math.floor(rnd() * h);
+		const dir = rnd() < 0.5 ? -1 : 1;
+		for (let i = 0; i < 3 + Math.floor(rnd() * 3); i++) {
+			if (!'LKM'.includes(at(x, y))) break;
+			g[y][x] = 'E';
+			y += 1; if (rnd() < 0.6) x += dir;
+		}
+	}
+	// 떨어져 나간 돌 조각: 밝은 칸 하나가 패인다 (안은 그늘, 오른쪽 아래 가장자리는 빛)
+	const chips = Math.round(w * h / 500 * amount);
+	for (let n = 0; n < chips; n++) {
+		const x = x0 + Math.floor(rnd() * (w - 2)), y = y0 + Math.floor(rnd() * (h - 2));
+		if (!'LKM'.includes(at(x, y)) || !'LKM'.includes(at(x + 1, y + 1))) continue;
+		g[y][x] = 'O'; g[y][x + 1] = 'E'; g[y + 1][x] = 'E'; g[y + 1][x + 1] = 'K';
+	}
+}
+weather(img, 0, 0, 16, 12, 11, 0.8);       // 흉벽
+weather(img, 16, 0, 32, 34, 12, 0.35);     // 통로 (영웅이 서는 곳이라 낮게)
+weather(img, 48, 0, 16, 10, 13, 1);        // 안쪽 벽
+weather(img, 0, 92, 48, 58, 14, 0.7);      // 모서리 탑
+weather(img, 128, 92, 28, 40, 15, 0.7);    // 성문 탑
+weather(img, 0, 160, 288, 184, 16, 0.4);   // 성
+weather(img, 288, 160, 288, 184, 17, 0.7); // 무너진 성
+weather(img, 0, 344, 400, 66, 18, 1);      // 낡은 성벽 조각
+
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 writePng(OUT, W, H, (x, y) => PALETTE[img[y][x]]);
 console.log('fortress tiles ->', OUT);
@@ -992,6 +1066,7 @@ if (preview) {
 	}
 	for (const [name, ruined] of [['outline.png', false], ['outline_ruined.png', true]]) {
 		const c = buildOutline(ruined);
+		weather(c, 0, 0, OW, OH, ruined ? 21 : 20, ruined ? 0.9 : 0.5); // 육각형 성벽도 같은 낡음 (낡은 성채는 더)
 		const file = path.join(path.dirname(OUT), name);
 		writePng(file, OW, OH, (x, y) => PALETTE[c[y][x]]);
 		console.log('fortress outline ->', file);
