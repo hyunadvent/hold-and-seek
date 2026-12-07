@@ -44,3 +44,8 @@ func setup(heroes: Array[HeroData], caster: SkillCaster, rules: HeroRules, slots
 		else:
 			_groups[slot].hide()
 			_spacers[slot].show()
+
+
+## 오른쪽 끝 width px를 비워 둔다 (디펜스의 인스턴트 아이템 칸 자리). 영웅 묶음들은 그 절반만큼 왼쪽으로 간다.
+func reserve_right(width: float) -> void:
+	_row.offset_right = -width

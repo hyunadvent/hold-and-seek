@@ -60,8 +60,14 @@ var _monster_layer: Node2D
 var _roulette: RoulettePanel
 ## 시험용 스크롤(`--scrolls=all`)을 이미 주었는지 (웨이브마다 또 주지 않게).
 var _test_scrolls_given: bool = false
-var _instant_bar: VBoxContainer
+var _instant_bar: GridContainer
 var _instant_buttons: Array[Button] = []
+## 인스턴트 아이템 칸 (아래 영웅 판 오른쪽 끝): 칸 크기·간격(px), 한 줄 칸 수, 오른쪽 여백, 영웅 판에서 비워 둘 너비. [임시]
+const INSTANT_CELL: int = 20
+const INSTANT_GAP: int = 2
+const INSTANT_COLUMNS: int = 3
+const INSTANT_RIGHT_MARGIN: float = 7.0
+const INSTANT_RESERVE: float = 32.0
 ## 영웅 배치 단계에서 자리를 고르면 뜨는 영웅 목록, 몬스터 정보와 장애물 고르기 창.
 var _hero_pick: PanelContainer = null
 var _briefing: PanelContainer = null
@@ -927,48 +933,47 @@ func _build_roulette() -> void:
 	# 스크롤 효과(성채 수리, 몬스터 되돌리기, 전장 흔들림)가 이 화면에 닿게 한다.
 	_caster.field = self
 	_caster.ground_squash = Battlefield.GROUND_SQUASH
-	# 인스턴트 아이템 칸: 화면 오른쪽에 위에서 아래로 MAX_INSTANT_ITEMS칸.
-	_instant_bar = VBoxContainer.new()
-	_instant_bar.position = Vector2(592, 44)
-	_instant_bar.add_theme_constant_override("separation", 3)
+	# 인스턴트 아이템 칸 (사용자 요청: 전장을 가리지 않게): 아래 영웅 판의 오른쪽 끝에 아이콘 칸 3x2.
+	# 영웅 묶음들은 INSTANT_RESERVE의 절반만큼 왼쪽으로 비켜 준다. 이름과 설명은 말풍선으로 보인다.
+	_skill_bar.reserve_right(INSTANT_RESERVE)
+	_instant_bar = GridContainer.new()
+	_instant_bar.columns = INSTANT_COLUMNS
+	_instant_bar.add_theme_constant_override("h_separation", INSTANT_GAP)
+	_instant_bar.add_theme_constant_override("v_separation", INSTANT_GAP)
+	var rows: int = ceili(float(_max_instant_items()) / float(INSTANT_COLUMNS))
+	var grid_size: Vector2 = Vector2(
+			INSTANT_COLUMNS * INSTANT_CELL + (INSTANT_COLUMNS - 1) * INSTANT_GAP,
+			rows * INSTANT_CELL + (rows - 1) * INSTANT_GAP)
+	var bar_top: float = 360.0 - _skill_bar.size.y
+	_instant_bar.position = Vector2(640.0 - INSTANT_RIGHT_MARGIN - grid_size.x,
+			roundf(bar_top + (_skill_bar.size.y - grid_size.y) * 0.5))
 	add_child(_instant_bar)
-	var title: Label = Label.new()
-	title.text = "인스턴트"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 7)
-	title.add_theme_color_override("font_color", UiStyle.PARCHMENT_DIM)
-	_instant_bar.add_child(title)
 	for i: int in _max_instant_items():
 		var button: Button = Button.new()
 		# 빈 칸(누를 수 없음)은 어두운 홈, 아이템이 든 칸은 테두리가 빛난다 (테마의 InstantSlot).
 		button.theme_type_variation = &"InstantSlot"
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(44, 30)
-		# 아이콘은 위 가운데(16px 그대로), 이름은 그 아래 작은 글자 ("시간 되감기"도 잘리지 않게).
-		button.add_theme_font_size_override("font_size", 7)
-		button.add_theme_constant_override("h_separation", 0)
+		button.custom_minimum_size = Vector2(INSTANT_CELL, INSTANT_CELL)
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.clip_text = true
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 		if i == 0:
 			# 첫 칸의 단축키 Q는 왼쪽 위 모서리에.
 			var key: Label = Label.new()
 			key.text = "Q"
 			key.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			key.position = Vector2(3.0, 0.0)
+			key.position = Vector2(1.0, -3.0)
 			key.add_theme_font_size_override("font_size", 7)
 			key.add_theme_color_override("font_color", UiStyle.BRONZE_3)
 			button.add_child(key)
 		button.pressed.connect(_use_scroll.bind(i))
 		_instant_bar.add_child(button)
-		# 안쪽 여백만 줄인다 (테두리 그림은 그대로): 아이콘 16과 이름 한 줄이 30 높이에 들어간다.
+		# 안쪽 여백을 2px로 (테두리 그림은 그대로): 16px 아이콘이 20px 칸에 줄지 않고 들어간다.
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var box: StyleBox = button.get_theme_stylebox(state).duplicate()
 			box.content_margin_top = 2.0
-			box.content_margin_bottom = 1.0
-			box.content_margin_left = 1.0
-			box.content_margin_right = 1.0
+			box.content_margin_bottom = 2.0
+			box.content_margin_left = 2.0
+			box.content_margin_right = 2.0
 			button.add_theme_stylebox_override(state, box)
 		_instant_buttons.append(button)
 	_instant_bar.hide()
@@ -1023,7 +1028,7 @@ func _use_scroll(index: int = 0) -> void:
 	_caster.update_aim(get_local_mouse_position())
 
 
-## 인스턴트 아이템 칸을 다시 그린다: 가진 스크롤은 이름, 빈 칸은 "-". 조준 중인 칸은 밝게.
+## 인스턴트 아이템 칸을 다시 그린다: 가진 스크롤은 아이콘(이름·설명은 말풍선), 빈 칸은 어두운 홈. 조준 중인 칸은 밝게.
 func _refresh_scroll_button() -> void:
 	var scrolls: Array = _caster.get_scrolls()
 	_instant_bar.visible = _phase == Phase.WAVE
@@ -1031,13 +1036,13 @@ func _refresh_scroll_button() -> void:
 		var button: Button = _instant_buttons[i]
 		if i < scrolls.size():
 			var skill: SkillData = scrolls[i].skill
-			button.text = skill.display_name
+			button.text = ""
 			button.icon = skill.icon
 			button.disabled = false
-			button.tooltip_text = skill.description
+			button.tooltip_text = "%s%s\n%s" % [skill.display_name, "  (단축키 Q)" if i == 0 else "", skill.description]
 			button.modulate = Color(1.0, 0.9, 0.4) if _caster.is_aiming_slot(scrolls[i]) else Color.WHITE
 		else:
-			button.text = "-"
+			button.text = ""
 			button.icon = null
 			button.disabled = true
 			button.tooltip_text = "빈 칸 (룰렛으로 스크롤을 얻으면 들어온다)"
