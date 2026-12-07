@@ -112,6 +112,8 @@ var _blocks_dirty: bool = false
 var _mode_buttons: Array[Button] = []
 var _tool_buttons: Array[Button] = []
 var _terrain_buttons: Dictionary = {}
+## 지형 모습 보기 (4차): 지형 단추 그림과 마우스를 올렸을 때의 지역별 모습.
+var _terrain_look: MapEditorTerrainLook
 
 
 func _ready() -> void:
@@ -244,6 +246,8 @@ func _build_ui() -> void:
 		button.icon = _swatch(ExploreMapData.TERRAIN_COLORS[terrain])
 		button.button_pressed = terrain == _terrain
 		button.pressed.connect(func() -> void: _pick_terrain(terrain))
+		button.mouse_entered.connect(func() -> void: _terrain_look.show_terrain(terrain, Vector2(PANEL_WIDTH + 2, button.global_position.y - 20)))
+		button.mouse_exited.connect(func() -> void: _terrain_look.visible = false)
 		grid.add_child(button)
 		_terrain_buttons[terrain] = button
 	var brushes: HBoxContainer = HBoxContainer.new()
@@ -327,6 +331,16 @@ func _build_ui() -> void:
 	_dialogue_panel = MapEditorDialogue.new()
 	_dialogue_panel.editor = self
 	add_child(_dialogue_panel)
+	# 지형 모습 (4차): 맵에서 지형마다 찍은 그림을 단추에 넣는다.
+	_terrain_look = MapEditorTerrainLook.new()
+	_terrain_look.editor = self
+	add_child(_terrain_look)
+	_terrain_look.ready_looks.connect(func() -> void:
+		for terrain: int in _terrain_buttons:
+			var icon: Texture2D = _terrain_look.icon_for(terrain)
+			if icon != null:
+				(_terrain_buttons[terrain] as Button).icon = icon)
+	_terrain_look.build.call_deferred()
 
 
 ## 뒤의 맵이 비치지 않는 바탕 (목록·대화 창. 글자를 읽기 쉽게).
