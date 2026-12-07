@@ -82,6 +82,24 @@ function render(x0, y0, w, h) {
   dualLayer(c, x0, y0, w, h, E, is('ROAD'), (x, y) => rowOf(E, regionAt(x, y) === 2 ? 'road_forest' : 'road_capital'));
   dualLayer(c, x0, y0, w, h, E, is('PAVED', 'MAGIC'), (x, y) => rowOf(E, regionAt(x, y) === 0 ? 'paved_hell' : 'paved_capital'));
   dualLayer(c, x0, y0, w, h, E, is('DUNE'), () => rowOf(E, 'dune'));
+  // 3-1) 붉은 강 (다리 칸 밑에도 물이 흐른다). 흐름 방향: 그 층 첫 칸의 왼쪽이나 오른쪽이 강이면 동서, 아니면 남북
+  const RV = 'river.png', water = (x, y) => ['RED_RIVER', 'BRIDGE'].includes(terrainAt(x, y));
+  const frame = Number(process.env.FRAME || 0);
+  dualLayer(c, x0, y0, w, h, RV, water, (x, y) => (water(x - 1, y) && water(x + 1, y)) || !(water(x, y - 1) && water(x, y + 1)) ? frame : 4 + frame);
+  // 3-2) 다리 칸
+  const BR = sheet('bridge.png');
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+    if (terrainAt(x, y) !== 'BRIDGE') continue;
+    const br = (dx, dy) => terrainAt(x + dx, y + dy) === 'BRIDGE';
+    // 방향은 이어진 다리 칸 전체로 정한다: 같은 세로 줄의 다리 칸 중 하나라도 좌우가 강이면 세로 다리
+    const riverSide = (cx, cy) => terrainAt(cx - 1, cy) === 'RED_RIVER' || terrainAt(cx + 1, cy) === 'RED_RIVER';
+    let vertical = false;
+    for (let k = y; terrainAt(x, k) === 'BRIDGE' && !vertical; k--) vertical = riverSide(x, k);
+    for (let k = y + 1; terrainAt(x, k) === 'BRIDGE' && !vertical; k++) vertical = riverSide(x, k);
+    const side = (a, b) => a && b ? 1 : a ? 2 : b ? 0 : 3; // 가운데, 끝(뒤쪽 이웃만), 시작(앞쪽 이웃만), 한 칸
+    const col = vertical ? (!br(0, -1) ? 0 : !br(0, 1) ? 8 : 4) + side(br(-1, 0), br(1, 0)) : (!br(-1, 0) ? 0 : !br(1, 0) ? 8 : 4) + side(br(0, -1), br(0, 1));
+    blit(c, BR, col * T, (vertical ? 0 : 1) * T, T, T, (x - x0) * T, (y - y0) * T);
+  }
   // 4) 막힌 지형 (낮은 것부터): 무너진 집 → 무너진 성벽 → 바위(동굴 포함) → 마법 건물
   const B = 'blocked.png', reg = ['hell', 'capital', 'forest'];
   dualLayer(c, x0, y0, w, h, B, is('RUIN'), () => rowOf(B, 'ruin'));

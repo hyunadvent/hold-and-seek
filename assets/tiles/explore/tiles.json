@@ -186,5 +186,61 @@
 				13
 			]
 		}
+	},
+	"river.png": {
+		"tile": 32,
+		"columns": 16,
+		"kind": "dual_grid_frames",
+		"frames": 4,
+		"fps": 6,
+		"rows": [
+			{
+				"id": "flow_east_0",
+				"name": "붉은 강 동서로 흐름 1장"
+			},
+			{
+				"id": "flow_east_1",
+				"name": "붉은 강 동서로 흐름 2장"
+			},
+			{
+				"id": "flow_east_2",
+				"name": "붉은 강 동서로 흐름 3장"
+			},
+			{
+				"id": "flow_east_3",
+				"name": "붉은 강 동서로 흐름 4장"
+			},
+			{
+				"id": "flow_south_0",
+				"name": "붉은 강 남북으로 흐름 1장"
+			},
+			{
+				"id": "flow_south_1",
+				"name": "붉은 강 남북으로 흐름 2장"
+			},
+			{
+				"id": "flow_south_2",
+				"name": "붉은 강 남북으로 흐름 3장"
+			},
+			{
+				"id": "flow_south_3",
+				"name": "붉은 강 남북으로 흐름 4장"
+			}
+		]
+	},
+	"bridge.png": {
+		"tile": 32,
+		"columns": 12,
+		"kind": "pieces",
+		"rows": [
+			{
+				"id": "vertical",
+				"name": "세로 다리 (위아래로 건넘). 열 = 줄(위 끝 0~3, 가운데 4~7, 아래 끝 8~11) x 너비 자리(왼쪽, 가운데, 오른쪽, 한 칸)"
+			},
+			{
+				"id": "horizontal",
+				"name": "가로 다리 (좌우로 건넘). 열 = 칸(왼쪽 끝 0~3, 가운데 4~7, 오른쪽 끝 8~11) x 높이 자리(위, 가운데, 아래, 한 칸)"
+			}
+		]
 	}
 }
