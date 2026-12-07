@@ -108,7 +108,9 @@ function mirrorCell(cell) {
 // 동작은 이 그림을 부위로 나눠 움직인다 (부위: 몸, 칼, 오른팔, 왼다리, 오른다리. 그림자는 그대로).
 //  - 서기: 몸·칼·팔이 1칸 내려갔다 올라온다.
 //  - 걷기: 몸이 들썩이고, 왼다리 / 오른다리를 번갈아 1칸 든다. 칼은 몸과 함께 움직인다.
-//  - 공격: 칼을 들어 올렸다가(1~2칸) 앞(화면 아래)으로 내리치고 흰 베기 빛(3~5칸)이 남는다.
+//  - 공격: 정면(보는 쪽)을 찌른다 (사용자 요청 2026-12-07: 내려치기가 앞을 때리는 것 같지 않다).
+//    칼을 몸 쪽으로 당겼다가(1~2칸) 칼끝을 앞으로 내지른다(3~4칸). 찌를 때는 칼이 보는 쪽을 향해 짧게 줄어 보이고,
+//    칼끝에 흰 빛이 터진다. 5칸에 칼을 거두고 6칸에 선다.
 //  - 쓰러짐: 블러드 몬스터와 같이 부서진다 (breakFrames).
 const DEMON_PAL = {
   a: [0, 0, 0, 255], x: [83, 69, 69, 255], b: [101, 84, 87, 255], d: [123, 106, 107, 255], e: [141, 128, 128, 255], // 윤곽, 뿔 (어두운 → 밝은)
@@ -197,14 +199,17 @@ function demonFront(off, slash) {
   for (const [x, y] of DEMON_SHADOW) put(x, y, 'v');
   // 몸이 올라가도 다리와 몸 사이가 비지 않게, 다리 바로 위 몸 줄을 제자리에 한 번 깐다.
   DEMON_FRONT.forEach((r, y) => { if (y >= 35 && y < 38) [...r].forEach((ch, x) => { if (ch !== '.' && ch !== 'v' && demonPart(y, x) === 'body') put(x, y, ch); }); });
-  if ((off.sword || 0) !== (off.body || 0)) demonHidden(put, off.body || 0);
+  const dyOf = (v) => (Array.isArray(v) ? v[1] : v || 0), dxOf = (v) => (Array.isArray(v) ? v[0] : 0);
+  if (off.sword === null || dyOf(off.sword) !== dyOf(off.body) || dxOf(off.sword)) demonHidden(put, dyOf(off.body));
   for (const part of ['legL', 'legR', 'body', 'armR', 'sword']) {
+    if (off[part] === null) continue;
     DEMON_FRONT.forEach((r, y) => [...r].forEach((ch, x) => {
       if (ch === '.' || ch === 'v' || demonPart(y, x) !== part) return;
-      put(x, y + (off[part] || 0), ch);
+      put(x + dxOf(off[part]), y + dyOf(off[part]), ch);
     }));
   }
-  if (slash) slash.forEach((r, i) => { const x0 = Math.floor((39 - r.length) / 2) - 4; [...r].forEach((ch, j) => { if (ch !== '.') put(x0 + j, 39 + i, ch); }); });
+  if (typeof slash === 'function') slash(put);
+  else if (slash) slash.forEach((r, i) => { const x0 = Math.floor((39 - r.length) / 2) - 4; [...r].forEach((ch, j) => { if (ch !== '.') put(x0 + j, 39 + i, ch); }); });
   return g;
 }
 const DEMON_SLASH = [
@@ -212,6 +217,31 @@ const DEMON_SLASH = [
   ['X.................................X', '.XXX...........................XXX.', '....XXXXYYYYYYYYYYYYYYYYYYYXXXX....'],
   ['.Y...............................Y.', '....YYYY.....................YYYY..'],
 ];
+// 정면 찌르기 칼: 손잡이(x 23, y 27)에서 아래(보는 쪽)로 뻗은 칼. 몸 앞을 가린다. 보는 쪽을 향하니 칼날이 짧고 넓게 보인다.
+// len 칼날 길이, hw 칼날 반너비, flash 칼끝 빛 (0 없음, 1 작게, 2 크게)
+function demonThrust(len, hw0, flash) {
+  return (put) => {
+    const cx = 23, y0 = 27;
+    const S = blank(); const sp = (x, y, ch) => { if (y >= 0 && y < C && x >= 0 && x < C) S[y][x] = ch; };
+    sp(cx, y0, 'q'); sp(cx, y0 + 1, 'q');                                       // 손잡이
+    for (let x = cx - hw0 - 2; x <= cx + hw0 + 2; x++) sp(x, y0 + 2, Math.abs(x - cx) >= hw0 + 1 ? 'n' : 'o'); // 날밑
+    for (let i = 0; i < len; i++) {                                              // 칼날: 가운데 밝고 가장자리 어둡다
+      const y = y0 + 3 + i, hw = Math.min(hw0, len - 1 - i);
+      for (let x = cx - hw; x <= cx + hw; x++) { const d = x - cx; sp(x, y, d === 0 || d === -1 ? 't' : d < 0 && d >= -hw + 1 ? 'r' : d === hw ? 'n' : 'l'); }
+    }
+    // 윤곽을 두르고 그림에 얹는다
+    const add = [];
+    for (let y = 1; y < C - 1; y++) for (let x = 1; x < C - 1; x++) if (S[y][x] === '.' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => S[y + b][x + a] !== '.')) add.push([x, y]);
+    for (const [x, y] of add) S[y][x] = 'a';
+    for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) if (S[y][x] !== '.') put(x, y, S[y][x]);
+    const tip = y0 + 3 + len;
+    if (flash >= 1) { put(cx, tip, 'W'); for (const [a, b] of [[1, 0], [-1, 0], [0, 1]]) put(cx + a, tip + b, 'X'); }
+    if (flash >= 2) {
+      for (const [a, b, ch] of [[2, 0, 'X'], [-2, 0, 'X'], [0, 2, 'X'], [3, 0, 'Y'], [-3, 0, 'Y'], [0, 3, 'Y'], [2, 2, 'Y'], [-2, 2, 'Y'], [2, -2, 'Y'], [-2, -2, 'Y']]) put(cx + a, tip + b, ch);
+      for (const x of [cx - 6, cx + 6]) for (let y = tip - 6; y <= tip - 3; y++) put(x, y, 'Y'); // 내지르는 빠르기 줄
+    }
+  };
+}
 function demonFrames() {
   const all = (d, extra = {}) => ({ body: d, sword: d, armR: d, ...extra });
   const idle = [0, 0, 1, 1, 0, 0].map((d) => demonFront(all(d)));
@@ -219,11 +249,11 @@ function demonFrames() {
     s === 'A' ? { legL: -1 } : s === 'B' ? { legR: -1 } : {})));
   const attack = [
     demonFront(all(0)),
-    demonFront(all(-1, { sword: -4, armR: -2 })),
-    demonFront(all(-1, { sword: -7, armR: -3 })),
-    demonFront(all(1, { sword: 3 }), DEMON_SLASH[0]),
-    demonFront(all(1, { sword: 2 }), DEMON_SLASH[1]),
-    demonFront(all(0, { sword: 1 }), DEMON_SLASH[2]),
+    demonFront(all(-1, { sword: [3, -2], armR: -1 })),          // 칼을 몸 쪽으로 당긴다
+    demonFront(all(-1, { sword: [5, -3], armR: -2 })),
+    demonFront(all(1, { sword: null }), demonThrust(9, 3, 1)),       // 찌른다: 칼끝이 앞으로
+    demonFront(all(1, { sword: null }), demonThrust(13, 4, 2)),       // 가장 깊이, 칼끝 빛이 터진다
+    demonFront(all(0, { sword: null }), demonThrust(7, 2, 0)),       // 칼을 거둔다
     demonFront(all(0)),
   ];
   const death = breakFrames({
