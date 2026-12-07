@@ -1,0 +1,218 @@
+{
+ "arrow_broken_a": {
+  "rect": [
+   0,
+   0,
+   14,
+   6
+  ],
+  "origin": [
+   7,
+   3
+  ]
+ },
+ "arrow_broken_b": {
+  "rect": [
+   15,
+   0,
+   10,
+   5
+  ],
+  "origin": [
+   5,
+   2
+  ]
+ },
+ "arrow_stuck": {
+  "rect": [
+   26,
+   0,
+   7,
+   9
+  ],
+  "origin": [
+   2,
+   8
+  ]
+ },
+ "spear_broken": {
+  "rect": [
+   34,
+   0,
+   24,
+   8
+  ],
+  "origin": [
+   12,
+   4
+  ]
+ },
+ "shield_fallen": {
+  "rect": [
+   59,
+   0,
+   15,
+   11
+  ],
+  "origin": [
+   7,
+   5
+  ]
+ },
+ "banner_scrap": {
+  "rect": [
+   75,
+   0,
+   14,
+   9
+  ],
+  "origin": [
+   7,
+   4
+  ]
+ },
+ "rock_big": {
+  "rect": [
+   90,
+   0,
+   12,
+   9
+  ],
+  "origin": [
+   6,
+   7
+  ]
+ },
+ "rock_mid": {
+  "rect": [
+   103,
+   0,
+   9,
+   7
+  ],
+  "origin": [
+   4,
+   5
+  ]
+ },
+ "rock_small": {
+  "rect": [
+   113,
+   0,
+   6,
+   5
+  ],
+  "origin": [
+   3,
+   3
+  ]
+ },
+ "rock_mossy": {
+  "rect": [
+   0,
+   12,
+   12,
+   9
+  ],
+  "origin": [
+   6,
+   7
+  ]
+ },
+ "pebbles": {
+  "rect": [
+   13,
+   12,
+   12,
+   7
+  ],
+  "origin": [
+   6,
+   3
+  ]
+ },
+ "skull": {
+  "rect": [
+   26,
+   12,
+   10,
+   9
+  ],
+  "origin": [
+   5,
+   4
+  ]
+ },
+ "bones": {
+  "rect": [
+   37,
+   12,
+   12,
+   6
+  ],
+  "origin": [
+   6,
+   3
+  ]
+ },
+ "blood_splat": {
+  "rect": [
+   50,
+   12,
+   14,
+   9
+  ],
+  "origin": [
+   7,
+   4
+  ]
+ },
+ "blood_drops": {
+  "rect": [
+   65,
+   12,
+   11,
+   7
+  ],
+  "origin": [
+   5,
+   3
+  ]
+ },
+ "blood_smear": {
+  "rect": [
+   77,
+   12,
+   18,
+   7
+  ],
+  "origin": [
+   9,
+   3
+  ]
+ },
+ "scorch": {
+  "rect": [
+   96,
+   12,
+   26,
+   15
+  ],
+  "origin": [
+   13,
+   7
+  ]
+ },
+ "crater": {
+  "rect": [
+   0,
+   28,
+   22,
+   13
+  ],
+  "origin": [
+   11,
+   6
+  ]
+ }
+}
