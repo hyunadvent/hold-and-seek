@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("1_data")
-display_name = "?뚯뒪??紐ъ뒪??A"
+display_name = "테스트 몬스터 A"
 size = 16
 speed_tier = 1
 attack_kind = 0

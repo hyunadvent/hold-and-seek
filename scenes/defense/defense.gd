@@ -63,6 +63,8 @@ var _instant_buttons: Array[Button] = []
 ## 영웅 배치 단계에서 자리를 고르면 뜨는 영웅 목록, 몬스터 정보와 장애물 고르기 창.
 var _hero_pick: PanelContainer = null
 var _briefing: PanelContainer = null
+## 몬스터 정보 화면에서 여는 장비 화면 (게임 흐름의 디펜스에서만 만든다).
+var _equipment: EquipmentScreen = null
 ## 정해진 패배로 끝나 후퇴 대화를 하는 중인지.
 var _retreating: bool = false
 ## 이 디펜스에 서는 일행 (영웅 배치 단계의 순서).
@@ -415,6 +417,12 @@ func _show_briefing() -> void:
 		change.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		change.pressed.connect(_change_hero_placement)
 		pick.add_child(change)
+		var equip: Button = Button.new()
+		equip.text = "장비 (I)"
+		equip.focus_mode = Control.FOCUS_NONE
+		equip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		equip.pressed.connect(_open_equipment)
+		pick.add_child(equip)
 
 	add_child(_briefing)
 	_briefing.reset_size()
@@ -428,6 +436,33 @@ func _monster_line(data: MonsterData, count_text: String) -> Label:
 	line.text = "%s  %s · %s · 체력 %d · 방어 %d · %s" % [data.display_name, count_text, kind, int(data.max_hp), int(data.defense),
 			Element.NAMES.get(data.element, "")]
 	return line
+
+
+## 몬스터 정보 화면의 "장비" (I 키): 장비 화면을 연다. 닫으면 바뀐 장비로 영웅을 다시 세운다.
+func _open_equipment() -> void:
+	if _phase != Phase.BRIEFING or _briefing == null or _party_heroes.is_empty():
+		return
+	if _equipment == null:
+		_equipment = EquipmentScreen.new()
+		add_child(_equipment)
+		_equipment.closed.connect(_on_equipment_closed)
+	elif _equipment.visible:
+		return
+	move_child(_equipment, -1)
+	_briefing.hide()
+	_equipment.open()
+
+
+## 장비 화면을 닫았다: 바뀐 장비 수치(체력, 공격 등)로 영웅을 다시 세우고 몬스터 정보를 다시 보인다.
+func _on_equipment_closed() -> void:
+	if _briefing != null:
+		_briefing.queue_free()
+		_briefing = null
+	var saved: Dictionary = _saved_slots(_party_heroes)
+	if saved.is_empty():
+		_show_briefing()
+	else:
+		_apply_slots(saved)
 
 
 ## 장애물을 골랐다: 고른 장애물로 장애물 배치 단계를 시작한다.
@@ -597,6 +632,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _phase in [Phase.RESULT, Phase.HERO_SETUP, Phase.BRIEFING, Phase.TALK]:
 		if _phase == Phase.HERO_SETUP and key.keycode == KEY_ESCAPE:
 			_close_hero_pick()
+		elif _phase == Phase.BRIEFING and key.keycode == KEY_I:
+			_open_equipment()
 		return
 	if _phase == Phase.WAVE:
 		if key.keycode == KEY_ESCAPE:
