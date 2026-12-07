@@ -123,6 +123,24 @@ function render(x0, y0, w, h) {
       else if (left && right && up && down && hash(x, y, 93) < 0.12) put(hash(x, y, 94) < 0.5 ? 'crystal_big' : 'crystal_small', px + 16, py + 20);
     }
   }
+  // 6) 장식 (decor.png, 위 줄부터): 나무(수도·헬그림의 FOREST), 전쟁 흔적(DEBRIS), 탄 그루터기(SCORCHED), 뼈·덤불·마른 풀 (드문드문)
+  const DC = sheet('decor.png'), DR = LAYOUT['decor.png'].rects;
+  const dput = (id, fx, fy) => { const [rx, ry, rw, rh] = DR[id]; blit(c, DC, rx, ry, rw, rh, Math.round(fx - Math.floor(rw / 2)), Math.round(fy - rh)); };
+  const pickOf = (list, x, y, s) => list[Math.floor(hash(x, y, s) * list.length)];
+  for (let y = y0 - 1; y < y0 + h + 1; y++) for (let x = x0 - 1; x < x0 + w + 1; x++) {
+    const px = (x - x0) * T, py = (y - y0) * T, t = terrainAt(x, y), rg = regionAt(x, y), hv = hash(x, y, 101);
+    const jx = Math.floor(hash(x, y, 102) * 10), jy = Math.floor(hash(x, y, 103) * 6);
+    if (t === 'FOREST' && rg !== 2) {
+      const trees = rg === 1 ? ['tree_dry_a', 'tree_dry_b', 'tree_dry_c'] : ['tree_dead_a', 'tree_dead_b'];
+      dput(pickOf(trees, x, y, 104), px + 9 + jx, py + 18); if (hv < 0.6) dput(pickOf(trees, x, y, 105), px + 18 + (jx >> 1), py + 31);
+    } else if (t === 'DEBRIS') {
+      const items = ['sword_stuck', 'spear_broken', 'shield_cracked', 'banner_torn', 'arrows_stuck', 'helmet', 'rubble', rg === 0 ? 'skull_hell' : 'skull_capital'];
+      dput(pickOf(items, x, y, 106), px + 10 + jx, py + 16 + jy); if (hv < 0.5) dput(pickOf(items, x, y, 107), px + 20 + (jx >> 1), py + 28);
+    } else if (t === 'SCORCHED' && hv < 0.12) dput('burnt_stump', px + 10 + jx, py + 18 + jy);
+    else if (t === 'SAND' && hv < 0.03) dput(hv < 0.015 ? 'bones_hell' : 'skull_hell', px + 10 + jx, py + 18 + jy);
+    else if (t === 'GROUND' && rg === 0 && hv < 0.05) dput(hv < 0.03 ? 'thorn_bush' : 'bones_hell', px + 10 + jx, py + 18 + jy);
+    else if (t === 'GROUND' && rg === 1 && hv < 0.07) dput(hv < 0.05 ? 'dry_clump' : 'rubble', px + 10 + jx, py + 18 + jy);
+  }
   return c;
 }
 

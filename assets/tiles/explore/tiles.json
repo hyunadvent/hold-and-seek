@@ -242,5 +242,181 @@
 				"name": "가로 다리 (좌우로 건넘). 열 = 칸(왼쪽 끝 0~3, 가운데 4~7, 오른쪽 끝 8~11) x 높이 자리(위, 가운데, 아래, 한 칸)"
 			}
 		]
+	},
+	"decor.png": {
+		"kind": "rects",
+		"origin": "bottom_center",
+		"rects": {
+			"tree_dry_a": [
+				0,
+				0,
+				26,
+				30
+			],
+			"tree_dry_b": [
+				28,
+				0,
+				26,
+				30
+			],
+			"tree_dry_c": [
+				56,
+				0,
+				26,
+				30
+			],
+			"tree_dead_a": [
+				84,
+				0,
+				26,
+				30
+			],
+			"tree_dead_b": [
+				112,
+				0,
+				26,
+				30
+			],
+			"sword_stuck": [
+				140,
+				14,
+				9,
+				16
+			],
+			"spear_broken": [
+				151,
+				22,
+				16,
+				8
+			],
+			"shield_cracked": [
+				169,
+				19,
+				13,
+				11
+			],
+			"banner_torn": [
+				184,
+				10,
+				12,
+				20
+			],
+			"arrows_stuck": [
+				198,
+				22,
+				10,
+				8
+			],
+			"helmet": [
+				210,
+				23,
+				9,
+				7
+			],
+			"rubble": [
+				221,
+				23,
+				11,
+				7
+			],
+			"burnt_stump": [
+				234,
+				22,
+				9,
+				8
+			],
+			"bones_capital": [
+				245,
+				24,
+				10,
+				6
+			],
+			"skull_capital": [
+				257,
+				23,
+				8,
+				7
+			],
+			"bones_hell": [
+				267,
+				24,
+				10,
+				6
+			],
+			"skull_hell": [
+				279,
+				23,
+				8,
+				7
+			],
+			"dry_clump": [
+				289,
+				23,
+				9,
+				7
+			],
+			"thorn_bush": [
+				300,
+				22,
+				11,
+				8
+			]
+		}
+	},
+	"anim.png": {
+		"kind": "frames",
+		"note": "frame = 첫 장 [x, y, w, h]. n번째 장은 x + n * w",
+		"anims": {
+			"lake_ripple": {
+				"frame": [
+					0,
+					0,
+					32,
+					32
+				],
+				"frames": 4,
+				"fps": 4
+			},
+			"crystal_glow": {
+				"frame": [
+					0,
+					32,
+					24,
+					24
+				],
+				"frames": 4,
+				"fps": 5
+			},
+			"ember": {
+				"frame": [
+					0,
+					56,
+					5,
+					6
+				],
+				"frames": 4,
+				"fps": 8
+			},
+			"window_glow": {
+				"frame": [
+					0,
+					62,
+					4,
+					6
+				],
+				"frames": 4,
+				"fps": 4
+			},
+			"banner_torn": {
+				"frame": [
+					0,
+					68,
+					12,
+					20
+				],
+				"frames": 3,
+				"fps": 5
+			}
+		}
 	}
 }
