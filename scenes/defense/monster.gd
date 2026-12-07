@@ -77,6 +77,10 @@ var _lunge_left: float = 0.0
 var _hit_flash: float = 0.0
 const HIT_FLASH_TIME: float = 0.07
 const HIT_FLASH_COLOR: Color = Color(3.0, 3.0, 3.0, 1.0)
+## 깊이 [임시]: 이 높이(발밑 y)에서 가장 어둡고, DEPTH_NEAR_Y부터는 그대로다.
+const DEPTH_FAR_Y: float = 60.0
+const DEPTH_NEAR_Y: float = 200.0
+const DEPTH_FAR_TINT: Color = Color(0.76, 0.78, 0.86)
 ## 놓인 장애물(판)들.
 var _obstacles: ObstacleLayer
 ## 판에 막혀 옆으로 돌아가는 방향. -1 왼쪽, 1 오른쪽, 0은 막히지 않음.
@@ -177,6 +181,10 @@ func _process(delta: float) -> void:
 	if _hit_flash > 0.0:
 		_hit_flash -= delta
 		queue_redraw()
+	if play_death:
+		# 깊이 (사용자 요청 "실제 전장"): 멀리(화면 위) 있는 몬스터일수록 조금 어둡고 푸르스름하다. 디펜스만.
+		var near: float = clampf((position.y - DEPTH_FAR_Y) / (DEPTH_NEAR_Y - DEPTH_FAR_Y), 0.0, 1.0)
+		self_modulate = DEPTH_FAR_TINT.lerp(Color.WHITE, near)
 	_update_forest_cover(delta)
 	_update_sprite_anim(delta)
 	_update_slam()
@@ -410,13 +418,29 @@ func _draw() -> void:
 	if flying:
 		# 비행 몬스터: 몸을 띄워 그린다 (그림자는 위에서 발밑에 그렸다).
 		top -= FLY_HEIGHT
-	draw_rect(Rect2(left, top - (1 if _hit_flash > 0.0 else 0), size, size), _data.color.lightened(0.7) if _hit_flash > 0.0 else _data.color)
+	# [임시] 그림이 없는 몬스터 (사용자 요청 "실제 전장" 4-2의 9번): 도트 작업 세션의 그림이 오기 전까지 네모 대신
+	# 두건 쓴 몸을 문서 색 경사로 그린다. 몬스터 색은 성벽 돌 회갈색 쪽으로 낮추고, 빛은 왼쪽 위에서 온다.
+	if _hit_flash > 0.0:
+		top -= 1
+	var body: Color = _data.color.lerp(Color("4a4750"), 0.6)
+	if _hit_flash > 0.0:
+		body = body.lightened(0.7)
+	var dark: Color = body.darkened(0.5)
+	@warning_ignore("integer_division")
+	var hood: int = maxi(size / 3, 3)
+	draw_rect(Rect2(left + 1, top + hood - 1, size - 2, size - hood + 1), dark)
+	draw_rect(Rect2(left + 2, top + hood, size - 4, size - hood - 1), body)
+	draw_rect(Rect2(left + 2, top + hood, 1, size - hood - 1), body.lightened(0.25))
+	draw_rect(Rect2(left + 3, top, size - 6, hood + 2), dark)
+	draw_rect(Rect2(left + 4, top + 1, size - 8, hood), body.darkened(0.15))
+	draw_rect(Rect2(left + 4, top + 1, 1, hood), body.lightened(0.2))
+	# 두건 안 얼굴 그늘과 빛나는 눈 (아래, 성벽 쪽을 본다).
+	draw_rect(Rect2(left + 5, top + hood - 2, size - 10, 3), Color("141216"))
 	_draw_boss_hp(top)
-	# 아래(성벽 쪽)를 보는 눈.
 	@warning_ignore("integer_division")
 	var eye: int = maxi(size / 8, 1)
-	draw_rect(Rect2(left + eye * 2, top + size - eye * 4, eye, eye), COLOR_EYE)
-	draw_rect(Rect2(left + size - eye * 3, top + size - eye * 4, eye, eye), COLOR_EYE)
+	draw_rect(Rect2(left + 5, top + hood - 1, eye, 1), COLOR_EYE)
+	draw_rect(Rect2(left + size - 5 - eye, top + hood - 1, eye, 1), COLOR_EYE)
 	if _taunt_hero >= 0:
 		# 도발당한 몬스터는 머리 위에 붉은 분노 표식.
 		TauntMark.draw(self, Vector2(0, top - 2), _taunt_age)
