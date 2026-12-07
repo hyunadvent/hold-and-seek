@@ -49,10 +49,10 @@ function toRgba(g, pal) {
   g.forEach((r, y) => r.forEach((ch, x) => { if (ch === '.') return; const c = pal[ch]; if (!c) throw new Error('팔레트에 없는 글자 ' + ch); o.set(c, (y * C + x) * 4); }));
   return o;
 }
-function sheetOf(cells) { // 칸(RGBA 100x100) 목록 → 가로 시트
-  const W = C * cells.length, o = new Uint8Array(W * C * 4);
-  cells.forEach((im, i) => { for (let y = 0; y < C; y++) o.set(im.subarray(y * C * 4, (y + 1) * C * 4), (y * W + i * C) * 4); });
-  return { w: W, h: C, rgba: o };
+function sheetOf(cells, N = C) { // 칸(RGBA NxN, 보통 100x100) 목록 → 가로 시트
+  const W = N * cells.length, o = new Uint8Array(W * N * 4);
+  cells.forEach((im, i) => { for (let y = 0; y < N; y++) o.set(im.subarray(y * N * 4, (y + 1) * N * 4), (y * W + i * N) * 4); });
+  return { w: W, h: N, rgba: o };
 }
 function cellsOf(im) {
   const n = im.w / C, out = [];
@@ -94,6 +94,37 @@ function upscaleCell(cell, f, ax, ay, tx, ty) {
   }
   const o = new Uint8Array(C*C*4);
   for (let i=0;i<C*C;i++) if (g[i]>=0) o.set([g[i]>>16&255,g[i]>>8&255,g[i]&255,255],i*4);
+  return o;
+}
+// 칸을 2배로 (성채 보스, 디펜스 요청 2026-12-07: 보스가 무리 속에 묻힌다. 코드 배율 없이 그림을 2배로).
+// 칸 100x100 → 200x200, 칸의 점 (x, y)는 (2x, 2y)로 간다 → 발 기준점 (50, 57)은 (100, 114), 충격파 고리 반지름 28 → 56.
+// EPX로 키워 비스듬한 선을 매끄럽게 하고, 바깥 윤곽만 1칸으로 깎는다 (안쪽 금과 경계선은 2칸 그대로).
+function double(cell, N = C) {
+  const key = (x, y) => (x < 0 || y < 0 || x >= N || y >= N) ? -1 : (cell[(y*N+x)*4+3] ? ((cell[(y*N+x)*4]<<16)|(cell[(y*N+x)*4+1]<<8)|cell[(y*N+x)*4+2]) : -1);
+  const W = N*2, E = new Int32Array(W*W).fill(-1);
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++) {
+    const P=key(x,y), A=key(x,y-1), B=key(x+1,y), Cc=key(x-1,y), D=key(x,y+1);
+    let p1=P,p2=P,p3=P,p4=P;
+    if (Cc===A && Cc!==D && A!==B) p1=A;
+    if (A===B && A!==Cc && B!==D) p2=B;
+    if (D===Cc && D!==B && Cc!==A) p3=Cc;
+    if (B===D && B!==A && D!==Cc) p4=D;
+    E[(2*y)*W+2*x]=p1; E[(2*y)*W+2*x+1]=p2; E[(2*y+1)*W+2*x]=p3; E[(2*y+1)*W+2*x+1]=p4;
+  }
+  const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= W) ? -1 : E[y*W+x];
+  const n4 = (x, y) => [[x-1,y],[x+1,y],[x,y-1],[x,y+1]];
+  const ch = [];
+  for (let y=0;y<W;y++) for (let x=0;x<W;x++) {
+    if (E[y*W+x] !== 0) continue;
+    const nb = n4(x, y);
+    if (nb.some(([a,b]) => at(a,b) === -1)) continue;                               // 바깥에 닿은 윤곽은 둔다
+    if (!nb.some(([a,b]) => at(a,b) === 0 && n4(a,b).some(([c,d]) => at(c,d) === -1))) continue; // 바깥 윤곽의 안쪽 겹만
+    const col = nb.map(([a,b]) => at(a,b)).find((v) => v > 0);
+    if (col !== undefined) ch.push([y*W+x, col]);
+  }
+  for (const [i,v] of ch) E[i]=v;
+  const o = new Uint8Array(W*W*4);
+  for (let i=0;i<W*W;i++) if (E[i]>=0) o.set([E[i]>>16&255,E[i]>>8&255,E[i]&255,255],i*4);
   return o;
 }
 function mirrorCell(cell) {
@@ -557,7 +588,7 @@ function slamFx(cx, y, k) {
 // 보스 둘레의 영웅·성벽이 피해를 입는 공격이다 (피해는 디펜스 코드가 맡는다). 내려치는 칸은 4번(0부터)이다.
 //  0 섬 / 1~2 두 주먹을 들어 머리 위로 모은다 / 3 힘을 모아 떤다 / 4 내려침 (불똥) / 5~6 땅을 타고 퍼지는 주황 충격파 / 7 먼지 / 8 섬
 // 충격파 고리는 보스 발밑(칸 y 57)을 가운데로 한 원이다 (반지름 14 → 22 → 28칸). 땅에 깔리므로 몸 밑에 그린다.
-// 마지막 고리(28칸)가 피해 반경이다: 디펜스는 sprite_scale 2.0으로 그려 약 56px, BossData.slam_radius [임시]. 반경을 바꾸면 여기 28도 함께 바꾼다.
+// 마지막 고리(28칸)가 피해 반경이다: 그림을 2배(double)로 키워 약 56px, BossData.slam_radius [임시]. 반경을 바꾸면 여기 28도 함께 바꾼다.
 const SLAM_ORDER = ['legA', 'legB', 'shA', 'body', 'shB', 'fiA', 'fiB'];
 function shockRing(cx, cy, rx, ry, chs, gap) {
   const pts = [];
@@ -758,8 +789,9 @@ function orcTone(cell) {
 // ---------- 만들기 ----------
 const MONSTERS = {
   'Demon_A': { pal: DEMON_PAL, front: demonFrames }, // 옆모습: 묶음 그림 그대로 (높이 18칸 남짓. 작은 앞모습과 비슷하다)
+  // big: 다 그린 칸을 2배(200x200)로 키워 쓴다 (double).
   // 묶음 그림이 아닌 몬스터: right로 오른쪽 모습도 만들고, out 폴더(assets/monsters/<이름>/)에 바로 쓴다. 방향 없는 그림(탐색 전투용)은 오른쪽과 같다.
-  'Fortress_Boss': { pal: BOSS_PAL, front: bossFrontFrames, right: bossRightFrames, out: path.join(__dirname, '..', '..', 'assets', 'monsters', 'fortress_boss') },
+  'Fortress_Boss': { pal: BOSS_PAL, front: bossFrontFrames, right: bossRightFrames, big: true, out: path.join(__dirname, '..', '..', 'assets', 'monsters', 'fortress_boss') },
   'Blood Monster_A': { pal: BLOOD_PAL, front: bloodFrames, side: [5 / 3, 50, 57, 50, 58] }, // 옆모습: 그림자 윗줄(y 57)을 y 58에 두고 5/3배 → 발 y 57, 높이 30칸 (앞모습과 같다)
   // 묶음 1의 오크 얼굴 솔저. src: 읽을 옆모습 폴더, read: 옆모습 파일 이름 (공격은 활 쏘기 Attack03), tone: 모든 방향의 색 낮추기, base: 방향 없는 그림도 쓴다
   'Orc_Archer': { pal: ORC_PAL, front: orcFrames, tone: orcTone, base: true, src: path.join(PACK1, 'Soldier', 'Orc face with shadows'), out: path.join(PACK1, 'Soldier', 'Orc archer directions'),
@@ -776,9 +808,10 @@ for (const [m, spec] of Object.entries(MONSTERS)) {
     const tone = spec.tone || ((c) => c);
     right = right.map(tone);
     if (spec.side) right = right.map((c) => upscaleCell(c, ...spec.side));
-    const save = (dir, cells) => { const s = sheetOf(cells); writePng(path.join(out, `${m}_${anim}_${dir}.png`), s.w, s.h, s.rgba); };
+    const fit = (cells) => (spec.big ? cells.map((c) => double(c)) : cells), N = spec.big ? C * 2 : C;
+    const save = (dir, cells) => { const s = sheetOf(fit(cells), N); writePng(path.join(out, `${m}_${anim}_${dir}.png`), s.w, s.h, s.rgba); };
     save('right', right);
-    if (own || spec.base) { const sh = sheetOf(right); writePng(path.join(out, `${m}_${anim}.png`), sh.w, sh.h, sh.rgba); }
+    if (own || spec.base) { const sh = sheetOf(fit(right), N); writePng(path.join(out, `${m}_${anim}.png`), sh.w, sh.h, sh.rgba); }
     save('left', right.map(mirrorCell));
     // 쓰러짐 앞모습은 칸 수가 옆모습과 다르다 (부서지는 7칸, 옆모습 4칸)
     if (anim !== 'Death' && !own && front[anim].length !== right.length) throw new Error(`${m} ${anim} 앞모습 칸 수 ${front[anim].length} != ${right.length}`);

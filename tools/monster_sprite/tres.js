@@ -17,8 +17,8 @@ const MONSTERS = {
   soldier: { local: true, dir: `${P1}/Soldier/Orc face with shadows`, base: 'Soldier', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack03', 9, 14, false] } }, // 활 쏘기. 얼굴을 오크로 바꾼 그림 (orc_archer.js로 먼저 만든다)
   orc_archer: { local: true, dir: `${P1}/Soldier/Orc archer directions`, dirs: `${P1}/Soldier/Orc archer directions`, base: 'Orc_Archer', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 9, 14, false], death: ['Death', 4, 10, false] } }, // 디펜스 원거리 몬스터. 색을 낮춘 오크 궁수 (orc_archer.js → directions.js 다음). 쏘는 칸은 7번(0부터), death_front는 부서지는 7칸
   demon: { local: true, dir: `${P2}/Demon_A/Demon_A with shadows`, dirs: `${P2}/Demon_A/Demon_A directions`, base: 'Demon_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 7, 12, false], death: ['Death', 4, 10, false] } }, // death_front는 부서지는 7칸 (directions.js)
-  // 성채 보스: 묶음 그림이 아니라 directions.js가 assets/monsters/fortress_boss/에 바로 만든다 (방향 없는 그림 = 오른쪽).
-  fortress_boss: { dir: 'res://assets/monsters/fortress_boss', dirs: 'res://assets/monsters/fortress_boss', base: 'Fortress_Boss', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 7, 12, false], slam: ['Attack02', 9, 10, false], death: ['Death', 7, 10, false] } }, // slam: 양손 내려치기 (근접, 4번 칸이 내려치는 순간)
+  // 성채 보스: 칸 200x200 (directions.js가 2배로 키운다, 발 기준점 (100, 114)). 묶음 그림이 아니라 directions.js가 assets/monsters/fortress_boss/에 바로 만든다 (방향 없는 그림 = 오른쪽).
+  fortress_boss: { cell: 200, dir: 'res://assets/monsters/fortress_boss', dirs: 'res://assets/monsters/fortress_boss', base: 'Fortress_Boss', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 7, 12, false], slam: ['Attack02', 9, 10, false], death: ['Death', 7, 10, false] } }, // slam: 양손 내려치기 (근접, 4번 칸이 내려치는 순간)
   blood_monster: { local: true, dir: `${P2}/Blood Monster_A/Blood Monster_A with shadows`, dirs: `${P2}/Blood Monster_A/Blood Monster_A directions`, base: 'Blood Monster_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 8, 12, false], death: ['Death', 4, 10, false] } }, // death_front는 부서지는 7칸 (directions.js)
 };
 const OUT = path.join(ROOT, 'assets', 'monsters');
@@ -43,13 +43,13 @@ for (const [name, m] of Object.entries(MONSTERS)) {
   }
   const widthOf = (res) => { try { return fs.readFileSync(path.join(ROOT, res.replace('res://', ''))).readUInt32BE(16); } catch { return 0; } };
   for (const [anim, file, given, fps, loop] of list) {
-    const count = Math.floor(widthOf(file) / C) || given;
+    const cell = m.cell || C, count = Math.floor(widthOf(file) / cell) || given;
     const id = `${ext.length + 1}_${anim}`;
     ext.push(`[ext_resource type="Texture2D" path="${file}" id="${id}"]`);
     const frames = [];
     for (let i = 0; i < count; i++) {
       const sid = `AtlasTexture_${++n}`;
-      sub.push(`[sub_resource type="AtlasTexture" id="${sid}"]\natlas = ExtResource("${id}")\nregion = Rect2(${i * C}, 0, ${C}, ${C})\n`);
+      sub.push(`[sub_resource type="AtlasTexture" id="${sid}"]\natlas = ExtResource("${id}")\nregion = Rect2(${i * cell}, 0, ${cell}, ${cell})\n`);
       frames.push(`{\n"duration": 1.0,\n"texture": SubResource("${sid}")\n}`);
     }
     anims.push(`{\n"frames": [${frames.join(', ')}],\n"loop": ${loop},\n"name": &"${anim}",\n"speed": ${fps}.0\n}`);
