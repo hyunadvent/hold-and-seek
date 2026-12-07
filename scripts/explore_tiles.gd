@@ -42,6 +42,9 @@ const LAYERS: Array = [
 	["wall_ruin", "blocked.png", "wall_ruin"],
 	["rock", "blocked.png", ["rock_hell", "rock_capital", "rock_forest"]],
 	["magic", "blocked.png", "magic"],
+	# 던전(동굴 속 작은 맵)에서만 쓰는 층: 물웅덩이, 동굴 벽 (README "던전")
+	["cave_water", "edges.png", "cave_water"],
+	["cave_wall", "blocked.png", ["cave_wall_hell", "cave_wall_capital", "cave_wall_forest"]],
 ]
 ## 임시 그림 모양: 이름 → [경계, 어두운 색, 가운데 색, 밝은 색, 가장자리 색]. 색은 docs/art/explore_map.md 3장 [임시].
 const PLACEHOLDERS: Dictionary = {

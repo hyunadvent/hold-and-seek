@@ -185,6 +185,11 @@ const DUNGEON_FLOOR: Array = [
 	[Color8(56, 60, 52), Color8(76, 82, 68), Color8(38, 42, 37)],
 ]
 const DUNGEON_DARK: Color = Color8(14, 13, 18)
+## 던전 그림의 지역 이름 (fixed_region 순서).
+const DUNGEON_REGION_IDS: Array[String] = ["hell", "capital", "forest"]
+## 던전 층 비트 (그림이 없으면 0: 바위·호수 층으로 그린다).
+var _cave_wall_bit: int = 0
+var _cave_water_bit: int = 0
 ## 지형 → 층 비트 표 (_build_layer_table)와 땅 그리기에 쓰는 그림들 (_draw_surfaces의 그림 번호).
 var _layer_table: PackedInt32Array = PackedInt32Array()
 ## 막힌 지형 층이 받은 그림인지 (그림이 있으면 같은 것을 그리던 도형 그림은 그리지 않는다).
@@ -525,8 +530,15 @@ func _layer_bits(cell: Vector2i) -> int:
 	if _map.is_water(cell):
 		return _water_bit
 	var terrain: int = _map.terrain_at(cell)
-	if _dungeon and terrain == ExploreMapData.Terrain.PAVED:
-		return 0
+	if _dungeon:
+		# 던전: 바위 칸은 동굴 벽, 호수 칸은 물웅덩이만 (나가는 칸 CAVE는 벽 사이 틈이라 넣지 않는다)
+		if terrain == ExploreMapData.Terrain.ROCK and _cave_wall_bit != 0:
+			return _cave_wall_bit
+		if terrain == ExploreMapData.Terrain.LAKE and _cave_water_bit != 0:
+			return _cave_water_bit
+		if terrain == ExploreMapData.Terrain.PAVED or terrain == ExploreMapData.Terrain.DEBRIS \
+				or terrain == ExploreMapData.Terrain.CAVE or _cave_wall_bit != 0:
+			return 0
 	if _forest_handled(cell):
 		# 숲 샛길은 숲 풀밭 위에 trail_forest 줄로 (그림이 있을 때. 없으면 숲 코드가 그린다)
 		return _trail_bit if terrain == ExploreMapData.Terrain.TRAIL and _art_trail_forest else 0
@@ -587,6 +599,10 @@ func _build_layer_table() -> void:
 	var water_order: int = ExploreTiles.order_of("water")
 	_art_water = ExploreTiles.has_art(water_order)
 	_water_bit = (1 << water_order) if _art_water else 0
+	var cave_wall: int = ExploreTiles.order_of("cave_wall")
+	_cave_wall_bit = (1 << cave_wall) if cave_wall >= 0 and ExploreTiles.has_art(cave_wall) else 0
+	var cave_water: int = ExploreTiles.order_of("cave_water")
+	_cave_water_bit = (1 << cave_water) if cave_water >= 0 and ExploreTiles.has_art(cave_water) else 0
 
 
 ## 땅 그리기 (docs/art/explore_map.md 4장, assets/tiles/explore/README.md "그리는 순서"):
@@ -828,6 +844,9 @@ func _draw_cell_object(cell: Vector2i) -> void:
 	var terrain: int = _map.terrain_at(cell)
 	var p: Vector2 = Vector2(cell * _map.cell_size)
 	var h: int = _cell_hash(x, y)
+	if _dungeon and _cave_wall_bit != 0:
+		_draw_dungeon_object(cell, p, terrain, region)
+		return
 	if ExploreTiles.decor_texture() != null and _draw_decor(cell, p, terrain, region):
 		return
 	match terrain:
@@ -1784,16 +1803,44 @@ func _draw_sign(cell: Vector2i) -> void:
 		draw_rect(Rect2(board.position + Vector2(3.0, 2.5 + i * 2.5), Vector2(12.0 - i * 3.0, 1.0)), COLOR_SIGN_TEXT)
 
 
-## 던전 바닥: 지역 색의 어두운 흙바닥에 칸마다 정해진 점(자갈, 그늘)을 몇 개 찍는다 [임시].
+## 던전 바닥: ground.png 줄 dungeon_<지역> (칸 변형 8장, 좌표 해시). 그림이 없으면 지역 색 흙바닥에 점 몇 개 [임시].
 func _draw_dungeon_floor(cell: Vector2i, rect: Rect2) -> void:
-	var colors: Array = DUNGEON_FLOOR[clampi(_map.fixed_region, 0, DUNGEON_FLOOR.size() - 1)]
-	draw_rect(rect, colors[0])
+	var region: int = clampi(_map.fixed_region, 0, DUNGEON_FLOOR.size() - 1)
 	var h: int = _cell_hash(cell.x, cell.y, 57)
+	var tile: Array = ExploreTiles.ground_tile("dungeon_" + DUNGEON_REGION_IDS[region], -1, h) if _cave_wall_bit != 0 else []
+	if not tile.is_empty() and tile[0] != null:
+		draw_texture_rect_region(tile[0], rect, tile[1])
+		return
+	var colors: Array = DUNGEON_FLOOR[region]
+	draw_rect(rect, colors[0])
 	for k: int in 5:
 		var v: int = (h >> (k * 3)) ^ _cell_hash(cell.x, cell.y, 60 + k)
 		var spot: Vector2 = rect.position + Vector2(2 + v % 27, 2 + (v >> 5) % 27)
 		var size: Vector2 = Vector2(2, 1) if k % 2 == 0 else Vector2(1, 1)
 		draw_rect(Rect2(spot, size), colors[1] if k < 2 else colors[2])
+
+
+## 던전 칸 물체 (README "던전" 4·5, [임시] 비율): 나가는 곳 빛, 뼈·해골 더미(부서진 무기 칸),
+## 북쪽이 바위인 바닥 칸 20%에 석순, 바닥 6%에 자갈, 5%에 숲 버섯·헬그림 수정(수도는 자갈).
+func _draw_dungeon_object(cell: Vector2i, p: Vector2, terrain: int, region: int) -> void:
+	var id: String = DUNGEON_REGION_IDS[clampi(region, 0, 2)]
+	var roll: int = _cell_hash(cell.x, cell.y, 121) % 1000
+	var jx: int = _cell_hash(cell.x, cell.y, 122) % 12
+	var jy: int = _cell_hash(cell.x, cell.y, 123) % 8
+	match terrain:
+		ExploreMapData.Terrain.CAVE:
+			_draw_object("cave_exit_" + id, p + Vector2(16, 32))
+		ExploreMapData.Terrain.DEBRIS:
+			_draw_decor_piece("cave_bone_pile" if roll < 600 else "cave_skull_pile", p + Vector2(10 + jx, 18 + jy), cell)
+		ExploreMapData.Terrain.PAVED:
+			var under_wall: bool = _map.terrain_at(cell + Vector2i.UP) == ExploreMapData.Terrain.ROCK
+			if under_wall and roll < 200:
+				_draw_decor_piece("cave_stalagmite_%s_%s" % [id, "a" if roll < 100 else "b"], p + Vector2(10 + jx, 14 + (jy >> 1)), cell)
+			elif roll >= 200 and roll < 260:
+				_draw_decor_piece("cave_pebbles_" + id, p + Vector2(10 + jx, 18 + jy), cell)
+			elif roll >= 260 and roll < 310:
+				var piece: String = "cave_mushroom" if region == REGION_FOREST else ("cave_crystal" if region == 0 else "cave_pebbles_" + id)
+				_draw_decor_piece(piece, p + Vector2(10 + jx, 18 + jy), cell)
 
 
 ## 던전의 바위 속 (둘레 8칸이 모두 바위인 칸)은 어둠으로 덮는다. 바닥과 맞닿은 바위만 바위로 보인다.
