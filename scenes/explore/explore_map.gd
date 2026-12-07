@@ -176,6 +176,15 @@ var _time: float = 0.0
 var _corner_cache: Dictionary = {}
 ## 그리는 쪽에서 보는 지역 (_display_region, 칸마다 한 바이트).
 var _region_cache: PackedByteArray = PackedByteArray()
+## 던전 맵(동굴 속 작은 맵, fixed_region)이면 켜진다: 바닥은 어두운 동굴 바닥, 바위 속은 어둠으로 그린다.
+var _dungeon: bool = false
+## 던전 바닥 색 [기본, 밝은 점, 어두운 점] (지역 순서: 헬그림, 수도, 숲) [임시].
+const DUNGEON_FLOOR: Array = [
+	[Color8(74, 44, 38), Color8(98, 62, 52), Color8(52, 30, 27)],
+	[Color8(72, 66, 56), Color8(94, 86, 72), Color8(50, 46, 40)],
+	[Color8(56, 60, 52), Color8(76, 82, 68), Color8(38, 42, 37)],
+]
+const DUNGEON_DARK: Color = Color8(14, 13, 18)
 ## 지형 → 층 비트 표 (_build_layer_table)와 땅 그리기에 쓰는 그림들 (_draw_surfaces의 그림 번호).
 var _layer_table: PackedInt32Array = PackedInt32Array()
 ## 막힌 지형 층이 받은 그림인지 (그림이 있으면 같은 것을 그리던 도형 그림은 그리지 않는다).
@@ -233,6 +242,7 @@ func _ready() -> void:
 
 func setup(map: ExploreMapData) -> void:
 	_map = map
+	_dungeon = map.fixed_region >= 0
 	_camera.limit_left = 0
 	_camera.limit_top = 0
 	_camera.limit_right = map.width * map.cell_size
@@ -428,6 +438,9 @@ func _draw() -> void:
 				if not _art_water:
 					_draw_water(rect, x, y)
 				continue
+			if _dungeon:
+				_draw_dungeon_floor(cell, rect)
+				continue
 			# 메르카나의 숲 칸은 숲 그림으로 칠한다 (다른 칸 땅은 _draw_surfaces).
 			if _forest_handled(cell):
 				draw_rect(rect, FOREST_GRASS)
@@ -453,6 +466,8 @@ func _draw() -> void:
 				_draw_forest_props(cell)
 			else:
 				_draw_cell_object(cell)
+	if _dungeon:
+		_draw_dungeon_dark(first, last)
 	_draw_dropoff_marks()
 	# 디펜스에서 몬스터가 떨어뜨린 아이템 (밝혀진 칸에만 보인다).
 	for cell: Vector2i in ([] if editor_mode else GameState.run.dropped_cells):
@@ -498,6 +513,8 @@ func _build_region_cache() -> void:
 
 ## 메르카나의 숲 그림(숲 타일 그림과 숲 코드)으로 그리는 칸인지.
 func _forest_handled(cell: Vector2i) -> bool:
+	if _dungeon:
+		return false
 	return _display_region(cell) == REGION_FOREST and FOREST_TILED.has(_map.terrain_at(cell))
 
 
@@ -508,6 +525,8 @@ func _layer_bits(cell: Vector2i) -> int:
 	if _map.is_water(cell):
 		return _water_bit
 	var terrain: int = _map.terrain_at(cell)
+	if _dungeon and terrain == ExploreMapData.Terrain.PAVED:
+		return 0
 	if _forest_handled(cell):
 		# 숲 샛길은 숲 풀밭 위에 trail_forest 줄로 (그림이 있을 때. 없으면 숲 코드가 그린다)
 		return _trail_bit if terrain == ExploreMapData.Terrain.TRAIL and _art_trail_forest else 0
@@ -666,6 +685,8 @@ func _build_surface_chunk(chunk: Vector2i) -> Array:
 			var lowest: int = lows[index]
 			var at: Vector2 = Vector2(cell) * size
 			var h: int = _cell_hash(cell.x, cell.y, 23)
+			if _dungeon:
+				continue  # 던전 바닥은 _draw_dungeon_floor가 깐다
 			if lowest == REGION_FOREST:
 				base.append_array([at.x, at.y, -1, 0, 0])
 				continue
@@ -1761,3 +1782,33 @@ func _draw_sign(cell: Vector2i) -> void:
 	draw_rect(board, COLOR_SIGN_POST, false, 1.0)
 	for i: int in 3:
 		draw_rect(Rect2(board.position + Vector2(3.0, 2.5 + i * 2.5), Vector2(12.0 - i * 3.0, 1.0)), COLOR_SIGN_TEXT)
+
+
+## 던전 바닥: 지역 색의 어두운 흙바닥에 칸마다 정해진 점(자갈, 그늘)을 몇 개 찍는다 [임시].
+func _draw_dungeon_floor(cell: Vector2i, rect: Rect2) -> void:
+	var colors: Array = DUNGEON_FLOOR[clampi(_map.fixed_region, 0, DUNGEON_FLOOR.size() - 1)]
+	draw_rect(rect, colors[0])
+	var h: int = _cell_hash(cell.x, cell.y, 57)
+	for k: int in 5:
+		var v: int = (h >> (k * 3)) ^ _cell_hash(cell.x, cell.y, 60 + k)
+		var spot: Vector2 = rect.position + Vector2(2 + v % 27, 2 + (v >> 5) % 27)
+		var size: Vector2 = Vector2(2, 1) if k % 2 == 0 else Vector2(1, 1)
+		draw_rect(Rect2(spot, size), colors[1] if k < 2 else colors[2])
+
+
+## 던전의 바위 속 (둘레 8칸이 모두 바위인 칸)은 어둠으로 덮는다. 바닥과 맞닿은 바위만 바위로 보인다.
+func _draw_dungeon_dark(first: Vector2i, last: Vector2i) -> void:
+	var size: float = float(_map.cell_size)
+	for y: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			var cell: Vector2i = Vector2i(x, y)
+			if not _map.has_cell(cell) or _map.terrain_at(cell) != ExploreMapData.Terrain.ROCK:
+				continue
+			var deep: bool = true
+			for dy: int in range(-1, 2):
+				for dx: int in range(-1, 2):
+					var near: Vector2i = cell + Vector2i(dx, dy)
+					if _map.has_cell(near) and _map.terrain_at(near) != ExploreMapData.Terrain.ROCK:
+						deep = false
+			if deep:
+				draw_rect(Rect2(Vector2(cell) * size, Vector2(size, size)), DUNGEON_DARK)

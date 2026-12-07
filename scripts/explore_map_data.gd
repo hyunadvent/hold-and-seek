@@ -19,6 +19,8 @@ extends Resource
 ## 지역 이름 (맵 위에서부터 차례로). 지역 하나는 region_height줄이다.
 @export var region_names: Array[String] = []
 @export var region_height: int = 0
+## 0 이상이면 모든 칸이 이 지역이다 (던전 맵: 동굴이 있던 지역의 그림으로 그린다. 이름은 region_names[0]).
+@export var fixed_region: int = -1
 
 ## 지형 종류. 번호는 지형 그림의 색(TERRAIN_COLORS)과 짝이다.
 enum Terrain {
@@ -66,7 +68,7 @@ const TERRAIN_COLORS: Dictionary = {
 const BLOCKED_NOTICES: Dictionary = {
 	Terrain.LAKE: "물이 있어 지나갈 수 없습니다",
 	Terrain.ROCK: "바위가 막고 있어 지나갈 수 없습니다",
-	Terrain.CAVE: "동굴 입구다. 아직 들어갈 수 없다",
+	Terrain.CAVE: "동굴 입구다",
 	Terrain.RUIN: "무너진 건물이 막고 있어 지나갈 수 없습니다",
 	Terrain.WALL_RUIN: "무너진 성벽이 막고 있어 지나갈 수 없습니다",
 	Terrain.RED_RIVER: "붉은 강이 있어 지나갈 수 없습니다",
@@ -228,6 +230,8 @@ static func _bastion_covers(rect: Rect2) -> bool:
 ## 칸이 어느 지역인지 (맨 위 지역이 0). 지역이 없으면 0.
 ## 경계는 region_height줄마다이고, 가로로 가며 위로 0~10칸 구불구불하다 (region_wobble, 지형 도구와 같은 식).
 func region_at(cell: Vector2i) -> int:
+	if fixed_region >= 0:
+		return fixed_region
 	if region_height <= 0 or region_names.is_empty():
 		return 0
 	return clampi((cell.y + region_wobble(cell.x)) / region_height, 0, region_names.size() - 1)
@@ -241,6 +245,8 @@ static func region_wobble(x: int) -> int:
 func region_name_at(cell: Vector2i) -> String:
 	if region_names.is_empty():
 		return ""
+	if fixed_region >= 0:
+		return region_names[0]
 	return region_names[region_at(cell)]
 
 

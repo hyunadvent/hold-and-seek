@@ -53,6 +53,14 @@ extends Resource
 ## 탐색 맵에 떨어져 있는 아이템과 그 칸 (같은 번호끼리 짝). 디펜스에서 몬스터가 떨어뜨린 것. 그 칸에 가면 줍는다.
 @export var dropped_items: Array[ItemData] = []
 @export var dropped_cells: Array[Vector2i] = []
+## 던전(동굴 속 작은 맵) 안이면 그 동굴의 원래 맵 칸. 밖이면 (-1, -1).
+@export var dungeon_cave: Vector2i = Vector2i(-1, -1)
+## 던전 안에서 밝혀진 칸 (던전 맵 칸마다 1). 밖에서는 비어 있다.
+@export var dungeon_revealed: PackedByteArray = PackedByteArray()
+## 들어간 던전의 상태 (동굴 칸 → {revealed, cleared, items, cells}). 회차가 바뀌면 사라져 던전이 다시 채워진다.
+@export var dungeon_states: Dictionary = {}
+## 던전에 들어가며 맡겨 둔 원래 맵의 것 {cell, cleared, items, cells}. 나오면 되돌린다.
+@export var world_stash: Dictionary = {}
 
 
 ## 되돌리기용 복사본. 목록은 따로 복사해서 원본과 공유하지 않는다 (영웅 데이터 자체는 공유).
@@ -81,4 +89,8 @@ func copy() -> RunData:
 	other.defense_quest = defense_quest
 	other.pending_retreat = pending_retreat
 	other.at_last_wall = at_last_wall
+	other.dungeon_cave = dungeon_cave
+	other.dungeon_revealed = dungeon_revealed.duplicate()
+	other.dungeon_states = dungeon_states.duplicate(true)
+	other.world_stash = world_stash.duplicate(true)
 	return other

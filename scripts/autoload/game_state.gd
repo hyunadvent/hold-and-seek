@@ -21,6 +21,10 @@ const BOSS_DEFENSE: DefenseConfig = preload("res://data/defense/test_defense.tre
 
 ## 탐색 맵 (프롤로그).
 var map: ExploreMapData = preload("res://data/explore/prologue_map.tres")
+## 원래 탐색 맵 (던전 안에서는 map이 그 던전 맵이 된다).
+var world_map: ExploreMapData = map
+## 만든 던전 맵 (동굴 칸 → ExploreMapData). 같은 동굴은 늘 같은 던전이라 한 번 만들어 둔다.
+var _dungeon_maps: Dictionary = {}
 ## 주인공. 새 게임의 일행은 주인공 혼자다.
 var protagonist: HeroData = preload("res://data/heroes/chris.tres")
 ## 회차를 넘어 유지되는 데이터.
@@ -62,6 +66,8 @@ func go_to_explore() -> void:
 
 ## 탐색을 마치고 디펜스를 시작한다. 새 판이 시작된다.
 func start_defense() -> void:
+	if in_dungeon():
+		leave_dungeon(false)
 	run.round += 1
 	# 탐색에서 다친 영웅은 디펜스가 시작되면 모두 회복된다.
 	run.hero_hp.clear()
@@ -105,6 +111,7 @@ func finish_defense(won: bool, cells: int) -> void:
 		start_defense()
 		return
 	run = _checkpoint.copy()
+	_sync_map()
 	persistent.revealed = _checkpoint_revealed.duplicate()
 	# 스테이지 1에서 져서 최후의 성채 탐색부터 다시 해도, 후퇴하며 밝힌 칸은 가린다.
 	_cover_retreat_fog()
@@ -125,7 +132,10 @@ func move_explore(direction: Vector2i) -> bool:
 	if not can_enter(next):
 		return false
 	run.explore_cell = next
-	if run.fog_clears > 0 and would_clear_fog(next):
+	if in_dungeon():
+		# 던전 안은 안개 걷기 횟수를 쓰지 않고 걸으며 밝혀진다.
+		_reveal_around(next)
+	elif run.fog_clears > 0 and would_clear_fog(next):
 		run.fog_clears -= 1
 		_reveal_around(next)
 	return true
@@ -134,7 +144,7 @@ func move_explore(direction: Vector2i) -> bool:
 ## 이 칸으로 갈 수 있는지: 맵 안이고, 강이 아니고, 영웅·NPC가 없고, 밝혀졌거나 안개 걷기 횟수가 남아 있어야 한다.
 func can_enter(cell: Vector2i) -> bool:
 	return map.has_cell(cell) and not map.is_blocked(cell) and entity_at(cell) == null \
-			and (is_revealed(cell) or run.fog_clears > 0)
+			and (is_revealed(cell) or run.fog_clears > 0 or in_dungeon())
 
 
 ## 이 칸에 서면 새로 밝혀지는 칸이 있는지.
@@ -151,11 +161,14 @@ func would_clear_fog(center: Vector2i) -> bool:
 func is_revealed(cell: Vector2i) -> bool:
 	if not map.has_cell(cell):
 		return false
+	if in_dungeon():
+		return run.dungeon_revealed[map.cell_index(cell)] != 0
 	return persistent.revealed[map.cell_index(cell)] != 0
 
 
 ## 새 회차(또는 새 게임)의 run: 튜토리얼 시작 칸과 튜토리얼 안개 걷기 횟수.
 func _reset_run() -> void:
+	map = world_map
 	run = RunData.new()
 	# 맵에 놓인 아이템을 그 자리에 둔다 (떨어진 아이템과 같이 그 칸에 가면 줍는다).
 	for i: int in mini(map.placed_items.size(), map.placed_item_cells.size()):
@@ -182,6 +195,9 @@ func _reveal_cell(cell: Vector2i) -> void:
 	if not map.has_cell(cell):
 		return
 	var index: int = map.cell_index(cell)
+	if in_dungeon():
+		run.dungeon_revealed[index] = 1
+		return
 	if persistent.revealed[index] == 0 and run.pending_retreat:
 		run.retreat_revealed.append(index)
 	persistent.revealed[index] = 1
@@ -388,6 +404,88 @@ func get_garrison() -> Dictionary:
 	return {"heroes": quest.garrison_heroes, "slots": quest.garrison_slots}
 
 
+# --- 던전 (동굴 속 작은 맵) -----------------------------------------------
+## 동굴 입구 칸으로 가면 들어간다. 맵이 그 동굴의 던전(DungeonGen)으로 바뀌고 탐색 화면을 다시 연다.
+## 원래 맵의 것(일행 칸, 이긴 무리, 떨어진 아이템)은 맡겨 두고 던전의 것으로 바꾼다. 나오면 되돌린다.
+## 던전 안은 안개 걷기 횟수를 쓰지 않는다. 던전 상태는 run에 있어 회차가 바뀌면 다시 채워진다.
+
+func in_dungeon() -> bool:
+	return run.dungeon_cave.x >= 0
+
+
+func dungeon_map(cave: Vector2i) -> ExploreMapData:
+	if not _dungeon_maps.has(cave):
+		_dungeon_maps[cave] = DungeonGen.build(world_map, cave)
+	return _dungeon_maps[cave]
+
+
+## 들어갈 때의 알림 (처음, 다시, 주인을 쓰러뜨린 뒤).
+func dungeon_notice(cave: Vector2i) -> String:
+	var dungeon: ExploreMapData = dungeon_map(cave)
+	var state: Dictionary = run.dungeon_states.get(cave, {})
+	if state.is_empty():
+		return "%s에 들어왔습니다. 아래 입구 칸으로 나갈 수 있습니다" % dungeon.region_names[0]
+	if (state["cleared"] as PackedInt32Array).has(int(dungeon.get_meta("boss_encounter", -1))):
+		return "주인을 쓰러뜨린 동굴입니다"
+	return "%s에 다시 들어왔습니다" % dungeon.region_names[0]
+
+
+func enter_dungeon(cave: Vector2i) -> void:
+	if in_dungeon():
+		return
+	var dungeon: ExploreMapData = dungeon_map(cave)
+	pending_notice = dungeon_notice(cave)
+	run.world_stash = {"cell": run.explore_cell, "cleared": run.cleared_encounters,
+			"items": run.dropped_items, "cells": run.dropped_cells}
+	var state: Dictionary = run.dungeon_states.get(cave, {})
+	if state.is_empty():
+		var revealed: PackedByteArray = PackedByteArray()
+		revealed.resize(dungeon.width * dungeon.height)
+		state = {"revealed": revealed, "cleared": PackedInt32Array(),
+				"items": dungeon.placed_items.duplicate(), "cells": dungeon.placed_item_cells.duplicate()}
+	run.dungeon_cave = cave
+	run.dungeon_revealed = state["revealed"]
+	run.cleared_encounters = state["cleared"]
+	var items: Array[ItemData] = []
+	items.assign(state["items"])
+	var cells: Array[Vector2i] = []
+	cells.assign(state["cells"])
+	run.dropped_items = items
+	run.dropped_cells = cells
+	map = dungeon
+	run.explore_cell = dungeon.tutorial_start
+	_reveal_around(run.explore_cell)
+	get_tree().change_scene_to_file(EXPLORE_SCENE)
+
+
+## 던전에서 나온다: 원래 맵의 동굴 앞 칸으로. change_scene이 false면 탐색 화면을 다시 열지 않는다 (디펜스로 갈 때, 전투에서 졌을 때).
+func leave_dungeon(change_scene: bool = true) -> void:
+	if not in_dungeon():
+		return
+	run.dungeon_states[run.dungeon_cave] = {"revealed": run.dungeon_revealed, "cleared": run.cleared_encounters,
+			"items": run.dropped_items.duplicate(), "cells": run.dropped_cells.duplicate()}
+	var stash: Dictionary = run.world_stash
+	run.cleared_encounters = stash.get("cleared", PackedInt32Array())
+	var items: Array[ItemData] = []
+	items.assign(stash.get("items", []))
+	var cells: Array[Vector2i] = []
+	cells.assign(stash.get("cells", []))
+	run.dropped_items = items
+	run.dropped_cells = cells
+	run.explore_cell = stash.get("cell", run.explore_cell)
+	run.dungeon_cave = Vector2i(-1, -1)
+	run.dungeon_revealed = PackedByteArray()
+	run.world_stash = {}
+	map = world_map
+	if change_scene:
+		get_tree().change_scene_to_file(EXPLORE_SCENE)
+
+
+## run을 되돌린 뒤 map을 run에 맞춘다 (던전 안에서 되돌렸으면 그 던전 맵).
+func _sync_map() -> void:
+	map = dungeon_map(run.dungeon_cave) if in_dungeon() else world_map
+
+
 # --- 숨은 몬스터와 탐색 전투 -------------------------------------------
 
 ## 이 칸에 숨어 있는 (아직 이기지 않은) 몬스터 무리의 번호. 없으면 -1.
@@ -442,6 +540,8 @@ func finish_battle(won: bool, hero_hp: Dictionary = {}, hero_max_hp: Dictionary 
 		if hp <= 0.0:
 			hp = floor_hp
 		run.hero_hp[hero] = hp
+	var boss_won: bool = won and in_dungeon() and run.battle_encounter >= 0 \
+			and run.battle_encounter == int(map.get_meta("boss_encounter", -1))
 	if won:
 		var rewards: Array[String] = []
 		var battle: BattleData = get_current_battle()
@@ -457,7 +557,12 @@ func finish_battle(won: bool, hero_hp: Dictionary = {}, hero_max_hp: Dictionary 
 			pending_notice = gone if pending_notice == "" else gone + " — " + pending_notice
 		elif run.battle_encounter >= 0:
 			run.cleared_encounters.append(run.battle_encounter)
+		if boss_won:
+			var cleared: String = "동굴의 주인을 쓰러뜨렸습니다"
+			pending_notice = cleared if pending_notice == "" else cleared + " — " + pending_notice
 	else:
+		if in_dungeon():
+			leave_dungeon(false)
 		# 지면 탐색을 떠난 성채로 돌아간다 (사용자 요청: 튜토리얼 성채에서 나왔으면 튜토리얼 성채, 최후의 성채면 최후의 성채).
 		run.fog_clears = 0
 		run.explore_cell = home_wall()

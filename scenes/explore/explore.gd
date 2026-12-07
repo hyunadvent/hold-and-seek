@@ -220,6 +220,16 @@ func _step(direction: Vector2i, fresh: bool) -> bool:
 			_start_event(entity)
 		return false
 	var next: Vector2i = GameState.run.explore_cell + direction
+	if GameState.map.terrain_at(next) == ExploreMapData.Terrain.CAVE and GameState.is_revealed(next) and not _going_to_wall:
+		# 동굴 입구: 밖에서는 던전에 들어가고, 던전 안에서는 (입구 칸) 나간다.
+		if fresh:
+			_held_key = KEY_NONE
+			if GameState.in_dungeon():
+				GameState.pending_notice = "동굴에서 나왔습니다"
+				GameState.leave_dungeon()
+			else:
+				GameState.enter_dungeon(next)
+		return false
 	if GameState.map.is_blocked(next) and GameState.is_revealed(next):
 		# 지나갈 수 없는 곳: 그 칸으로 가지 않고 알린다.
 		if fresh:
@@ -264,7 +274,7 @@ func _start_event(entity: ExploreEntity) -> void:
 func _check_warning() -> void:
 	var run: RunData = GameState.run
 	var quest: QuestData = run.quest
-	if quest == null or quest.warning_dialogue == "" or run.warned or run.fog_clears > 0 or _is_busy():
+	if quest == null or quest.warning_dialogue == "" or run.warned or run.fog_clears > 0 or _is_busy() or GameState.in_dungeon():
 		return
 	run.warned = true
 	_warning_talk = true
@@ -314,7 +324,11 @@ func _show_quest_choice(quest: QuestData) -> void:
 func _on_action_pressed() -> void:
 	if _is_busy():
 		return
-	if GameState.run.quest != null:
+	if GameState.in_dungeon() and GameState.run.quest != null:
+		# 요청(성벽으로 가)은 원래 맵에서 한다: 먼저 동굴에서 나간다.
+		GameState.pending_notice = "동굴에서 나왔습니다"
+		GameState.leave_dungeon()
+	elif GameState.run.quest != null:
 		_start_quest()
 	else:
 		GameState.start_defense()
@@ -386,6 +400,9 @@ func _refresh() -> void:
 	var run: RunData = GameState.run
 	_round.text = "첫 탐색 (튜토리얼)" if run.round == 0 else "판 %d 탐색" % run.round
 	_clears.text = "남은 안개 걷기 %d회" % run.fog_clears
+	if GameState.in_dungeon():
+		_round.text = GameState.map.region_names[0]
+		_clears.text = "동굴 안 (안개 걷기를 쓰지 않음, 남은 %d회)" % run.fog_clears
 	# 탐색 전투에서 다친 영웅은 이름 뒤에 남은 체력 비율이 붙는다 (디펜스가 시작되면 회복).
 	_party.text = "일행: " + ", ".join(run.party.map(func(hero: HeroData) -> String:
 		var rate: float = GameState.get_hero_hp_rate(hero)
@@ -396,7 +413,7 @@ func _refresh() -> void:
 		# 저절로 걷는 동안(성벽으로 가는 중, 후퇴 중)에는 버튼을 숨긴다.
 		_action.hide()
 	elif run.quest != null:
-		_action.text = run.quest.action_label
+		_action.text = "동굴에서 나가기" if GameState.in_dungeon() else run.quest.action_label
 		_action.show()
 	elif run.round > 0:
 		_action.text = "디펜스로"
@@ -409,6 +426,8 @@ func _refresh() -> void:
 		_hint.text = _notice
 	elif _going_to_wall:
 		_hint.text = "성벽으로 가는 중..."
+	elif GameState.in_dungeon():
+		_hint.text = "동굴 안은 걸으면 밝혀집니다. 아래 동굴 입구 칸으로 가면 나갑니다"
 	elif run.fog_clears > 0:
 		_hint.text = "방향키·WASD(누르고 있으면 연속) 또는 옆 칸 클릭으로 이동, 마우스로 끌어 둘러보기. 노란 테두리 칸은 안개 걷기 1회"
 	else:
