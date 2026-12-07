@@ -458,8 +458,10 @@ func finish_battle(won: bool, hero_hp: Dictionary = {}, hero_max_hp: Dictionary 
 		elif run.battle_encounter >= 0:
 			run.cleared_encounters.append(run.battle_encounter)
 	else:
+		# 지면 탐색을 떠난 성채로 돌아간다 (사용자 요청: 튜토리얼 성채에서 나왔으면 튜토리얼 성채, 최후의 성채면 최후의 성채).
 		run.fog_clears = 0
-		run.explore_cell = run.battle_return_cell
+		run.explore_cell = home_wall()
+		_reveal_around(run.explore_cell)
 	run.battle_encounter = -1
 	run.battle_source = -1
 	get_tree().change_scene_to_file(EXPLORE_SCENE)
