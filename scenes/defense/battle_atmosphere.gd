@@ -48,11 +48,11 @@ func _ready() -> void:
 	for t: int in FortressArt.TORCH_X.size():
 		_fires.append(torch_point(t))
 	for p: Vector2 in FortressArt.brazier_points():
-		_fires.append(p - Vector2(0, 9))
+		_fires.append(p - Vector2(0, 13))
 	for p: Vector2 in SMOKE_SOURCES:
 		_smoke_sources.append([p, SmokeKind.FIELD])
 	for p: Vector2 in FortressArt.brazier_points():
-		_smoke_sources.append([p - Vector2(0, 11), SmokeKind.BRAZIER])
+		_smoke_sources.append([p - Vector2(0, 16), SmokeKind.BRAZIER])
 	for t: int in FortressArt.RUINED_UNLIT_TORCHES:
 		_smoke_sources.append([torch_point(t) + Vector2(0, -1), SmokeKind.TORCH_OUT])
 	for k: int in _smoke_sources.size():
