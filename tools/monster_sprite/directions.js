@@ -105,7 +105,7 @@ function mirrorCell(cell) {
 // ---------- 데몬 앞모습 ----------
 // 사용자가 그린 앞모습(2026-12-07, 받은 그림 demon_front_draft.png에서 도트를 뽑았다)을 그대로 쓴다:
 // 두 뿔, 노란 눈, 초록 목도리, 화면 왼쪽으로 가로로 든 큰 칼, 화면 오른쪽 팔.
-// 받은 그림은 점 하나가 4.44픽셀이다. 그린 크기 그대로 둔다 (가로 39칸, 높이 46칸. 오른쪽 모습은 21칸이라 옆모습을 키운다).
+// 받은 그림은 점 하나가 4.44픽셀이다. 처음에는 그린 크기(높이 46칸)로 두고 옆모습을 키웠으나, 지금은 반으로 줄인 그림을 쓰고 옆모습은 묶음 그림 그대로 둔다.
 // 동작은 이 그림을 부위로 나눠 움직인다 (부위: 몸, 칼, 오른팔, 왼다리, 오른다리. 그림자는 그대로).
 //  - 서기: 몸·칼·팔이 1칸 내려갔다 올라온다.
 //  - 걷기: 몸이 들썩이고, 왼다리 / 오른다리를 번갈아 1칸 든다. 칼은 몸과 함께 움직인다.
@@ -122,61 +122,42 @@ const DEMON_PAL = {
   W: [244, 237, 234, 255], X: [210, 206, 204, 255], Y: [177, 169, 166, 255],                                        // 베기 빛
   v: [83, 69, 69, 255],                                                                                             // 그림자
 };
-const DEMON_X = 26, DEMON_Y = 16; // 격자 첫 칸의 자리 (두 다리 가운데 x 50, 발 아래 윤곽 y 57)
+const DEMON_X = 39, DEMON_Y = 36; // 격자 첫 칸의 자리 (두 다리 가운데 x 50, 발 아래 윤곽 y 57)
+// 작은 데몬 (디펜스 요청 2026-12-07: 데몬이 너무 커 보인다. 오크 궁수와 비슷한 크기로).
+// 사용자가 그린 앞모습은 점 하나를 2x2칸으로 찍은 그림이라, 반으로 줄여 한 칸씩 다시 찍었다 (가로 20칸, 높이 24칸, 그림자 포함).
+// 생김새는 그대로 두고 눈은 1칸, 입은 가운데 1칸으로 줄였다. [임시]
 const DEMON_FRONT = [
-  '................aa..............aaaa...', // 16
-  '................aa..............aaaa...', // 17
-  '..............aaeeaa..........aaxbaa...', // 18
-  '..............aaeeaa..........aaxbaa...', // 19
-  '..............aaeeaa..........aaxbaa...', // 20
-  '..............aaeeaa..........aaxxaa...', // 21
-  '..............aaddaa.......aaabbxxaa...', // 22
-  '..............aaddaa.......aaabbbxaa...', // 23
-  '..............aaxxddaa..aaaddebbaa.....', // 24
-  '..............aabbddaa..aaaddebbaa.....', // 25
-  '................aaaaffaaffaexxaa.......', // 26
-  '................aaaaffaaffabbbaa.......', // 27
-  '................aaffggggfffaaaaa.......', // 28
-  '..............aaaaffgiiggffffaaaaa.....', // 29
-  '..............aabbaaaiiggaaafxddaa.....', // 30
-  '..............aaaajKKggggKKjffqaa......', // 31
-  '................aajKKggggKKjfjaa.......', // 32
-  '................aaffgggggggffa.........', // 33
-  '................aaffgffggfffwa.........', // 34
-  '.................aaagaaggaaaaa.........', // 35
-  '..................aaggggjaaaaa.........', // 36
-  '..................aaaggjaaaPPPa........', // 37
-  '................aanpaaaappPPGGpaa......', // 38
-  '................appGpaaaGGpGGppaa......', // 39
-  '...............aapppGGGGGppppGGGaa.....', // 40
-  '...............aaapppppppppapGGGnaba...', // 41
-  '..aaaaaa.......aqfaapGGGPaaaaaaaaaaha..', // 42
-  '..aarraa......aajfafaaaaafffafffaaaham.', // 43
-  '..aarrlaaaaaaaaaaaaaaaaaaagfaagggaahha.', // 44
-  '..aattrrronnnnnnnnnnnnnnnagfaahhgaahha.', // 45
-  '..aattrrrnnnnnnnnnnnnnnnnaaaaahhaaaaga.', // 46
-  '..aattttlrrrrnnnnnnnrrrrnaqqqahhaqqaga.', // 47
-  '...attttrrrrrnnnnnnnrrrroaaaaaaaaaaaaa.', // 48
-  '....aatttttrrrrrrrrrrrrraafffjaafhfqaa.', // 49
-  '......aaaattttttrrrrrrrraagggjjafffaa..', // 50
-  '......aaaattttttrrrrrrrraagggffajjaa...', // 51
-  '..........aaaaaaaaaaaaaaaajffffaaa.....', // 52
-  '..........aaaaaaaaaaaaaaaoaqfffa.......', // 53
-  '...............vaffaavvvvvvajffa.......', // 54
-  '..............vaaffavvvvvvvvaffjav.....', // 55
-  '............vvvaffjavvvvvvvvafhhavv....', // 56
-  '...........vvvvaaaaavvvvvvvvaaaaavvv...', // 57
-  '...........vvvvvvvvvvvvvvvvvvvvvvvvv...', // 58
-  '............vvvvvvvvvvvvvvvvvvvvvvvv...', // 59
-  '..............vvvvvvvvvvvvvvvvvvvv.....', // 60
-  '................vvvvvvvvvvvvvv.........', // 61
+  '........a.......aa..', // 36
+  '.......aea.....axa..', // 37
+  '.......aea.....axa..', // 38
+  '.......ada....abxa..', // 39
+  '.......axdaaaadba...', // 40
+  '........aafafbxa....', // 41
+  '.......aafiigffaa...', // 42
+  '.......abafiggfda...', // 43
+  '........ajKggKfa....', // 44
+  '........afggqfa.....', // 45
+  '.........afgja......', // 46
+  '........apppPPGpaa..', // 47
+  '.......apGGGGppGGha.', // 48
+  '.aaa...aqapGGGpaghha', // 49
+  '.arraaaaaaaaafgaghha', // 50
+  '.atrrnnnnnnnnqgaghha', // 51
+  '..attrrnnnrrrafagqqa', // 52
+  '...aatttrrrrafaaaaa.', // 53
+  '.....aaaaaaaajffa...', // 54
+  '.......affaaaffa....', // 55
+  '.......affavafha....', // 56
+  '.....vvaaaavaaaavv..', // 57
+  '......vvvvvvvvvvv...', // 58
+  '........vvvvvvv.....', // 59
 ];
-// 부위: 칼은 칼날(28~37줄, 24칸까지)과 칼끝(26~37줄, 8칸까지). 오른팔은 25~36줄 33칸부터. 다리는 38줄부터.
+// 부위: 칼은 칼날(14~18줄, 12칸까지)과 칼끝(13~18줄, 4칸까지). 오른팔은 13~17줄 16칸부터. 다리는 19줄부터.
 function demonPart(r, c) {
-  if ((r >= 28 && r <= 37 && c <= 24) || (r >= 26 && r <= 37 && c <= 8)) return 'sword';
-  if (r >= 25 && r <= 36 && c >= 33) return 'armR';
-  if (r >= 38 && c <= 22) return 'legL';
-  if (r >= 38) return 'legR';
+  if ((r >= 14 && r <= 18 && c <= 12) || (r >= 13 && r <= 18 && c <= 4)) return 'sword';
+  if ((r >= 13 && r <= 17 && c >= 16) || (r === 12 && c >= 17)) return 'armR';
+  if (r >= 19 && c <= 10) return 'legL';
+  if (r >= 19) return 'legR';
   return 'body';
 }
 // 그림자: 받은 그림의 그림자 칸에, 다리에 가린 곳(그림자 줄의 왼끝~오른끝)을 채운다.
@@ -189,9 +170,9 @@ const DEMON_SHADOW = (() => {
   });
   return cells;
 })();
-// 칼에 가려 그림에 없는 몸통 (칼을 들어 올리면 보인다): 칼날 뒤 15~24칸, 28~37줄. [임시] 받은 그림에 없는 곳이라 몸 색으로 메운다.
+// 칼에 가려 그림에 없는 몸통 (칼을 들어 올리면 보인다): 칼날 뒤 7~12칸, 14~18줄. [임시] 받은 그림에 없는 곳이라 몸 색으로 메운다.
 function demonHidden(put, dy) {
-  for (let y = 28; y <= 37; y++) for (let x = 15; x <= 24; x++) put(x, y + dy, x === 15 || y === 37 ? 'a' : y >= 34 ? 'f' : 'g');
+  for (let y = 14; y <= 18; y++) for (let x = 7; x <= 12; x++) put(x, y + dy, x === 7 || y === 18 ? 'a' : y >= 17 ? 'f' : 'g');
 }
 // off: 부위별로 내려가는 칸 수 (음수는 위로)
 function demonFront(off, slash) {
@@ -199,7 +180,7 @@ function demonFront(off, slash) {
   const put = (x, y, ch) => { const X = DEMON_X + x, Y = DEMON_Y + y; if (X >= 0 && Y >= 0 && X < C && Y < C) g[Y][X] = ch; };
   for (const [x, y] of DEMON_SHADOW) put(x, y, 'v');
   // 몸이 올라가도 다리와 몸 사이가 비지 않게, 다리 바로 위 몸 줄을 제자리에 한 번 깐다.
-  DEMON_FRONT.forEach((r, y) => { if (y >= 35 && y < 38) [...r].forEach((ch, x) => { if (ch !== '.' && ch !== 'v' && demonPart(y, x) === 'body') put(x, y, ch); }); });
+  DEMON_FRONT.forEach((r, y) => { if (y >= 17 && y < 19) [...r].forEach((ch, x) => { if (ch !== '.' && ch !== 'v' && demonPart(y, x) === 'body') put(x, y, ch); }); });
   const dyOf = (v) => (Array.isArray(v) ? v[1] : v || 0), dxOf = (v) => (Array.isArray(v) ? v[0] : 0);
   if (off.sword === null || dyOf(off.sword) !== dyOf(off.body) || dxOf(off.sword)) demonHidden(put, dyOf(off.body));
   for (const part of ['legL', 'legR', 'body', 'armR', 'sword']) {
@@ -210,57 +191,51 @@ function demonFront(off, slash) {
     }));
   }
   if (typeof slash === 'function') slash(put);
-  else if (slash) slash.forEach((r, i) => { const x0 = Math.floor((39 - r.length) / 2) - 4; [...r].forEach((ch, j) => { if (ch !== '.') put(x0 + j, 39 + i, ch); }); });
   return g;
 }
-const DEMON_SLASH = [
-  ['WX..................................XW', '.WWX..............................XWW.', '..XWWWWXXXXXXXXXXXXXXXXXXXXXXXXXWWWWX..', '....XXWWWWWWWWWWWWWWWWWWWWWWWWWWXX....', '.........YYYYYYYYYYYYYYYYYYYY.........'],
-  ['X.................................X', '.XXX...........................XXX.', '....XXXXYYYYYYYYYYYYYYYYYYYXXXX....'],
-  ['.Y...............................Y.', '....YYYY.....................YYYY..'],
-];
-// 정면 찌르기 칼: 손잡이(x 23, y 27)에서 아래(보는 쪽)로 뻗은 칼. 몸 앞을 가린다. 보는 쪽을 향하니 칼날이 짧고 넓게 보인다.
+// 정면 찌르기 칼: 손잡이(x 12, y 13)에서 아래(보는 쪽)로 뻗은 칼. 몸 앞을 가린다. 보는 쪽을 향하니 칼날이 짧고 넓게 보인다.
 // len 칼날 길이, hw 칼날 반너비, flash 칼끝 빛 (0 없음, 1 작게, 2 크게)
 function demonThrust(len, hw0, flash) {
   return (put) => {
-    const cx = 23, y0 = 27;
+    const cx = 12, y0 = 13;
     const S = blank(); const sp = (x, y, ch) => { if (y >= 0 && y < C && x >= 0 && x < C) S[y][x] = ch; };
-    sp(cx, y0, 'q'); sp(cx, y0 + 1, 'q');                                       // 손잡이
-    for (let x = cx - hw0 - 2; x <= cx + hw0 + 2; x++) sp(x, y0 + 2, Math.abs(x - cx) >= hw0 + 1 ? 'n' : 'o'); // 날밑
+    sp(cx, y0, 'q');                                                             // 손잡이
+    for (let x = cx - hw0 - 1; x <= cx + hw0 + 1; x++) sp(x, y0 + 1, Math.abs(x - cx) >= hw0 + 1 ? 'n' : 'o'); // 날밑
     for (let i = 0; i < len; i++) {                                              // 칼날: 가운데 밝고 가장자리 어둡다
-      const y = y0 + 3 + i, hw = Math.min(hw0, len - 1 - i);
-      for (let x = cx - hw; x <= cx + hw; x++) { const d = x - cx; sp(x, y, d === 0 || d === -1 ? 't' : d < 0 && d >= -hw + 1 ? 'r' : d === hw ? 'n' : 'l'); }
+      const y = y0 + 2 + i, hw = Math.min(hw0, len - 1 - i);
+      for (let x = cx - hw; x <= cx + hw; x++) { const d = x - cx; sp(x, y, d === 0 ? 't' : d < 0 ? 'r' : 'l'); }
     }
     // 윤곽을 두르고 그림에 얹는다
     const add = [];
     for (let y = 1; y < C - 1; y++) for (let x = 1; x < C - 1; x++) if (S[y][x] === '.' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => S[y + b][x + a] !== '.')) add.push([x, y]);
     for (const [x, y] of add) S[y][x] = 'a';
     for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) if (S[y][x] !== '.') put(x, y, S[y][x]);
-    const tip = y0 + 3 + len;
-    if (flash >= 1) { put(cx, tip, 'W'); for (const [a, b] of [[1, 0], [-1, 0], [0, 1]]) put(cx + a, tip + b, 'X'); }
+    const tip = y0 + 2 + len;
+    if (flash >= 1) { put(cx, tip, 'W'); put(cx, tip + 1, 'X'); }
     if (flash >= 2) {
-      for (const [a, b, ch] of [[2, 0, 'X'], [-2, 0, 'X'], [0, 2, 'X'], [3, 0, 'Y'], [-3, 0, 'Y'], [0, 3, 'Y'], [2, 2, 'Y'], [-2, 2, 'Y'], [2, -2, 'Y'], [-2, -2, 'Y']]) put(cx + a, tip + b, ch);
-      for (const x of [cx - 6, cx + 6]) for (let y = tip - 6; y <= tip - 3; y++) put(x, y, 'Y'); // 내지르는 빠르기 줄
+      for (const [a, b, ch] of [[1, 0, 'X'], [-1, 0, 'X'], [2, 0, 'Y'], [-2, 0, 'Y'], [0, 2, 'Y'], [1, 1, 'Y'], [-1, 1, 'Y']]) put(cx + a, tip + b, ch);
+      for (const x of [cx - 4, cx + 4]) for (let y = tip - 3; y <= tip - 2; y++) put(x, y, 'Y'); // 내지르는 빠르기 줄
     }
   };
 }
 function demonFrames() {
   const all = (d, extra = {}) => ({ body: d, sword: d, armR: d, ...extra });
   const idle = [0, 0, 1, 1, 0, 0].map((d) => demonFront(all(d)));
-  const walk = [[0, ''], [-1, 'A'], [0, ''], [1, ''], [0, ''], [-1, 'B'], [0, ''], [1, '']].map(([d, s]) => demonFront(all(d,
+  const walk = [[0, ''], [-1, 'A'], [0, ''], [0, ''], [0, ''], [-1, 'B'], [0, ''], [0, '']].map(([d, s]) => demonFront(all(d,
     s === 'A' ? { legL: -1 } : s === 'B' ? { legR: -1 } : {})));
   const attack = [
     demonFront(all(0)),
-    demonFront(all(-1, { sword: [3, -2], armR: -1 })),          // 칼을 몸 쪽으로 당긴다
-    demonFront(all(-1, { sword: [5, -3], armR: -2 })),
-    demonFront(all(1, { sword: null }), demonThrust(9, 3, 1)),       // 찌른다: 칼끝이 앞으로
-    demonFront(all(1, { sword: null }), demonThrust(13, 4, 2)),       // 가장 깊이, 칼끝 빛이 터진다
-    demonFront(all(0, { sword: null }), demonThrust(7, 2, 0)),       // 칼을 거둔다
+    demonFront(all(0, { sword: [1, -1], armR: -1 })),           // 칼을 몸 쪽으로 당긴다
+    demonFront(all(-1, { sword: [2, -2], armR: -1 })),
+    demonFront(all(0, { sword: null }), demonThrust(4, 1, 1)),        // 찌른다: 칼끝이 앞으로
+    demonFront(all(1, { sword: null }), demonThrust(6, 2, 2)),        // 가장 깊이, 칼끝 빛이 터진다
+    demonFront(all(0, { sword: null }), demonThrust(3, 1, 0)),        // 칼을 거둔다
     demonFront(all(0)),
   ];
   const death = breakFrames({
-    art: DEMON_FRONT, shadow: DEMON_SHADOW, X: DEMON_X, Y: DEMON_Y, ground: 41, cx: 24, cy: 24,
-    seeds: [[17, 4], [33, 4], [20, 12], [29, 12], [24, 18], [20, 24], [29, 24], [5, 31], [17, 32], [35, 31], [29, 35], [17, 39], [30, 39]],
-    shine: 'a', lift: 0.2, puddle: ['j', 'f'], keep: 'rtlnxbdeK', bits: ['f', 'j'], bitsY: [8, 28], center: [24],
+    art: DEMON_FRONT, shadow: DEMON_SHADOW, X: DEMON_X, Y: DEMON_Y, ground: 21, cx: 12, cy: 12,
+    seeds: [[8, 2], [16, 2], [10, 6], [14, 6], [12, 9], [10, 12], [14, 12], [2, 15], [8, 16], [17, 15], [14, 17], [8, 19], [15, 19]],
+    shine: 'a', lift: 0.2, puddle: ['j', 'f'], keep: 'rtlnxbdeK', bits: ['f', 'j'], bitsY: [4, 14], center: [12],
   });
   return { Idle: idle, Walk: walk, Attack01: attack, Death: death };
 }
@@ -782,7 +757,7 @@ function orcTone(cell) {
 
 // ---------- 만들기 ----------
 const MONSTERS = {
-  'Demon_A': { pal: DEMON_PAL, front: demonFrames, side: [2.1, 50, 59, 50, 58] }, // 옆모습: 발 아래 윤곽(y 58)의 아래 끝을 y 58에 두고 2.1배 → 높이 46칸 (앞모습과 같다)
+  'Demon_A': { pal: DEMON_PAL, front: demonFrames }, // 옆모습: 묶음 그림 그대로 (높이 18칸 남짓. 작은 앞모습과 비슷하다)
   // 묶음 그림이 아닌 몬스터: right로 오른쪽 모습도 만들고, out 폴더(assets/monsters/<이름>/)에 바로 쓴다. 방향 없는 그림(탐색 전투용)은 오른쪽과 같다.
   'Fortress_Boss': { pal: BOSS_PAL, front: bossFrontFrames, right: bossRightFrames, out: path.join(__dirname, '..', '..', 'assets', 'monsters', 'fortress_boss') },
   'Blood Monster_A': { pal: BLOOD_PAL, front: bloodFrames, side: [5 / 3, 50, 57, 50, 58] }, // 옆모습: 그림자 윗줄(y 57)을 y 58에 두고 5/3배 → 발 y 57, 높이 30칸 (앞모습과 같다)
