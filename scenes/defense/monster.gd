@@ -73,6 +73,10 @@ var _hp: float = 0.0
 var _incoming_damage: float = 0.0
 var _attack_timer: float = 0.0
 var _lunge_left: float = 0.0
+## 맞은 뒤 흰빛으로 번쩍이고 1px 밀려 보이는 남은 시간 (사용자 요청 "실제 전장", 그림만. 자리는 그대로).
+var _hit_flash: float = 0.0
+const HIT_FLASH_TIME: float = 0.07
+const HIT_FLASH_COLOR: Color = Color(3.0, 3.0, 3.0, 1.0)
 ## 놓인 장애물(판)들.
 var _obstacles: ObstacleLayer
 ## 판에 막혀 옆으로 돌아가는 방향. -1 왼쪽, 1 오른쪽, 0은 막히지 않음.
@@ -140,6 +144,9 @@ func take_damage(damage: float, element: Element.Type, was_reserved: bool) -> fl
 	# 속성 배율을 먼저 곱하고 방어력을 뺀다. 방어력이 더 커도 최소 피해는 Units.MIN_DAMAGE.
 	var dealt: float = Units.apply_defense(damage * Element.damage_rate(element, _data.element, _same_element_rate), _data.defense)
 	_hp -= dealt
+	if dealt > 0.0:
+		_hit_flash = HIT_FLASH_TIME
+		queue_redraw()
 	if _hp <= 0.0:
 		died.emit(self)
 		_die()
@@ -167,6 +174,9 @@ func _process(delta: float) -> void:
 	if _death_anim != &"":
 		_update_death(delta)
 		return
+	if _hit_flash > 0.0:
+		_hit_flash -= delta
+		queue_redraw()
 	_update_forest_cover(delta)
 	_update_sprite_anim(delta)
 	_update_slam()
@@ -225,6 +235,7 @@ func _process(delta: float) -> void:
 			attacked_hero.emit(_taunt_hero, _data.attack_damage)
 		else:
 			attacked.emit(_data.attack_damage)
+			_shake_battlefield(false)
 		queue_redraw()
 	elif _lunge_left > 0.0:
 		_lunge_left -= delta
@@ -390,7 +401,7 @@ func _draw() -> void:
 	if _data.sprite_frames != null:
 		# 그림이 있는 몬스터 (그림 안에 발밑 그림자가 있다).
 		var fly: int = FLY_HEIGHT if _data.movement == MonsterData.Movement.FLYING else 0
-		_draw_defense_sprite(Vector2(0, lunge - fly))
+		_draw_defense_sprite(Vector2(0, lunge - fly - (1 if _hit_flash > 0.0 else 0)))
 		top = _sprite_head_y(lunge - fly)
 		_draw_boss_hp(top)
 		if _taunt_hero >= 0:
@@ -399,7 +410,7 @@ func _draw() -> void:
 	if flying:
 		# 비행 몬스터: 몸을 띄워 그린다 (그림자는 위에서 발밑에 그렸다).
 		top -= FLY_HEIGHT
-	draw_rect(Rect2(left, top, size, size), _data.color)
+	draw_rect(Rect2(left, top - (1 if _hit_flash > 0.0 else 0), size, size), _data.color.lightened(0.7) if _hit_flash > 0.0 else _data.color)
 	_draw_boss_hp(top)
 	# 아래(성벽 쪽)를 보는 눈.
 	@warning_ignore("integer_division")
@@ -434,6 +445,19 @@ func _update_sprite_anim(delta: float) -> void:
 ## 죽음: 쓰러짐 그림이 있으면 (앞으로 오다 죽으면 death_front, 옆으로 가다 죽으면 death_left/right) 그 자리에서 다 보여 준 뒤 지운다.
 ## 디펜스는 died를 받으면 몬스터 목록에서 뺀다. 그래서 쓰러지는 동안은 아무도 노리지 않고, 맞지 않고(체력 0), 길도 막지 않는다.
 ## 쓰러짐 그림이 없으면 바로 지운다.
+## 화면 흔들림 (디펜스만, 사용자 요청 "실제 전장"): 성벽을 때리면 작게, 보스 내려치기는 크게.
+func _shake_battlefield(slam: bool) -> void:
+	if not play_death:
+		return
+	var field: Battlefield = BattleFx.find_battlefield(self)
+	if field == null:
+		return
+	if slam:
+		field.shake(Battlefield.SHAKE_SLAM_PX, Battlefield.SHAKE_SLAM_TIME)
+	else:
+		field.shake_wall_hit()
+
+
 ## 쓰러졌는지 (쓰러지는 그림을 보이는 중이거나 이미 죽었다).
 func is_dying() -> bool:
 	return _hp <= 0.0 or _death_anim != &""
@@ -505,7 +529,8 @@ func _draw_defense_sprite(feet: Vector2) -> void:
 	if texture == null:
 		return
 	var s: float = _data.sprite_scale
-	draw_texture_rect(texture, Rect2((feet - _data.sprite_origin * s).round(), texture.get_size() * s), false)
+	draw_texture_rect(texture, Rect2((feet - _data.sprite_origin * s).round(), texture.get_size() * s), false,
+			HIT_FLASH_COLOR if _hit_flash > 0.0 else Color.WHITE)
 
 
 ## 발밑 그림자 가로 반지름: 그림이 있으면 앞모습 서기 첫 칸의 보이는 폭으로, 없으면 몸 크기로 정한다 (종류마다 한 번 잰다).
@@ -592,6 +617,7 @@ func _update_slam() -> void:
 ## 때리던 판이 있으면 그 판에 기본 공격 피해를 준다.
 func _slam_hit(radius: float) -> void:
 	var feet: Vector2 = position
+	_shake_battlefield(true)
 	for i: int in _squad.count():
 		if not _squad.is_alive(i):
 			continue

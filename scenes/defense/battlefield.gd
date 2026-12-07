@@ -122,9 +122,49 @@ var _arrow_dir: Array[Vector2] = []
 var _arrow_age: Array[float] = []
 
 
+## 화면 흔들림 (사용자 요청 "실제 전장", 4-2의 7번, [임시]): 게임 화면(SubViewport)의 그리기 위치를 정수 px로 흔든다.
+## 성벽이 맞으면 1px 0.08초 (0.5초에 한 번까지: 몬스터가 많으면 계속 흔들리므로), 보스 내려치기는 3px 0.25초.
+const SHAKE_WALL_PX: int = 1
+const SHAKE_WALL_TIME: float = 0.08
+const SHAKE_WALL_COOLDOWN: float = 0.5
+const SHAKE_SLAM_PX: int = 3
+const SHAKE_SLAM_TIME: float = 0.25
+var _shake_px: int = 0
+var _shake_left: float = 0.0
+var _shake_cooldown: float = 0.0
+
+
 func _ready() -> void:
 	BattleGrade.attach(self)
 	add_child(BattleAtmosphere.new())
+
+
+## 성벽이 맞았다 (몬스터 기본 공격). 자주 오므로 잠깐 쉬었다가만 흔든다.
+func shake_wall_hit() -> void:
+	if _shake_cooldown > 0.0:
+		return
+	_shake_cooldown = SHAKE_WALL_COOLDOWN
+	shake(SHAKE_WALL_PX, SHAKE_WALL_TIME)
+
+
+func shake(px: int, time: float) -> void:
+	if px >= _shake_px or _shake_left <= 0.0:
+		_shake_px = px
+		_shake_left = maxf(_shake_left, time)
+
+
+func _update_shake(delta: float) -> void:
+	_shake_cooldown = maxf(_shake_cooldown - delta, 0.0)
+	var viewport: Viewport = get_viewport()
+	if viewport == null or not (viewport is SubViewport):
+		return
+	if _shake_left > 0.0:
+		_shake_left -= delta
+		var offset: Vector2 = Vector2(randi_range(-_shake_px, _shake_px), randi_range(-_shake_px, _shake_px))
+		if _shake_left <= 0.0:
+			offset = Vector2.ZERO
+			_shake_px = 0
+		viewport.canvas_transform = Transform2D(0.0, offset)
 
 
 func add_blood(feet: Vector2, count: int = 1) -> void:
@@ -377,6 +417,7 @@ func is_hero_away(i: int) -> bool:
 func _process(delta: float) -> void:
 	_time += delta
 	_update_scars(delta)
+	_update_shake(delta)
 	for i: int in _hero_count:
 		if not _hero_alive[i]:
 			continue
