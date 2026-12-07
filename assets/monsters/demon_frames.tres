@@ -1,17 +1,21 @@
-[gd_resource type="SpriteFrames" load_steps=97 format=3]
+[gd_resource type="SpriteFrames" load_steps=120 format=3]
 
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A with shadows/Demon_A_Idle.png" id="1_idle"]
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A directions/Demon_A_Idle_right.png" id="2_idle_right"]
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A directions/Demon_A_Idle_left.png" id="3_idle_left"]
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A directions/Demon_A_Idle_front.png" id="4_idle_front"]
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A with shadows/Demon_A_Walk.png" id="5_walk"]
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A directions/Demon_A_Walk_right.png" id="6_walk_right"]
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A directions/Demon_A_Walk_left.png" id="7_walk_left"]
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A directions/Demon_A_Walk_front.png" id="8_walk_front"]
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A with shadows/Demon_A_Attack01.png" id="9_attack"]
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A directions/Demon_A_Attack01_right.png" id="10_attack_right"]
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A directions/Demon_A_Attack01_left.png" id="11_attack_left"]
-[ext_resource type="Texture2D" path="res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)/Demon_A/Demon_A directions/Demon_A_Attack01_front.png" id="12_attack_front"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Idle.png" id="1_idle"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Idle_right.png" id="2_idle_right"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Idle_left.png" id="3_idle_left"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Idle_front.png" id="4_idle_front"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Walk.png" id="5_walk"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Walk_right.png" id="6_walk_right"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Walk_left.png" id="7_walk_left"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Walk_front.png" id="8_walk_front"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Attack01.png" id="9_attack"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Attack01_right.png" id="10_attack_right"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Attack01_left.png" id="11_attack_left"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Attack01_front.png" id="12_attack_front"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Death.png" id="13_death"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Death_right.png" id="14_death_right"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Death_left.png" id="15_death_left"]
+[ext_resource type="Texture2D" path="res://assets/monsters/demon/Demon_A_Death_front.png" id="16_death_front"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1"]
 atlas = ExtResource("1_idle")
@@ -349,6 +353,82 @@ region = Rect2(500, 0, 100, 100)
 atlas = ExtResource("12_attack_front")
 region = Rect2(600, 0, 100, 100)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_85"]
+atlas = ExtResource("13_death")
+region = Rect2(0, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_86"]
+atlas = ExtResource("13_death")
+region = Rect2(100, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_87"]
+atlas = ExtResource("13_death")
+region = Rect2(200, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_88"]
+atlas = ExtResource("13_death")
+region = Rect2(300, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_89"]
+atlas = ExtResource("14_death_right")
+region = Rect2(0, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_90"]
+atlas = ExtResource("14_death_right")
+region = Rect2(100, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_91"]
+atlas = ExtResource("14_death_right")
+region = Rect2(200, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_92"]
+atlas = ExtResource("14_death_right")
+region = Rect2(300, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_93"]
+atlas = ExtResource("15_death_left")
+region = Rect2(0, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_94"]
+atlas = ExtResource("15_death_left")
+region = Rect2(100, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_95"]
+atlas = ExtResource("15_death_left")
+region = Rect2(200, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_96"]
+atlas = ExtResource("15_death_left")
+region = Rect2(300, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_97"]
+atlas = ExtResource("16_death_front")
+region = Rect2(0, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_98"]
+atlas = ExtResource("16_death_front")
+region = Rect2(100, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_99"]
+atlas = ExtResource("16_death_front")
+region = Rect2(200, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_100"]
+atlas = ExtResource("16_death_front")
+region = Rect2(300, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_101"]
+atlas = ExtResource("16_death_front")
+region = Rect2(400, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_102"]
+atlas = ExtResource("16_death_front")
+region = Rect2(500, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_103"]
+atlas = ExtResource("16_death_front")
+region = Rect2(600, 0, 100, 100)
+
 [resource]
 animations = [{
 "frames": [{
@@ -662,4 +742,81 @@ animations = [{
 "loop": false,
 "name": &"attack_front",
 "speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_85")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_86")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_87")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_88")
+}],
+"loop": false,
+"name": &"death",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_89")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_90")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_91")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_92")
+}],
+"loop": false,
+"name": &"death_right",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_93")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_94")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_95")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_96")
+}],
+"loop": false,
+"name": &"death_left",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_97")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_98")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_99")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_100")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_101")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_102")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_103")
+}],
+"loop": false,
+"name": &"death_front",
+"speed": 10.0
 }]

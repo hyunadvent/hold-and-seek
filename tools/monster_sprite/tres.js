@@ -3,7 +3,7 @@
 // 묶음 그림은 칸 100x100, 오른쪽을 보는 옆모습 한 방향뿐이다. 애니메이션 이름은 idle, walk, attack.
 // 묶음 폴더 전체는 저장소에 넣지 않는다. 게임에서 쓰는 몬스터(local: true)는 쓰는 그림만 assets/monsters/<이름>/에 복사해
 // 커밋한다 (사용자 결정 2026-12-07, 스킬 아이콘과 같은 방식). 새로 받은 저장소에서도 몬스터가 보이게 하려는 것이다.
-// 복사본을 다시 만들려면 묶음 폴더가 있어야 한다 (orc_archer.js, directions.js를 먼저 돌린다). local이 아닌 몬스터(데몬)는 묶음 자리를 가리킨다.
+// 복사본을 다시 만들려면 묶음 폴더가 있어야 한다 (orc_archer.js, directions.js를 먼저 돌린다). local이 아닌 몬스터는 묶음 자리를 가리킨다.
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const P1 = 'res://assets/Tiny RPG Character Asset Pack 01 v2.0 -Free Soldier&Orc/Characters(100x100 split)';
@@ -15,7 +15,7 @@ const C = 100;
 const MONSTERS = {
   orc: { local: true, dir: `${P1}/Orc/Orc with shadows`, base: 'Orc', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 6, 12, false] } },
   soldier: { local: true, dir: `${P1}/Soldier/Orc face with shadows`, base: 'Soldier', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack03', 9, 14, false] } }, // 활 쏘기. 얼굴을 오크로 바꾼 그림 (orc_archer.js로 먼저 만든다)
-  demon: { dir: `${P2}/Demon_A/Demon_A with shadows`, dirs: `${P2}/Demon_A/Demon_A directions`, base: 'Demon_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 7, 12, false] } },
+  demon: { local: true, dir: `${P2}/Demon_A/Demon_A with shadows`, dirs: `${P2}/Demon_A/Demon_A directions`, base: 'Demon_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 7, 12, false], death: ['Death', 4, 10, false] } }, // death_front는 부서지는 7칸 (directions.js)
   blood_monster: { local: true, dir: `${P2}/Blood Monster_A/Blood Monster_A with shadows`, dirs: `${P2}/Blood Monster_A/Blood Monster_A directions`, base: 'Blood Monster_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 8, 12, false], death: ['Death', 4, 10, false] } }, // death_front는 부서지는 7칸 (directions.js)
 };
 const OUT = path.join(ROOT, 'assets', 'monsters');
