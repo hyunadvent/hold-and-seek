@@ -64,6 +64,7 @@ func _initialize() -> void:
 	_make_places()
 	_build_astar()
 	_make_roads()
+	_make_network()
 	_write_terrain(ProjectSettings.globalize_path(args["out"]))
 	_write_tres(ProjectSettings.globalize_path(args["tres"]), ProjectSettings.globalize_path(args["tres-out"]))
 	for line: String in log_lines:
@@ -131,6 +132,7 @@ func _write_tres(path_in: String, path_out: String) -> void:
 		push_error("후퇴 길에 멈추는 칸이 새 후퇴 길 위에 없습니다")
 	text = _replace_line(text, "retreat_waypoints", "Array[Vector2i]([%s])" % _cells_text(waypoints))
 	text = _replace_line(text, "retreat_dropoffs", "Array[Vector2i]([%s])" % _cells_text(dropoffs))
+	text = _add_to_tres(text)
 	if crlf:
 		text = text.replace("
 ", "
@@ -239,7 +241,7 @@ func paint_blob(center: Vector2i, rx: float, ry: float, t: int, only_on: Array[i
 
 
 ## 바위 덩이 아래 가장자리 칸 하나를 동굴 입구로 (아래 칸이 트이고 좌우가 바위인 칸 중 near에 가장 가까운 것). 앞 칸을 돌려준다.
-func carve_cave(box: Rect2i, near: Vector2i) -> Vector2i:
+func carve_cave(box: Rect2i, near: Vector2i, quiet: bool = false) -> Vector2i:
 	var best: Vector2i = Vector2i(-1, -1)
 	var best_d: float = INF
 	for y: int in range(box.position.y, box.end.y + 1):
@@ -254,7 +256,8 @@ func carve_cave(box: Rect2i, near: Vector2i) -> Vector2i:
 				best_d = d
 				best = c
 	if best.x < 0:
-		push_error("동굴 자리를 못 찾았습니다: %s" % box)
+		if not quiet:
+			push_error("동굴 자리를 못 찾았습니다: %s" % box)
 		return Vector2i(-1, -1)
 	put(best, T.CAVE)
 	return best + Vector2i.DOWN
@@ -769,3 +772,321 @@ func _paved_end(box: Rect2i, dir: Vector2i) -> Vector2i:
 				best_v = x * dir.x + y * dir.y
 				best = Vector2i(x, y)
 	return best
+
+
+# ================= 6. 촘촘한 길 그물 (사용자 요청: 탐색 한 번에 가는 범위 안에 길이 여럿, 길마다 만날 것) =================
+## 탐색 한 번은 안개 걷기 30회쯤이다 (스테이지 1 뒤 AFTER_STAGE1_FOG_CLEARS). 그래서 최후의 성채 둘레는 6칸마다,
+## 멀어질수록 성기게(15칸까지) 볼거리 자리를 고르고, 성채·큰 길에서부터 가지 치듯 길로 잇는다.
+## 가지가 많이 달린 줄기는 큰 길, 끝 가지는 샛길이다. 자리마다 만날 것 [임시]:
+##   monster(숨은 무리), item(놓인 아이템), hidden(나무에 가린 빈터, 안에 아이템이나 무리. 가는 샛길은 앞에서 끊긴다),
+##   dungeon(작은 바위 언덕의 동굴 입구), landmark(못·야영지·무너진 집), hero(영웅을 놓을 빈 숨은 빈터. 영웅은 사용자가 정한다).
+
+const HOME: Vector2i = Vector2i(104, 440)
+const CITY_CENTER: Vector2 = Vector2(155, 222)
+const CITY_RADIUS: Vector2 = Vector2(48, 42)
+## 거리(최후의 성채에서 칸)에 따른 숨은 무리 전투. [임시]
+const BATTLE_BANDS: Array = [
+	[40.0, ["10_slime_pack", "10_slime_pack", "13_goblin_pack"]],
+	[80.0, ["10_slime_pack", "13_goblin_pack", "14_goblin_archers"]],
+	[140.0, ["13_goblin_pack", "14_goblin_archers", "15_big_slime"]],
+	[9999.0, ["14_goblin_archers", "15_big_slime", "16_ogre_band"]],
+]
+## 거리에 따른 아이템 [임시] (멀수록 좋은 것).
+const ITEM_BANDS: Array = [
+	[60.0, ["old_dagger", "wooden_shield", "leather_armor", "short_bow", "apprentice_staff", "apprentice_longsword", "leather_shield"]],
+	[150.0, ["leather_armor", "leather_shield", "chain_armor", "mana_ring", "swift_ring", "short_bow", "apprentice_longsword"]],
+	[9999.0, ["chain_armor", "mana_ring", "swift_ring", "focus_necklace", "guardian_necklace"]],
+]
+
+## 새로 놓는 숨은 무리 [범위, 전투 ext id] / 아이템 [칸, 이름] / 영웅 자리
+var new_encounters: Array = []
+var new_items: Array = []
+var hero_slots: Array[Vector2i] = []
+## 볼거리 자리: {cell, target(길이 닿는 칸), kind, group(0 헬그림, 1 그 밖), d}
+var pois: Array[Dictionary] = []
+
+
+func _spacing(c: Vector2i) -> float:
+	return clampf(6.0 + (Vector2(c - HOME).length() - 20.0) * 0.06, 6.0, 15.0)
+
+
+func _in_city(c: Vector2i) -> bool:
+	var d: Vector2 = (Vector2(c) - CITY_CENTER) / CITY_RADIUS
+	return d.length() < 1.0
+
+
+func _pick_band(bands: Array, d: float, salt: int, c: Vector2i) -> String:
+	for band: Array in bands:
+		if d < band[0]:
+			var list: Array = band[1]
+			return list[int(hash01(c.x, c.y, salt) * list.size()) % list.size()]
+	return ""
+
+
+func _make_network() -> void:
+	# --- 자리 고르기 (해시 순서로 훑으며 둘레 간격 안에 다른 자리가 없으면 고른다) ---
+	var taken: Array[Vector2] = []
+	for name: String in spots:
+		taken.append(Vector2(spots[name]))
+	for encounter: ExploreEncounter in map.encounters:
+		taken.append(Vector2(encounter.area.get_center()))
+	for entity: ExploreEntity in map.entities:
+		taken.append(Vector2(entity.cell))
+	for cell: Vector2i in map.placed_item_cells:
+		taken.append(Vector2(cell))
+	var candidates: Array[Vector2i] = []
+	for y: int in range(3, h - 3, 2):
+		for x: int in range(3, w - 3, 2):
+			candidates.append(Vector2i(x, y))
+	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return hash01(a.x, a.y, 201) < hash01(b.x, b.y, 201))
+	var tutorial: Rect2i = Rect2i(50, 146, 50, 46)
+	var last_wall_area: Rect2i = Rect2i(map.last_wall.x - 8, map.last_wall.y - 12, 32, 20)
+	var forbid: Dictionary = {}
+	for y: int in h:
+		for x: int in w:
+			if map._fortress_notice(Vector2i(x, y)) != "":
+				for dy: int in range(-4, 5):
+					for dx: int in range(-4, 5):
+						forbid[Vector2i(x + dx, y + dy)] = true
+	for c: Vector2i in candidates:
+		if blocked(c) or forbid.has(c) or tutorial.has_point(c) or last_wall_area.has_point(c) or _in_city(c):
+			continue
+		if [T.ROAD, T.PAVED, T.BRIDGE, T.TRAIL].has(at(c)):
+			continue
+		var open: int = 0
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+			if not blocked(c + d):
+				open += 1
+		if open < 7:
+			continue
+		var s: float = _spacing(c)
+		var ok: bool = true
+		for t: Vector2 in taken:
+			if t.distance_squared_to(Vector2(c)) < s * s:
+				ok = false
+				break
+		if not ok:
+			continue
+		taken.append(Vector2(c))
+		var d_home: float = Vector2(c - HOME).length()
+		var roll: float = hash01(c.x, c.y, 202)
+		var kind: String
+		if d_home < 45.0:
+			kind = "monster" if roll < 0.28 else ("item" if roll < 0.56 else ("hidden" if roll < 0.78 else ("dungeon" if roll < 0.88 else "landmark")))
+		else:
+			kind = "monster" if roll < 0.36 else ("item" if roll < 0.50 else ("hidden" if roll < 0.70 else ("dungeon" if roll < 0.85 else "landmark")))
+		pois.append({"cell": c, "kind": kind, "group": 0 if map.region_at(c) == 0 else 1, "d": d_home})
+	# 영웅 자리: 숨은 빈터 중 거리마다 하나씩 [임시]
+	for limit: float in [30.0, 60.0, 100.0, 150.0, 220.0, 300.0]:
+		for poi: Dictionary in pois:
+			if poi["kind"] == "hidden" and poi["d"] < limit and poi["d"] > limit - 40.0:
+				poi["kind"] = "hero"
+				break
+	# --- 자리 만들기 ---
+	var counts: Dictionary = {}
+	for poi: Dictionary in pois:
+		_make_poi(poi)
+		counts[poi["kind"]] = counts.get(poi["kind"], 0) + 1
+	log_lines.append("볼거리 자리 %d곳 %s" % [pois.size(), counts])
+	# 막힌 칸이 늘었으니 길찾기 판을 다시 만든다
+	_build_astar()
+	# --- 잇기 (헬그림과 그 밖을 따로: 붉은 강은 다리로만 건넌다) ---
+	var edges: Array = []
+	for group: int in 2:
+		edges.append_array(_connect_group(group))
+	# 가지 크기 순서로 칠한다 (큰 길 먼저)
+	edges.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["size"] > b["size"])
+	var big: int = 0
+	var small: int = 0
+	for edge: Dictionary in edges:
+		var route: PackedVector2Array = _smooth(_route(edge["from"], edge["to"]))
+		if route.is_empty():
+			continue
+		if edge["size"] >= 5:
+			_paint_road(route, T.PAVED if edge["group"] == 0 else T.ROAD, 0.55 if edge["group"] == 0 else 0.8)
+			big += 1
+		else:
+			_paint_trail(route, edge["fade"])
+			small += 1
+	log_lines.append("길 그물: 큰 길 %d갈래, 샛길 %d갈래, 새 숨은 무리 %d, 새 아이템 %d, 영웅 자리 %s" % [big, small, new_encounters.size(), new_items.size(), hero_slots])
+
+
+func _make_poi(poi: Dictionary) -> void:
+	var c: Vector2i = poi["cell"]
+	var d: float = poi["d"]
+	var salt: int = c.x * 13 + c.y * 7
+	var hell: bool = poi["group"] == 0
+	poi["target"] = c
+	match poi["kind"]:
+		"monster":
+			var size: Vector2i = Vector2i(3, 3) if d < 80.0 else Vector2i(4, 3)
+			new_encounters.append([Rect2i(c - size / 2, size), _pick_band(BATTLE_BANDS, d, 203, c)])
+		"item":
+			new_items.append([c, _pick_band(ITEM_BANDS, d, 204, c)])
+		"hidden", "hero":
+			var looks: Array[String] = ["shrine", "camp", "cairn", "spring"]
+			var look: String = looks[salt % looks.size()]
+			if hell and look == "spring":
+				look = "camp"
+			poi["target"] = _hidden_place(c, 2.6, look if poi["kind"] == "hidden" else "camp")
+			if poi["kind"] == "hero":
+				hero_slots.append(nearest_open(c + Vector2i(1, 1)))
+			elif hash01(c.x, c.y, 205) < 0.55:
+				new_items.append([nearest_open(c + Vector2i(1, 1)), _pick_band(ITEM_BANDS, d + 30.0, 206, c)])
+			else:
+				new_encounters.append([Rect2i(c + Vector2i(-1, 1), Vector2i(3, 2)), _pick_band(BATTLE_BANDS, d + 20.0, 207, c)])
+		"dungeon":
+			paint_blob(c + Vector2i(0, -2), 3.4, 2.4, T.ROCK, TRAIL_ON, salt, 0.25)
+			var front: Vector2i = carve_cave(Rect2i(c.x - 5, c.y - 6, 11, 8), c + Vector2i(0, -1), true)
+			poi["target"] = front if front.x >= 0 else nearest_open(c)
+		"landmark":
+			if hell:
+				paint_blob(c, 1.8, 1.4, T.SCORCHED, TRAIL_ON, salt, 0.2)
+				put(c + Vector2i(2, 0), T.DEBRIS)
+				put(c + Vector2i(-1, 1), T.DEBRIS)
+			elif hash01(c.x, c.y, 208) < 0.6:
+				paint_blob(c + Vector2i(0, -1), 2.4, 1.6, T.LAKE, TRAIL_ON, salt, 0.2)
+				poi["target"] = nearest_open(c + Vector2i(0, 1))
+			else:
+				for dd: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(1, -1)]:
+					put(c + dd + Vector2i(0, -1), T.RUIN)
+				put(c + Vector2i(-1, 1), T.DEBRIS)
+				put(c + Vector2i(2, 1), T.DEBRIS)
+				poi["target"] = nearest_open(c + Vector2i(0, 1))
+	if blocked(poi["target"]):
+		poi["target"] = nearest_open(poi["target"])
+
+
+## 한 무리(헬그림 0 / 그 밖 1)의 자리를 프림 방식으로 잇는다: 이미 이어진 것(큰 길 칸, 앞서 이은 자리) 중 가장 가까운 곳에 붙인다.
+## 몇 곳은 가까운 다른 자리와도 이어 고리를 만든다. 반환: [{from, to, size, fade, group}]
+func _connect_group(group: int) -> Array:
+	var anchors: Array[Vector2i] = []
+	for y: int in range(0, h, 4):
+		for x: int in range(0, w, 4):
+			for k: int in 16:
+				var c: Vector2i = Vector2i(x + k % 4, y + k / 4)
+				if c.x >= w or c.y >= h:
+					continue
+				if [T.ROAD, T.PAVED].has(at(c)) and (map.region_at(c) == 0) == (group == 0) and not _in_city(c) and not blocked(c):
+					anchors.append(c)
+					break
+	var members: Array[int] = []
+	for i: int in pois.size():
+		if pois[i]["group"] == group:
+			members.append(i)
+	var best_d: Dictionary = {}
+	var best_from: Dictionary = {}
+	for i: int in members:
+		var t: Vector2i = pois[i]["target"]
+		best_d[i] = INF
+		best_from[i] = [-1, t]
+		for a: Vector2i in anchors:
+			var dd: float = Vector2(a - t).length_squared()
+			if dd < best_d[i]:
+				best_d[i] = dd
+				best_from[i] = [-1, a]
+	var parent: Dictionary = {}
+	var order: Array[int] = []
+	var pending: Array[int] = members.duplicate()
+	while not pending.is_empty():
+		var pick: int = pending[0]
+		for i: int in pending:
+			if best_d[i] < best_d[pick]:
+				pick = i
+		pending.erase(pick)
+		order.append(pick)
+		parent[pick] = best_from[pick]
+		var pt: Vector2i = pois[pick]["target"]
+		for i: int in pending:
+			var dd: float = Vector2(pois[i]["target"] - pt).length_squared()
+			if dd < best_d[i]:
+				best_d[i] = dd
+				best_from[i] = [pick, pt]
+	var size: Dictionary = {}
+	for i: int in order:
+		size[i] = 1
+	for k: int in range(order.size() - 1, -1, -1):
+		var i: int = order[k]
+		var p: int = parent[i][0]
+		if p >= 0:
+			size[p] += size[i]
+	var edges: Array = []
+	for i: int in order:
+		var leaf_hidden: bool = size[i] == 1 and (pois[i]["kind"] == "hidden" or pois[i]["kind"] == "hero")
+		edges.append({"from": parent[i][1], "to": pois[i]["target"], "size": size[i], "fade": 6 if leaf_hidden else 0, "group": group})
+	# 고리: 다섯에 하나꼴로 가장 가까운 다른 자리(부모·자식이 아닌)와 잇는다
+	for i: int in order:
+		if hash01(i, group, 209) > 0.2 or pois[i]["kind"] == "hidden" or pois[i]["kind"] == "hero":
+			continue
+		var t: Vector2i = pois[i]["target"]
+		var near: int = -1
+		var near_d: float = INF
+		for j: int in members:
+			if j == i or parent[i][0] == j or parent[j][0] == i or pois[j]["kind"] == "hidden" or pois[j]["kind"] == "hero":
+				continue
+			var dd: float = Vector2(pois[j]["target"] - t).length()
+			if dd < near_d:
+				near_d = dd
+				near = j
+		if near >= 0 and near_d < _spacing(t) * 1.8:
+			edges.append({"from": t, "to": pois[near]["target"], "size": 1, "fade": 0, "group": group})
+	return edges
+
+
+## 새 숨은 무리·아이템을 tres 글에 넣는다.
+func _add_to_tres(text: String) -> String:
+	var item_ids: Dictionary = {"lich_staff": "11_lich_staff"}
+	var next_id: int = 30
+	var ext_lines: String = ""
+	for item: Array in new_items:
+		var name: String = item[1]
+		if item_ids.has(name):
+			continue
+		var path: String = "res://data/items/%s.tres" % name
+		var key: String = "path=\"%s\" id=\"" % path
+		var found: int = text.find(key)
+		if found >= 0:
+			var start: int = found + key.length()
+			item_ids[name] = text.substr(start, text.find("\"", start) - start)
+			continue
+		item_ids[name] = "%d_item_%s" % [next_id, name]
+		next_id += 1
+		ext_lines += "[ext_resource type=\"Resource\" path=\"%s\" id=\"%s\"]\n" % [path, item_ids[name]]
+	var last_ext: int = text.rfind("[ext_resource")
+	var after_ext: int = text.find("\n", last_ext) + 1
+	text = text.substr(0, after_ext) + ext_lines + text.substr(after_ext)
+	var subs: String = ""
+	var refs: PackedStringArray = PackedStringArray()
+	for i: int in new_encounters.size():
+		var rect: Rect2i = new_encounters[i][0]
+		var id: String = "Encounter_road_%d" % (i + 1)
+		subs += "[sub_resource type=\"Resource\" id=\"%s\"]\nscript = ExtResource(\"6_encounter\")\narea = Rect2i(%d, %d, %d, %d)\nbattle = ExtResource(\"%s\")\n\n" % [id, rect.position.x, rect.position.y, rect.size.x, rect.size.y, new_encounters[i][1]]
+		refs.append("SubResource(\"%s\")" % id)
+	var res_at: int = text.find("\n[resource]")
+	text = text.substr(0, res_at + 1) + subs + text.substr(res_at + 1)
+	text = _append_array(text, "encounters", ", ".join(refs))
+	var item_refs: PackedStringArray = PackedStringArray()
+	var cells: Array[Vector2i] = []
+	for item: Array in new_items:
+		item_refs.append("ExtResource(\"%s\")" % item_ids[item[1]])
+		cells.append(item[0])
+	text = _append_array(text, "placed_items", ", ".join(item_refs))
+	text = _append_array(text, "placed_item_cells", _cells_text(cells))
+	var steps: int = text.count("[ext_resource") + text.count("[sub_resource") + 1
+	var ls: int = text.find("load_steps=")
+	var ls_end: int = text.find(" ", ls)
+	text = text.substr(0, ls) + "load_steps=%d" % steps + text.substr(ls_end)
+	return text
+
+
+## "key = Type([...])" 줄의 배열 끝에 붙인다.
+func _append_array(text: String, key: String, more: String) -> String:
+	if more == "":
+		return text
+	var start: int = text.find("\n" + key + " = ")
+	var end: int = text.find("\n", start + 1)
+	var line: String = text.substr(start, end - start)
+	var close: int = line.rfind("])")
+	var inner_empty: bool = line.substr(close - 1, 1) == "["
+	line = line.substr(0, close) + ("" if inner_empty else ", ") + more + line.substr(close)
+	return text.substr(0, start) + line + text.substr(end)

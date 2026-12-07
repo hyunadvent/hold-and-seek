@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ExploreMapData" load_steps=22 format=3]
+[gd_resource type="Resource" script_class="ExploreMapData" load_steps=195 format=3]
 
 [ext_resource type="Script" path="res://scripts/explore_map_data.gd" id="1_map"]
 [ext_resource type="Script" path="res://scripts/explore_entity.gd" id="2_entity"]
@@ -17,6 +17,18 @@
 [ext_resource type="Resource" path="res://data/battle/explore_big_slime_pack.tres" id="15_big_slime"]
 [ext_resource type="Resource" path="res://data/battle/explore_ogre_band.tres" id="16_ogre_band"]
 [ext_resource type="Texture2D" path="res://data/explore/prologue_terrain.png" id="17_terrain"]
+[ext_resource type="Resource" path="res://data/items/apprentice_longsword.tres" id="30_item_apprentice_longsword"]
+[ext_resource type="Resource" path="res://data/items/swift_ring.tres" id="31_item_swift_ring"]
+[ext_resource type="Resource" path="res://data/items/guardian_necklace.tres" id="32_item_guardian_necklace"]
+[ext_resource type="Resource" path="res://data/items/focus_necklace.tres" id="33_item_focus_necklace"]
+[ext_resource type="Resource" path="res://data/items/mana_ring.tres" id="34_item_mana_ring"]
+[ext_resource type="Resource" path="res://data/items/chain_armor.tres" id="35_item_chain_armor"]
+[ext_resource type="Resource" path="res://data/items/leather_armor.tres" id="36_item_leather_armor"]
+[ext_resource type="Resource" path="res://data/items/leather_shield.tres" id="37_item_leather_shield"]
+[ext_resource type="Resource" path="res://data/items/old_dagger.tres" id="38_item_old_dagger"]
+[ext_resource type="Resource" path="res://data/items/short_bow.tres" id="39_item_short_bow"]
+[ext_resource type="Resource" path="res://data/items/apprentice_staff.tres" id="40_item_apprentice_staff"]
+[ext_resource type="Resource" path="res://data/items/wooden_shield.tres" id="41_item_wooden_shield"]
 
 [sub_resource type="Resource" id="Entity_merlin"]
 script = ExtResource("2_entity")
@@ -105,6 +117,761 @@ script = ExtResource("6_encounter")
 area = Rect2i(118, 420, 6, 4)
 battle = ExtResource("16_ogre_band")
 
+[sub_resource type="Resource" id="Encounter_road_1"]
+script = ExtResource("6_encounter")
+area = Rect2i(79, 118, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_2"]
+script = ExtResource("6_encounter")
+area = Rect2i(208, 234, 3, 2)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_3"]
+script = ExtResource("6_encounter")
+area = Rect2i(94, 376, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_4"]
+script = ExtResource("6_encounter")
+area = Rect2i(113, 180, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_5"]
+script = ExtResource("6_encounter")
+area = Rect2i(37, 332, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_6"]
+script = ExtResource("6_encounter")
+area = Rect2i(3, 362, 4, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_7"]
+script = ExtResource("6_encounter")
+area = Rect2i(13, 404, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_8"]
+script = ExtResource("6_encounter")
+area = Rect2i(88, 364, 3, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_9"]
+script = ExtResource("6_encounter")
+area = Rect2i(137, 38, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_10"]
+script = ExtResource("6_encounter")
+area = Rect2i(173, 2, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_11"]
+script = ExtResource("6_encounter")
+area = Rect2i(188, 98, 3, 2)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_12"]
+script = ExtResource("6_encounter")
+area = Rect2i(107, 4, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_13"]
+script = ExtResource("6_encounter")
+area = Rect2i(163, 372, 4, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_14"]
+script = ExtResource("6_encounter")
+area = Rect2i(135, 88, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_15"]
+script = ExtResource("6_encounter")
+area = Rect2i(21, 256, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_16"]
+script = ExtResource("6_encounter")
+area = Rect2i(9, 340, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_17"]
+script = ExtResource("6_encounter")
+area = Rect2i(210, 406, 3, 2)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_18"]
+script = ExtResource("6_encounter")
+area = Rect2i(209, 418, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_19"]
+script = ExtResource("6_encounter")
+area = Rect2i(89, 70, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_20"]
+script = ExtResource("6_encounter")
+area = Rect2i(35, 198, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_21"]
+script = ExtResource("6_encounter")
+area = Rect2i(85, 134, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_22"]
+script = ExtResource("6_encounter")
+area = Rect2i(51, 196, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_23"]
+script = ExtResource("6_encounter")
+area = Rect2i(201, 376, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_24"]
+script = ExtResource("6_encounter")
+area = Rect2i(152, 290, 3, 2)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_25"]
+script = ExtResource("6_encounter")
+area = Rect2i(151, 60, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_26"]
+script = ExtResource("6_encounter")
+area = Rect2i(126, 430, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_27"]
+script = ExtResource("6_encounter")
+area = Rect2i(17, 360, 4, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_28"]
+script = ExtResource("6_encounter")
+area = Rect2i(63, 280, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_29"]
+script = ExtResource("6_encounter")
+area = Rect2i(81, 212, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_30"]
+script = ExtResource("6_encounter")
+area = Rect2i(195, 440, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_31"]
+script = ExtResource("6_encounter")
+area = Rect2i(178, 332, 3, 2)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_32"]
+script = ExtResource("6_encounter")
+area = Rect2i(25, 396, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_33"]
+script = ExtResource("6_encounter")
+area = Rect2i(100, 414, 3, 2)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_34"]
+script = ExtResource("6_encounter")
+area = Rect2i(41, 156, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_35"]
+script = ExtResource("6_encounter")
+area = Rect2i(108, 384, 3, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_36"]
+script = ExtResource("6_encounter")
+area = Rect2i(132, 372, 3, 2)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_37"]
+script = ExtResource("6_encounter")
+area = Rect2i(10, 220, 3, 2)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_38"]
+script = ExtResource("6_encounter")
+area = Rect2i(153, 266, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_39"]
+script = ExtResource("6_encounter")
+area = Rect2i(13, 76, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_40"]
+script = ExtResource("6_encounter")
+area = Rect2i(161, 304, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_41"]
+script = ExtResource("6_encounter")
+area = Rect2i(189, 54, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_42"]
+script = ExtResource("6_encounter")
+area = Rect2i(165, 322, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_43"]
+script = ExtResource("6_encounter")
+area = Rect2i(124, 300, 3, 2)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_44"]
+script = ExtResource("6_encounter")
+area = Rect2i(1, 42, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_45"]
+script = ExtResource("6_encounter")
+area = Rect2i(32, 426, 3, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_46"]
+script = ExtResource("6_encounter")
+area = Rect2i(5, 418, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_47"]
+script = ExtResource("6_encounter")
+area = Rect2i(69, 234, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_48"]
+script = ExtResource("6_encounter")
+area = Rect2i(17, 116, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_49"]
+script = ExtResource("6_encounter")
+area = Rect2i(38, 348, 3, 2)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_50"]
+script = ExtResource("6_encounter")
+area = Rect2i(157, 158, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_51"]
+script = ExtResource("6_encounter")
+area = Rect2i(169, 48, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_52"]
+script = ExtResource("6_encounter")
+area = Rect2i(38, 294, 3, 2)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_53"]
+script = ExtResource("6_encounter")
+area = Rect2i(81, 30, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_54"]
+script = ExtResource("6_encounter")
+area = Rect2i(57, 112, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_55"]
+script = ExtResource("6_encounter")
+area = Rect2i(144, 398, 3, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_56"]
+script = ExtResource("6_encounter")
+area = Rect2i(171, 260, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_57"]
+script = ExtResource("6_encounter")
+area = Rect2i(162, 414, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_58"]
+script = ExtResource("6_encounter")
+area = Rect2i(157, 8, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_59"]
+script = ExtResource("6_encounter")
+area = Rect2i(89, 54, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_60"]
+script = ExtResource("6_encounter")
+area = Rect2i(213, 328, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_61"]
+script = ExtResource("6_encounter")
+area = Rect2i(94, 390, 3, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_62"]
+script = ExtResource("6_encounter")
+area = Rect2i(121, 138, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_63"]
+script = ExtResource("6_encounter")
+area = Rect2i(148, 432, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_64"]
+script = ExtResource("6_encounter")
+area = Rect2i(66, 14, 3, 2)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_65"]
+script = ExtResource("6_encounter")
+area = Rect2i(68, 444, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_66"]
+script = ExtResource("6_encounter")
+area = Rect2i(9, 152, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_67"]
+script = ExtResource("6_encounter")
+area = Rect2i(123, 274, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_68"]
+script = ExtResource("6_encounter")
+area = Rect2i(3, 198, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_69"]
+script = ExtResource("6_encounter")
+area = Rect2i(173, 364, 4, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_70"]
+script = ExtResource("6_encounter")
+area = Rect2i(137, 134, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_71"]
+script = ExtResource("6_encounter")
+area = Rect2i(3, 320, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_72"]
+script = ExtResource("6_encounter")
+area = Rect2i(41, 266, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_73"]
+script = ExtResource("6_encounter")
+area = Rect2i(181, 20, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_74"]
+script = ExtResource("6_encounter")
+area = Rect2i(41, 218, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_75"]
+script = ExtResource("6_encounter")
+area = Rect2i(76, 364, 3, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_76"]
+script = ExtResource("6_encounter")
+area = Rect2i(180, 424, 3, 2)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_77"]
+script = ExtResource("6_encounter")
+area = Rect2i(76, 396, 3, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_78"]
+script = ExtResource("6_encounter")
+area = Rect2i(126, 394, 3, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_79"]
+script = ExtResource("6_encounter")
+area = Rect2i(125, 334, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_80"]
+script = ExtResource("6_encounter")
+area = Rect2i(204, 172, 3, 2)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_81"]
+script = ExtResource("6_encounter")
+area = Rect2i(207, 250, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_82"]
+script = ExtResource("6_encounter")
+area = Rect2i(120, 372, 3, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_83"]
+script = ExtResource("6_encounter")
+area = Rect2i(84, 398, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_84"]
+script = ExtResource("6_encounter")
+area = Rect2i(33, 18, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_85"]
+script = ExtResource("6_encounter")
+area = Rect2i(134, 444, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_86"]
+script = ExtResource("6_encounter")
+area = Rect2i(23, 92, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_87"]
+script = ExtResource("6_encounter")
+area = Rect2i(211, 306, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_88"]
+script = ExtResource("6_encounter")
+area = Rect2i(201, 4, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_89"]
+script = ExtResource("6_encounter")
+area = Rect2i(146, 330, 3, 2)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_90"]
+script = ExtResource("6_encounter")
+area = Rect2i(56, 428, 3, 2)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_91"]
+script = ExtResource("6_encounter")
+area = Rect2i(66, 418, 3, 2)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_92"]
+script = ExtResource("6_encounter")
+area = Rect2i(124, 414, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_93"]
+script = ExtResource("6_encounter")
+area = Rect2i(19, 194, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_94"]
+script = ExtResource("6_encounter")
+area = Rect2i(94, 426, 3, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_95"]
+script = ExtResource("6_encounter")
+area = Rect2i(125, 10, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_96"]
+script = ExtResource("6_encounter")
+area = Rect2i(3, 124, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_97"]
+script = ExtResource("6_encounter")
+area = Rect2i(58, 82, 3, 2)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_98"]
+script = ExtResource("6_encounter")
+area = Rect2i(50, 6, 3, 2)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_99"]
+script = ExtResource("6_encounter")
+area = Rect2i(66, 402, 3, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_100"]
+script = ExtResource("6_encounter")
+area = Rect2i(6, 268, 3, 2)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_101"]
+script = ExtResource("6_encounter")
+area = Rect2i(42, 182, 3, 2)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_102"]
+script = ExtResource("6_encounter")
+area = Rect2i(44, 430, 3, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_103"]
+script = ExtResource("6_encounter")
+area = Rect2i(119, 122, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_104"]
+script = ExtResource("6_encounter")
+area = Rect2i(27, 354, 4, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_105"]
+script = ExtResource("6_encounter")
+area = Rect2i(78, 354, 3, 2)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_106"]
+script = ExtResource("6_encounter")
+area = Rect2i(151, 368, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_107"]
+script = ExtResource("6_encounter")
+area = Rect2i(50, 416, 3, 2)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_108"]
+script = ExtResource("6_encounter")
+area = Rect2i(66, 426, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_109"]
+script = ExtResource("6_encounter")
+area = Rect2i(105, 44, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_110"]
+script = ExtResource("6_encounter")
+area = Rect2i(36, 444, 3, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_111"]
+script = ExtResource("6_encounter")
+area = Rect2i(139, 272, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_112"]
+script = ExtResource("6_encounter")
+area = Rect2i(115, 326, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_113"]
+script = ExtResource("6_encounter")
+area = Rect2i(84, 444, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_114"]
+script = ExtResource("6_encounter")
+area = Rect2i(80, 430, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_115"]
+script = ExtResource("6_encounter")
+area = Rect2i(3, 106, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_116"]
+script = ExtResource("6_encounter")
+area = Rect2i(78, 330, 3, 2)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_117"]
+script = ExtResource("6_encounter")
+area = Rect2i(175, 396, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_118"]
+script = ExtResource("6_encounter")
+area = Rect2i(167, 384, 4, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_119"]
+script = ExtResource("6_encounter")
+area = Rect2i(213, 384, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_120"]
+script = ExtResource("6_encounter")
+area = Rect2i(197, 416, 4, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_121"]
+script = ExtResource("6_encounter")
+area = Rect2i(86, 414, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_122"]
+script = ExtResource("6_encounter")
+area = Rect2i(85, 338, 4, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_123"]
+script = ExtResource("6_encounter")
+area = Rect2i(150, 176, 3, 2)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_124"]
+script = ExtResource("6_encounter")
+area = Rect2i(211, 116, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_125"]
+script = ExtResource("6_encounter")
+area = Rect2i(116, 416, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_126"]
+script = ExtResource("6_encounter")
+area = Rect2i(1, 66, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_127"]
+script = ExtResource("6_encounter")
+area = Rect2i(68, 388, 3, 2)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_128"]
+script = ExtResource("6_encounter")
+area = Rect2i(170, 442, 3, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_129"]
+script = ExtResource("6_encounter")
+area = Rect2i(136, 414, 3, 2)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_130"]
+script = ExtResource("6_encounter")
+area = Rect2i(54, 434, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_131"]
+script = ExtResource("6_encounter")
+area = Rect2i(161, 142, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_132"]
+script = ExtResource("6_encounter")
+area = Rect2i(94, 406, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_133"]
+script = ExtResource("6_encounter")
+area = Rect2i(116, 362, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_134"]
+script = ExtResource("6_encounter")
+area = Rect2i(86, 422, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_135"]
+script = ExtResource("6_encounter")
+area = Rect2i(102, 392, 3, 2)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_136"]
+script = ExtResource("6_encounter")
+area = Rect2i(49, 348, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_137"]
+script = ExtResource("6_encounter")
+area = Rect2i(58, 418, 3, 2)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_138"]
+script = ExtResource("6_encounter")
+area = Rect2i(108, 404, 3, 2)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_139"]
+script = ExtResource("6_encounter")
+area = Rect2i(118, 388, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_140"]
+script = ExtResource("6_encounter")
+area = Rect2i(69, 250, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_141"]
+script = ExtResource("6_encounter")
+area = Rect2i(154, 396, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_142"]
+script = ExtResource("6_encounter")
+area = Rect2i(202, 320, 3, 2)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_143"]
+script = ExtResource("6_encounter")
+area = Rect2i(152, 440, 3, 3)
+battle = ExtResource("13_goblin_pack")
+
+[sub_resource type="Resource" id="Encounter_road_144"]
+script = ExtResource("6_encounter")
+area = Rect2i(99, 352, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_145"]
+script = ExtResource("6_encounter")
+area = Rect2i(76, 422, 3, 3)
+battle = ExtResource("10_slime_pack")
+
+[sub_resource type="Resource" id="Encounter_road_146"]
+script = ExtResource("6_encounter")
+area = Rect2i(82, 374, 3, 2)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_147"]
+script = ExtResource("6_encounter")
+area = Rect2i(39, 96, 4, 3)
+battle = ExtResource("15_big_slime")
+
+[sub_resource type="Resource" id="Encounter_road_148"]
+script = ExtResource("6_encounter")
+area = Rect2i(9, 428, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_149"]
+script = ExtResource("6_encounter")
+area = Rect2i(47, 280, 4, 3)
+battle = ExtResource("14_goblin_archers")
+
+[sub_resource type="Resource" id="Encounter_road_150"]
+script = ExtResource("6_encounter")
+area = Rect2i(175, 306, 4, 3)
+battle = ExtResource("16_ogre_band")
+
+[sub_resource type="Resource" id="Encounter_road_151"]
+script = ExtResource("6_encounter")
+area = Rect2i(114, 424, 3, 2)
+battle = ExtResource("14_goblin_archers")
+
 [resource]
 script = ExtResource("1_map")
 width = 220
@@ -121,11 +888,11 @@ tutorial_fog_clears = 11
 first_wall = Vector2i(69, 174)
 last_wall = Vector2i(104, 444)
 first_wall_back = Vector2i(69, 176)
-retreat_waypoints = Array[Vector2i]([Vector2i(69, 176), Vector2i(69, 180), Vector2i(74, 183), Vector2i(75, 184), Vector2i(76, 185), Vector2i(77, 186), Vector2i(78, 187), Vector2i(79, 188), Vector2i(80, 189), Vector2i(81, 222), Vector2i(84, 272), Vector2i(85, 273), Vector2i(86, 274), Vector2i(87, 275), Vector2i(88, 276), Vector2i(89, 291), Vector2i(91, 339), Vector2i(92, 345), Vector2i(94, 360), Vector2i(95, 361), Vector2i(96, 368), Vector2i(97, 371), Vector2i(98, 393), Vector2i(99, 394), Vector2i(100, 395), Vector2i(101, 396), Vector2i(102, 402), Vector2i(103, 414), Vector2i(104, 444)])
+retreat_waypoints = Array[Vector2i]([Vector2i(69, 176), Vector2i(69, 180), Vector2i(74, 183), Vector2i(75, 184), Vector2i(76, 185), Vector2i(77, 186), Vector2i(78, 187), Vector2i(79, 188), Vector2i(80, 189), Vector2i(81, 222), Vector2i(84, 272), Vector2i(85, 273), Vector2i(86, 274), Vector2i(87, 275), Vector2i(88, 276), Vector2i(89, 291), Vector2i(91, 311), Vector2i(90, 329), Vector2i(91, 339), Vector2i(92, 345), Vector2i(94, 360), Vector2i(95, 361), Vector2i(96, 368), Vector2i(97, 371), Vector2i(98, 393), Vector2i(99, 394), Vector2i(100, 395), Vector2i(101, 396), Vector2i(102, 402), Vector2i(103, 411), Vector2i(104, 444)])
 retreat_stop = Vector2i(104, 430)
 travel_stop = Vector2i(69, 158)
 retreat_dropoffs = Array[Vector2i]([Vector2i(81, 220), Vector2i(84, 270), Vector2i(91, 330)])
 entities = Array[ExtResource("2_entity")]([SubResource("Entity_merlin"), SubResource("Entity_source_first"), SubResource("Entity_source_retreat"), SubResource("Entity_source_second"), SubResource("Entity_sign_east"), SubResource("Entity_sign_west")])
-encounters = Array[ExtResource("6_encounter")]([SubResource("Encounter_stage1_source"), SubResource("Encounter_west"), SubResource("Encounter_north"), SubResource("Encounter_east"), SubResource("Encounter_far_west"), SubResource("Encounter_far_east"), SubResource("Encounter_far_north"), SubResource("Encounter_north_east")])
-placed_items = Array[ExtResource("12_item_script")]([ExtResource("11_lich_staff")])
-placed_item_cells = Array[Vector2i]([Vector2i(86, 153)])
+encounters = Array[ExtResource("6_encounter")]([SubResource("Encounter_stage1_source"), SubResource("Encounter_west"), SubResource("Encounter_north"), SubResource("Encounter_east"), SubResource("Encounter_far_west"), SubResource("Encounter_far_east"), SubResource("Encounter_far_north"), SubResource("Encounter_north_east"), SubResource("Encounter_road_1"), SubResource("Encounter_road_2"), SubResource("Encounter_road_3"), SubResource("Encounter_road_4"), SubResource("Encounter_road_5"), SubResource("Encounter_road_6"), SubResource("Encounter_road_7"), SubResource("Encounter_road_8"), SubResource("Encounter_road_9"), SubResource("Encounter_road_10"), SubResource("Encounter_road_11"), SubResource("Encounter_road_12"), SubResource("Encounter_road_13"), SubResource("Encounter_road_14"), SubResource("Encounter_road_15"), SubResource("Encounter_road_16"), SubResource("Encounter_road_17"), SubResource("Encounter_road_18"), SubResource("Encounter_road_19"), SubResource("Encounter_road_20"), SubResource("Encounter_road_21"), SubResource("Encounter_road_22"), SubResource("Encounter_road_23"), SubResource("Encounter_road_24"), SubResource("Encounter_road_25"), SubResource("Encounter_road_26"), SubResource("Encounter_road_27"), SubResource("Encounter_road_28"), SubResource("Encounter_road_29"), SubResource("Encounter_road_30"), SubResource("Encounter_road_31"), SubResource("Encounter_road_32"), SubResource("Encounter_road_33"), SubResource("Encounter_road_34"), SubResource("Encounter_road_35"), SubResource("Encounter_road_36"), SubResource("Encounter_road_37"), SubResource("Encounter_road_38"), SubResource("Encounter_road_39"), SubResource("Encounter_road_40"), SubResource("Encounter_road_41"), SubResource("Encounter_road_42"), SubResource("Encounter_road_43"), SubResource("Encounter_road_44"), SubResource("Encounter_road_45"), SubResource("Encounter_road_46"), SubResource("Encounter_road_47"), SubResource("Encounter_road_48"), SubResource("Encounter_road_49"), SubResource("Encounter_road_50"), SubResource("Encounter_road_51"), SubResource("Encounter_road_52"), SubResource("Encounter_road_53"), SubResource("Encounter_road_54"), SubResource("Encounter_road_55"), SubResource("Encounter_road_56"), SubResource("Encounter_road_57"), SubResource("Encounter_road_58"), SubResource("Encounter_road_59"), SubResource("Encounter_road_60"), SubResource("Encounter_road_61"), SubResource("Encounter_road_62"), SubResource("Encounter_road_63"), SubResource("Encounter_road_64"), SubResource("Encounter_road_65"), SubResource("Encounter_road_66"), SubResource("Encounter_road_67"), SubResource("Encounter_road_68"), SubResource("Encounter_road_69"), SubResource("Encounter_road_70"), SubResource("Encounter_road_71"), SubResource("Encounter_road_72"), SubResource("Encounter_road_73"), SubResource("Encounter_road_74"), SubResource("Encounter_road_75"), SubResource("Encounter_road_76"), SubResource("Encounter_road_77"), SubResource("Encounter_road_78"), SubResource("Encounter_road_79"), SubResource("Encounter_road_80"), SubResource("Encounter_road_81"), SubResource("Encounter_road_82"), SubResource("Encounter_road_83"), SubResource("Encounter_road_84"), SubResource("Encounter_road_85"), SubResource("Encounter_road_86"), SubResource("Encounter_road_87"), SubResource("Encounter_road_88"), SubResource("Encounter_road_89"), SubResource("Encounter_road_90"), SubResource("Encounter_road_91"), SubResource("Encounter_road_92"), SubResource("Encounter_road_93"), SubResource("Encounter_road_94"), SubResource("Encounter_road_95"), SubResource("Encounter_road_96"), SubResource("Encounter_road_97"), SubResource("Encounter_road_98"), SubResource("Encounter_road_99"), SubResource("Encounter_road_100"), SubResource("Encounter_road_101"), SubResource("Encounter_road_102"), SubResource("Encounter_road_103"), SubResource("Encounter_road_104"), SubResource("Encounter_road_105"), SubResource("Encounter_road_106"), SubResource("Encounter_road_107"), SubResource("Encounter_road_108"), SubResource("Encounter_road_109"), SubResource("Encounter_road_110"), SubResource("Encounter_road_111"), SubResource("Encounter_road_112"), SubResource("Encounter_road_113"), SubResource("Encounter_road_114"), SubResource("Encounter_road_115"), SubResource("Encounter_road_116"), SubResource("Encounter_road_117"), SubResource("Encounter_road_118"), SubResource("Encounter_road_119"), SubResource("Encounter_road_120"), SubResource("Encounter_road_121"), SubResource("Encounter_road_122"), SubResource("Encounter_road_123"), SubResource("Encounter_road_124"), SubResource("Encounter_road_125"), SubResource("Encounter_road_126"), SubResource("Encounter_road_127"), SubResource("Encounter_road_128"), SubResource("Encounter_road_129"), SubResource("Encounter_road_130"), SubResource("Encounter_road_131"), SubResource("Encounter_road_132"), SubResource("Encounter_road_133"), SubResource("Encounter_road_134"), SubResource("Encounter_road_135"), SubResource("Encounter_road_136"), SubResource("Encounter_road_137"), SubResource("Encounter_road_138"), SubResource("Encounter_road_139"), SubResource("Encounter_road_140"), SubResource("Encounter_road_141"), SubResource("Encounter_road_142"), SubResource("Encounter_road_143"), SubResource("Encounter_road_144"), SubResource("Encounter_road_145"), SubResource("Encounter_road_146"), SubResource("Encounter_road_147"), SubResource("Encounter_road_148"), SubResource("Encounter_road_149"), SubResource("Encounter_road_150"), SubResource("Encounter_road_151")])
+placed_items = Array[ExtResource("12_item_script")]([ExtResource("11_lich_staff"), ExtResource("30_item_apprentice_longsword"), ExtResource("31_item_swift_ring"), ExtResource("32_item_guardian_necklace"), ExtResource("33_item_focus_necklace"), ExtResource("32_item_guardian_necklace"), ExtResource("31_item_swift_ring"), ExtResource("34_item_mana_ring"), ExtResource("35_item_chain_armor"), ExtResource("30_item_apprentice_longsword"), ExtResource("34_item_mana_ring"), ExtResource("31_item_swift_ring"), ExtResource("35_item_chain_armor"), ExtResource("31_item_swift_ring"), ExtResource("33_item_focus_necklace"), ExtResource("35_item_chain_armor"), ExtResource("31_item_swift_ring"), ExtResource("33_item_focus_necklace"), ExtResource("36_item_leather_armor"), ExtResource("33_item_focus_necklace"), ExtResource("32_item_guardian_necklace"), ExtResource("31_item_swift_ring"), ExtResource("36_item_leather_armor"), ExtResource("35_item_chain_armor"), ExtResource("37_item_leather_shield"), ExtResource("35_item_chain_armor"), ExtResource("34_item_mana_ring"), ExtResource("35_item_chain_armor"), ExtResource("34_item_mana_ring"), ExtResource("34_item_mana_ring"), ExtResource("30_item_apprentice_longsword"), ExtResource("37_item_leather_shield"), ExtResource("35_item_chain_armor"), ExtResource("36_item_leather_armor"), ExtResource("32_item_guardian_necklace"), ExtResource("38_item_old_dagger"), ExtResource("39_item_short_bow"), ExtResource("31_item_swift_ring"), ExtResource("36_item_leather_armor"), ExtResource("34_item_mana_ring"), ExtResource("35_item_chain_armor"), ExtResource("40_item_apprentice_staff"), ExtResource("31_item_swift_ring"), ExtResource("35_item_chain_armor"), ExtResource("35_item_chain_armor"), ExtResource("41_item_wooden_shield"), ExtResource("31_item_swift_ring"), ExtResource("40_item_apprentice_staff"), ExtResource("35_item_chain_armor"), ExtResource("36_item_leather_armor"), ExtResource("34_item_mana_ring"), ExtResource("34_item_mana_ring"), ExtResource("35_item_chain_armor"), ExtResource("33_item_focus_necklace"), ExtResource("31_item_swift_ring"), ExtResource("32_item_guardian_necklace"), ExtResource("34_item_mana_ring"), ExtResource("34_item_mana_ring"), ExtResource("31_item_swift_ring"), ExtResource("36_item_leather_armor"), ExtResource("32_item_guardian_necklace"), ExtResource("41_item_wooden_shield"), ExtResource("37_item_leather_shield"), ExtResource("34_item_mana_ring"), ExtResource("40_item_apprentice_staff"), ExtResource("35_item_chain_armor"), ExtResource("32_item_guardian_necklace"), ExtResource("32_item_guardian_necklace"), ExtResource("35_item_chain_armor"), ExtResource("32_item_guardian_necklace"), ExtResource("34_item_mana_ring"), ExtResource("31_item_swift_ring"), ExtResource("33_item_focus_necklace"), ExtResource("36_item_leather_armor"), ExtResource("41_item_wooden_shield"), ExtResource("37_item_leather_shield"), ExtResource("35_item_chain_armor"), ExtResource("31_item_swift_ring"), ExtResource("37_item_leather_shield"), ExtResource("36_item_leather_armor"), ExtResource("37_item_leather_shield"), ExtResource("31_item_swift_ring"), ExtResource("33_item_focus_necklace"), ExtResource("32_item_guardian_necklace"), ExtResource("39_item_short_bow"), ExtResource("34_item_mana_ring"), ExtResource("38_item_old_dagger"), ExtResource("40_item_apprentice_staff"), ExtResource("33_item_focus_necklace"), ExtResource("33_item_focus_necklace"), ExtResource("33_item_focus_necklace"), ExtResource("33_item_focus_necklace"), ExtResource("31_item_swift_ring"), ExtResource("31_item_swift_ring"), ExtResource("31_item_swift_ring"), ExtResource("32_item_guardian_necklace"), ExtResource("30_item_apprentice_longsword")])
+placed_item_cells = Array[Vector2i]([Vector2i(86, 153), Vector2i(93, 441), Vector2i(107, 375), Vector2i(205, 153), Vector2i(191, 79), Vector2i(35, 111), Vector2i(172, 32), Vector2i(102, 192), Vector2i(206, 104), Vector2i(161, 361), Vector2i(38, 236), Vector2i(99, 303), Vector2i(186, 390), Vector2i(4, 92), Vector2i(198, 126), Vector2i(55, 25), Vector2i(128, 348), Vector2i(78, 92), Vector2i(164, 394), Vector2i(190, 140), Vector2i(16, 58), Vector2i(207, 81), Vector2i(57, 301), Vector2i(110, 264), Vector2i(60, 396), Vector2i(113, 85), Vector2i(183, 155), Vector2i(174, 70), Vector2i(95, 329), Vector2i(43, 35), Vector2i(119, 403), Vector2i(38, 418), Vector2i(157, 83), Vector2i(74, 344), Vector2i(73, 75), Vector2i(137, 431), Vector2i(15, 441), Vector2i(215, 353), Vector2i(158, 344), Vector2i(170, 432), Vector2i(58, 136), Vector2i(55, 443), Vector2i(86, 390), Vector2i(103, 243), Vector2i(127, 383), Vector2i(145, 425), Vector2i(206, 362), Vector2i(129, 409), Vector2i(198, 392), Vector2i(59, 337), Vector2i(101, 127), Vector2i(31, 277), Vector2i(52, 400), Vector2i(39, 61), Vector2i(78, 416), Vector2i(90, 312), Vector2i(195, 405), Vector2i(62, 220), Vector2i(11, 169), Vector2i(78, 382), Vector2i(77, 289), Vector2i(133, 425), Vector2i(145, 441), Vector2i(126, 50), Vector2i(79, 407), Vector2i(166, 406), Vector2i(44, 126), Vector2i(101, 159), Vector2i(189, 277), Vector2i(190, 192), Vector2i(55, 377), Vector2i(4, 380), Vector2i(95, 257), Vector2i(4, 400), Vector2i(111, 429), Vector2i(37, 435), Vector2i(147, 149), Vector2i(171, 421), Vector2i(117, 381), Vector2i(154, 414), Vector2i(156, 424), Vector2i(177, 87), Vector2i(85, 193), Vector2i(148, 122), Vector2i(113, 409), Vector2i(131, 323), Vector2i(93, 399), Vector2i(101, 383), Vector2i(173, 167), Vector2i(128, 78), Vector2i(176, 134), Vector2i(4, 306), Vector2i(111, 297), Vector2i(136, 356), Vector2i(49, 49), Vector2i(18, 38), Vector2i(133, 437)])
