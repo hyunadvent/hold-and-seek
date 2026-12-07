@@ -197,6 +197,8 @@ func _terrain_changed(cell: Vector2i) -> void:
 	_overview_image.set_pixelv(cell, ExploreMapData.TERRAIN_COLORS[map.terrain_at(cell)])
 	_blocked_image.set_pixelv(cell, Color.WHITE if map.is_blocked(cell) else Color.TRANSPARENT)
 	_overview_dirty = true
+	# 맵 그림의 땅 타일 목록도 다시 계산하게 한다.
+	_view.invalidate_cell(cell)
 
 
 func _build_ui() -> void:

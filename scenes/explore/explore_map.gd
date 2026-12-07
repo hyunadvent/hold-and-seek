@@ -14,11 +14,15 @@ signal back_ladder_finished
 ## 최후의 성채 성벽 위로 다 올라왔다.
 signal climb_finished
 
-const COLOR_GROUND_A: Color = Color("5f9e4a")
-const COLOR_GROUND_B: Color = Color("588f45")
-const COLOR_GRID: Color = Color(0.0, 0.0, 0.0, 0.12)
-const COLOR_FOG: Color = Color("12141c")
-const COLOR_FOG_EDGE: Color = Color("1d212c")
+## 그림자 (docs/art/explore_map.md 2장: #0c0a14, 알파 0.4 안팎).
+const COLOR_SHADOW: Color = Color(0.047, 0.04, 0.08, 0.4)
+## 지역 경계 둘레에서 두 지역의 땅을 섞는 칸수 (위아래로 이만큼까지 칸마다 흔든다) [임시].
+const BLEND_CELLS: int = 2
+## 지역 땅 층 번호 (ExploreTiles.LAYERS의 처음 둘).
+const ORDER_GROUND_CAPITAL: int = 0
+const ORDER_GROUND_HELL: int = 1
+## 땅 그릴 것을 묶어 계산해 두는 칸 수 (가로·세로).
+const SURFACE_CHUNK: int = 16
 const COLOR_WATER: Color = Color("3a6fb0")
 const COLOR_WATER_LIGHT: Color = Color("6a9ad0")
 const COLOR_WALL: Color = Color("9a9aa6")
@@ -117,26 +121,23 @@ const ROCK_EDGE_COLORS: Array[Color] = [FOREST_GRASS, FOREST_GRASS_DARK, FOREST_
 const ROAD_EDGE: Array[int] = [2, 1]
 const ROAD_EDGE_COLORS: Array[Color] = [FOREST_GRASS, FOREST_GRASS, FOREST_DIRT_DARK, FOREST_DIRT]
 const CORNER_DIRS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
-# 지형 색 (임시 그림). 땅 색은 지역마다 [밝은 칸, 어두운 칸]: 헬그림, 잃어버린 수도, 메르카나의 숲.
-const TERRAIN_GROUND: Array = [
-	[Color("8a5a44"), Color("82543f")],
-	[Color("8d9a5c"), Color("869356")],
-	[Color("4f8f3e"), Color("4a883a")],
-]
-const COLOR_FOREST_FLOOR: Color = Color("2f5f2c")
-const COLOR_DRY_CROWN: Color = Color("6a7440")
-const COLOR_DRY_CROWN_LIGHT: Color = Color("858f52")
-const COLOR_ROCK: Color = Color("8a8a8e")
-const COLOR_ROCK_LIGHT: Color = Color("a8a8ac")
-const COLOR_ROCK_DARK: Color = Color("55555c")
+# 메르카나의 숲 밖 칸 물체의 임시 그림 색 [임시] (타일 그리기 세션의 그림이 오면 바꾼다).
+const COLOR_DRY_CROWN: Color = Color("5e6436")
+const COLOR_DRY_CROWN_LIGHT: Color = Color("7d8348")
+const COLOR_DRY_CROWN_DARK: Color = Color("3f4426")
+const COLOR_DRY_TRUNK: Color = Color("4a3828")
+const COLOR_DEAD_TREE: Color = Color("1c1418")
+const COLOR_DEAD_TREE_LIGHT: Color = Color("4a2a26")
+const COLOR_OBJECT_OUTLINE: Color = Color("1f1e22")
+const COLOR_DRY_GRASS: Color = Color("5a5a34")
+const COLOR_DRY_GRASS_LIGHT: Color = Color("a39a5c")
+const COLOR_BONE: Color = Color("d8ccb0")
+const COLOR_ROCK: Color = Color("8a8274")
+const COLOR_ROCK_DARK: Color = Color("4e473e")
 const COLOR_RED_ROCK: Color = Color("9c4a36")
 const COLOR_RED_ROCK_DARK: Color = Color("5e2a20")
 const COLOR_CAVE: Color = Color("0e0c10")
-const COLOR_ROAD: Color = Color("9c7b4f")
-const COLOR_ROAD_DARK: Color = Color("7d6040")
-const COLOR_PAVED: Color = Color("9a958a")
 const COLOR_PAVED_DARKLAND: Color = Color("3c3240")
-const COLOR_RUIN_FLOOR: Color = Color("6e6a60")
 const COLOR_RUIN_WALL: Color = Color("a39c8c")
 const COLOR_RUIN_WALL_LIGHT: Color = Color("c2bba9")
 const COLOR_RUIN_WALL_DARK: Color = Color("58534a")
@@ -149,7 +150,6 @@ const COLOR_SHIELD: Color = Color("6a5a48")
 const COLOR_SHIELD_LIGHT: Color = Color("8a7a62")
 const COLOR_BANNER: Color = Color("8a2a2a")
 const COLOR_SAND_A: Color = Color("d9b979")
-const COLOR_SAND_B: Color = Color("d2b273")
 const COLOR_DUNE: Color = Color("b8945a")
 const COLOR_DUNE_DARK: Color = Color("9c7a48")
 const COLOR_RED_RIVER: Color = Color("8a1c1c")
@@ -174,6 +174,13 @@ var _trail: Array[Array] = []
 var _time: float = 0.0
 ## 둥근 모서리 구간 (_corner_runs)
 var _corner_cache: Dictionary = {}
+## 그리는 쪽에서 보는 지역 (_display_region, 칸마다 한 바이트).
+var _region_cache: PackedByteArray = PackedByteArray()
+## 지형 → 층 비트 표 (_build_layer_table)와 땅 그리기에 쓰는 그림들 (_draw_surfaces의 그림 번호).
+var _layer_table: PackedInt32Array = PackedInt32Array()
+var _tile_textures: Array[Texture2D] = []
+## 칸 묶음마다 그릴 땅 목록 [칸 땅, 경계 층] (_draw_surfaces).
+var _surface_chunks: Dictionary = {}
 ## 옆 칸 테두리를 보일지 (저절로 걷는 동안에는 숨긴다).
 var show_steps: bool = true
 ## 일행의 크기 배율. 성벽에 오르며 디펜스 영웅과 같은 크기 비율(_wall_person_scale)로 바뀌고, 성벽에서 내려가며 1로 돌아온다.
@@ -370,6 +377,9 @@ func _trail_at(time: float) -> Vector2:
 func _draw() -> void:
 	if _map == null:
 		return
+	# 칠하는 층 (docs/art/explore_map.md 4장): ① 칸 바닥(맨 아래 숲 풀밭, 메르카나의 숲 칸은 숲 그림) →
+	# ② 이중 격자 땅(수도 → 헬그림 땅, 그 위에 지형 땅: ExploreTiles.SURFACES 순서) → ③ 숲 호숫가 →
+	# ④ 성채 → ⑤ 칸 물체(나무, 바위, 건물 …. 위 줄부터 그려 아래 줄이 앞) → 맵 물건 → ⑥ 안개(번지는 가장자리).
 	var size: int = _map.cell_size
 	var center: Vector2i = cell_at(_camera.get_screen_center_position())
 	# 화면에 보이는 칸만 그린다 (줄어드는 연출 중에는 넓게).
@@ -385,10 +395,12 @@ func _draw() -> void:
 			var rect: Rect2 = Rect2(Vector2(cell * size), Vector2(size, size))
 			if _map.is_water(cell):
 				_draw_water(rect, x, y)
-			else:
-				_draw_terrain(cell, rect)
-				if _map.region_at(cell) != REGION_FOREST:
-					draw_rect(rect, COLOR_GRID, false, 1.0)
+				continue
+			# 메르카나의 숲 칸은 숲 그림으로 칠한다 (다른 칸 땅은 _draw_surfaces).
+			if _forest_handled(cell):
+				draw_rect(rect, FOREST_GRASS)
+				_draw_forest_ground(cell, rect, _map.terrain_at(cell), _cell_hash(x, y))
+	_draw_surfaces(first, last)
 	_draw_lake_shores(first, last)
 	# 성채(디펜스 장소)는 맵 물체보다 먼저 그린다: 성벽 바로 위 칸의 나무가 성벽에 잘리지 않고 겹쳐 보이게.
 	# 성채 자리(사각형 성벽과 안뜰) 칸의 맵 물체는 그리지 않는다.
@@ -402,8 +414,12 @@ func _draw() -> void:
 	for y: int in range(first.y, last.y + 2):
 		for x: int in range(first.x - 1, last.x + 2):
 			var cell: Vector2i = Vector2i(x, y)
-			if _map.has_cell(cell) and _revealed(cell) and _map.region_at(cell) == REGION_FOREST 					and not _in_rects(place_rects, cell_center(cell)):
+			if not _map.has_cell(cell) or not _revealed(cell) or _map.is_water(cell) or _in_rects(place_rects, cell_center(cell)):
+				continue
+			if _forest_handled(cell):
 				_draw_forest_props(cell)
+			else:
+				_draw_cell_object(cell)
 	_draw_dropoff_marks()
 	# 디펜스에서 몬스터가 떨어뜨린 아이템 (밝혀진 칸에만 보인다).
 	for cell: Vector2i in ([] if editor_mode else GameState.run.dropped_cells):
@@ -414,13 +430,7 @@ func _draw() -> void:
 			continue  # 합류해서 사라진 영웅
 		_draw_entity(entity)
 	# 안개는 맨 위에 덮는다 (디펜스 장소도 밝혀진 칸만 보인다).
-	for y: int in range(first.y, last.y + 1):
-		for x: int in range(first.x, last.x + 1):
-			var cell: Vector2i = Vector2i(x, y)
-			if _map.has_cell(cell) and not _revealed(cell):
-				var rect: Rect2 = Rect2(Vector2(cell * size), Vector2(size, size))
-				draw_rect(rect, COLOR_FOG)
-				draw_rect(rect.grow(-size * 0.35), COLOR_FOG_EDGE)
+	_draw_fog(first, last)
 	if editor_mode:
 		return
 	if is_nan(_camera_focus.x) and show_steps:
@@ -435,119 +445,388 @@ func _cell_hash(x: int, y: int, salt: int = 0) -> int:
 	return (h ^ (h >> 16)) & 0xffff
 
 
-## 지역에 따라 다른 땅 색: [밝은 칸, 어두운 칸].
-func _ground_colors(region: int) -> Array[Color]:
-	var pair: Array = TERRAIN_GROUND[clampi(region, 0, TERRAIN_GROUND.size() - 1)]
-	var colors: Array[Color] = [pair[0], pair[1]]
-	return colors
+## 그리는 쪽에서 보는 지역: 지역 경계 둘레 ±BLEND_CELLS칸은 칸마다 위아래로 조금 흔들어 두 지역의 땅이 섞이게 한다.
+## 판정(막힌 칸, 지역 이름)은 그대로 ExploreMapData.region_at이다. 처음 쓸 때 맵 전체를 한 번 계산해 둔다.
+func _display_region(cell: Vector2i) -> int:
+	if _region_cache.size() != _map.width * _map.height:
+		_build_region_cache()
+	cell = Vector2i(clampi(cell.x, 0, _map.width - 1), clampi(cell.y, 0, _map.height - 1))
+	return _region_cache[cell.y * _map.width + cell.x]
 
 
-## 칸 하나의 지형을 그린다. 지역(0 헬그림, 1 잃어버린 수도, 2 메르카나의 숲)에 따라 색이 다르다.
-func _draw_terrain(cell: Vector2i, rect: Rect2) -> void:
+func _build_region_cache() -> void:
+	_region_cache.resize(_map.width * _map.height)
+	for y: int in _map.height:
+		for x: int in _map.width:
+			var shift: int = _cell_hash(x, y, 91) % (BLEND_CELLS * 2 + 1) - BLEND_CELLS
+			_region_cache[y * _map.width + x] = _map.region_at(Vector2i(x, clampi(y + shift, 0, _map.height - 1)))
+
+
+## 메르카나의 숲 그림(숲 타일 그림과 숲 코드)으로 그리는 칸인지.
+func _forest_handled(cell: Vector2i) -> bool:
+	return _display_region(cell) == REGION_FOREST and FOREST_TILED.has(_map.terrain_at(cell))
+
+
+## 칸이 깔리는 지형 층들 (ExploreTiles.LAYERS 순서 번호의 비트. 지역 땅 층은 빼고, 숲 그림 칸·칸 범위 강은 0).
+func _layer_bits(cell: Vector2i) -> int:
+	if _forest_handled(cell) or _map.is_water(cell):
+		return 0
+	if _layer_table.is_empty():
+		_build_layer_table()
+	return _layer_table[_map.terrain_at(cell) * 2 + (1 if _display_region(cell) == 0 else 0)]
+
+
+## 지형 → 층 비트 표 ([지형 x 2 + 헬그림이면 1]). README "고르는 규칙": 돌길·바위는 헬그림이 따로, 모래 언덕은 모래 위에 언덕 층.
+func _build_layer_table() -> void:
+	var names: Dictionary = {
+		ExploreMapData.Terrain.SCORCHED: [["scorched"], ["scorched"]],
+		ExploreMapData.Terrain.SAND: [["sand"], ["sand"]],
+		ExploreMapData.Terrain.DUNE: [["sand", "dune"], ["sand", "dune"]],
+		ExploreMapData.Terrain.DEBRIS: [["debris_ground"], ["debris_ground"]],
+		ExploreMapData.Terrain.ROAD: [["road"], ["road"]],
+		ExploreMapData.Terrain.PAVED: [["paved_capital"], ["paved_hell"]],
+		ExploreMapData.Terrain.MAGIC: [["paved_capital"], ["paved_hell"]],
+		ExploreMapData.Terrain.RUIN: [["ruin_floor"], ["ruin_floor"]],
+		ExploreMapData.Terrain.ROCK: [["rock_capital"], ["rock_hell"]],
+		ExploreMapData.Terrain.CAVE: [["rock_capital"], ["rock_hell"]],
+		ExploreMapData.Terrain.LAKE: [["water"], ["water"]],
+		ExploreMapData.Terrain.RED_RIVER: [["red_river"], ["red_river"]],
+		ExploreMapData.Terrain.BRIDGE: [["red_river"], ["red_river"]],
+	}
+	_layer_table.resize(ExploreMapData.Terrain.size() * 2)
+	_layer_table.fill(0)
+	for terrain: int in names:
+		for hell: int in 2:
+			var bits: int = 0
+			for name: String in names[terrain][hell]:
+				var order: int = ExploreTiles.order_of(name)
+				if order >= 0 and ExploreTiles.has_layer(order):
+					bits |= 1 << order
+			_layer_table[terrain * 2 + hell] = bits
+
+
+## 땅 그리기 (docs/art/explore_map.md 4장, assets/tiles/explore/README.md "그리는 순서"):
+## ① 칸 땅: 수도·헬그림 칸은 ground.png (수도는 짓밟힌 땅, 헬그림은 갈라진 땅을 섞는다). 다른 지역과 맞닿은 칸은 아래 지역의 땅을 깐다
+##    (수도 칸이 숲에 닿으면 숲 풀밭, 헬그림 칸이 수도에 닿으면 수도 땅). 숲 그림 칸은 _draw()에서 그린다.
+## ② 지역 섞기와 지형 땅: 꼭짓점마다 네 칸을 보고 층마다 이중 격자 타일 (지역 경계 둘레만 지역 땅 층, 지형 층은 어디나).
+## 그릴 것은 SURFACE_CHUNK x SURFACE_CHUNK 칸 묶음마다 한 번 계산해 둔다 (맵 에디터가 칠하면 invalidate_cell).
+## 안 밝혀진 칸 쪽도 그리지만 안개가 덮는다.
+func _draw_surfaces(first: Vector2i, last: Vector2i) -> void:
+	var from: Vector2i = Vector2i(floori((first.x - 1) / float(SURFACE_CHUNK)), floori((first.y - 1) / float(SURFACE_CHUNK)))
+	var to: Vector2i = Vector2i(floori(last.x / float(SURFACE_CHUNK)), floori(last.y / float(SURFACE_CHUNK)))
+	var chunks: Array[Array] = []
+	for cy: int in range(from.y, to.y + 1):
+		for cx: int in range(from.x, to.x + 1):
+			var chunk: Vector2i = Vector2i(cx, cy)
+			if not _surface_chunks.has(chunk):
+				_surface_chunks[chunk] = _build_surface_chunk(chunk)
+			chunks.append(_surface_chunks[chunk])
+	# 칸 땅을 모두 깐 뒤 경계 층을 얹는다 (묶음 경계에서 옆 묶음의 칸 땅이 경계 층을 덮지 않게).
+	var low: Vector2 = Vector2(first - Vector2i.ONE) * float(_map.cell_size)
+	var high: Vector2 = Vector2(last + Vector2i(2, 2)) * float(_map.cell_size)
+	for part: int in 2:
+		for lists: Array in chunks:
+			var list: PackedFloat32Array = lists[part]
+			# [x, y, 그림 번호, 원본 x, 원본 y] 다섯 개씩 (그림 번호 -1 = 숲 풀밭 칸)
+			for i: int in range(0, list.size(), 5):
+				var x: float = list[i]
+				var y: float = list[i + 1]
+				if x < low.x or y < low.y or x > high.x or y > high.y:
+					continue
+				var texture_index: int = int(list[i + 2])
+				if texture_index < 0:
+					draw_rect(Rect2(x, y, 32, 32), FOREST_GRASS)
+				else:
+					draw_texture_rect_region(_tile_textures[texture_index], Rect2(x, y, 32, 32), Rect2(list[i + 3], list[i + 4], 32, 32))
+
+
+func _texture_index(texture: Texture2D) -> int:
+	var index: int = _tile_textures.find(texture)
+	if index < 0:
+		_tile_textures.append(texture)
+		index = _tile_textures.size() - 1
+	return index
+
+
+## 칸 묶음 하나의 그릴 것: [칸 땅 목록, 경계 층 목록].
+func _build_surface_chunk(chunk: Vector2i) -> Array:
+	var base: PackedFloat32Array = PackedFloat32Array()
+	var edges: PackedFloat32Array = PackedFloat32Array()
+	var size: float = float(_map.cell_size)
+	var origin: Vector2i = chunk * SURFACE_CHUNK
+	# 칸마다 한 번만 계산한다: 지역(-1 = 숲 그림·칸 범위 강), 지형 층 비트, 깔 땅의 지역. 둘레 두 칸 더 (이웃의 이웃을 본다).
+	var span: int = SURFACE_CHUNK + 5
+	var start: Vector2i = origin - Vector2i(2, 2)
+	var regions: PackedInt32Array = PackedInt32Array()
+	var bits: PackedInt32Array = PackedInt32Array()
+	regions.resize(span * span)
+	bits.resize(span * span)
+	for j: int in span:
+		for i: int in span:
+			var cell: Vector2i = start + Vector2i(i, j)
+			var clamped: Vector2i = Vector2i(clampi(cell.x, 0, _map.width - 1), clampi(cell.y, 0, _map.height - 1))
+			var index: int = j * span + i
+			if _map.is_water(clamped) or _forest_handled(clamped):
+				regions[index] = -1
+			else:
+				regions[index] = _display_region(clamped)
+			bits[index] = _layer_bits(clamped)
+	# 깔 땅의 지역: 맞닿은 칸 중 가장 아래 지역 (숲 2 > 수도 1 > 헬그림 0. 숲 그림 칸은 숲으로 본다).
+	# 자기 지역과 다르면 경계 칸이라 지역 섞기 층이 그 칸을 덮는다.
+	var lows: PackedInt32Array = PackedInt32Array()
+	lows.resize(span * span)
+	for j: int in range(1, span - 1):
+		for i: int in range(1, span - 1):
+			var index: int = j * span + i
+			var lowest: int = REGION_FOREST if regions[index] < 0 else regions[index]
+			for dy: int in range(-1, 2):
+				for dx: int in range(-1, 2):
+					var near: int = regions[index + dy * span + dx]
+					lowest = maxi(lowest, REGION_FOREST if near < 0 else near)
+			lows[index] = lowest
+	# ① 칸 땅 (묶음 안 칸)
+	for j: int in SURFACE_CHUNK:
+		for i: int in SURFACE_CHUNK:
+			var cell: Vector2i = origin + Vector2i(i, j)
+			if not _map.has_cell(cell):
+				continue
+			var index: int = (j + 2) * span + (i + 2)
+			var region: int = regions[index]
+			if region < 0:
+				continue
+			var lowest: int = lows[index]
+			var at: Vector2 = Vector2(cell) * size
+			var h: int = _cell_hash(cell.x, cell.y, 23)
+			if lowest == REGION_FOREST:
+				base.append_array([at.x, at.y, -1, 0, 0])
+				continue
+			var tile: Array = _ground_tile_for(cell, lowest, h)
+			var rect: Rect2 = tile[1]
+			base.append_array([at.x, at.y, _texture_index(tile[0]), rect.position.x, rect.position.y])
+	# ② 꼭짓점 (묶음 안 꼭짓점: 칸 (x, y)의 오른쪽 아래 모서리. 왼쪽·위 맵 끝은 바로 앞 묶음이 없어 -1부터)
+	var corner: Array[int] = [0, 0, 0, 0]
+	var corner_bits: Array[int] = [0, 0, 0, 0]
+	for j: int in range(-1 if chunk.y == 0 else 0, SURFACE_CHUNK):
+		for i: int in range(-1 if chunk.x == 0 else 0, SURFACE_CHUNK):
+			var vx: int = origin.x + i
+			var vy: int = origin.y + j
+			if vx >= _map.width or vy >= _map.height:
+				continue
+			var union: int = 0
+			var mixed: bool = false
+			for k: int in 4:
+				var index: int = (j + 2 + k / 2) * span + (i + 2 + k % 2)
+				corner[k] = regions[index]
+				corner_bits[k] = bits[index]
+				union |= bits[index]
+				if regions[index] != corner[0] or (regions[index] >= 0 and lows[index] != regions[index]):
+					mixed = true
+			var at: Vector2 = Vector2(vx, vy) * size + Vector2(size, size) * 0.5
+			var h: int = _cell_hash(vx, vy, 17)
+			if mixed:
+				# 지역 섞기: 수도 땅(수도·헬그림 칸), 헬그림 땅(헬그림 칸)
+				var mask_capital: int = 0
+				var mask_hell: int = 0
+				for k: int in 4:
+					if corner[k] == 0 or corner[k] == 1:
+						mask_capital |= 1 << k
+					if corner[k] == 0:
+						mask_hell |= 1 << k
+				if mask_capital != 0:
+					_append_edge(edges, ORDER_GROUND_CAPITAL, mask_capital, h, at)
+				if mask_hell != 0:
+					_append_edge(edges, ORDER_GROUND_HELL, mask_hell, h, at)
+			# 지형 층 (아래 층부터)
+			var order: int = 0
+			while union >> order != 0:
+				if union & (1 << order):
+					var mask: int = 0
+					for k: int in 4:
+						if corner_bits[k] & (1 << order):
+							mask |= 1 << k
+					_append_edge(edges, order, mask, h, at)
+				order += 1
+	return [base, edges]
+
+
+func _append_edge(list: PackedFloat32Array, order: int, mask: int, h: int, at: Vector2) -> void:
+	var rect: Rect2 = ExploreTiles.layer_rect(order, mask, h)
+	list.append_array([at.x, at.y, _texture_index(ExploreTiles.layer_texture(order)), rect.position.x, rect.position.y])
+
+
+## 칸 땅 그림 (ground.png 줄): 수도는 마른 풀에 짓밟힌 땅을 섞고 (북쪽일수록 많이 [임시] 10~45%), 헬그림은 갈라진 땅 20% [임시].
+func _ground_tile_for(cell: Vector2i, region: int, h: int) -> Array:
+	if region == 0:
+		var cracked: bool = (h >> 4) % 100 < 20
+		return ExploreTiles.ground_tile("hell_cracked" if cracked else "hell", ORDER_GROUND_HELL, h)
+	var top: float = float(_map.region_height)
+	var north: float = clampf(1.0 - (cell.y - top) / top, 0.0, 1.0)
+	var worn: bool = (h >> 4) % 100 < int(10.0 + 35.0 * north)
+	return ExploreTiles.ground_tile("capital_worn" if worn else "capital", ORDER_GROUND_CAPITAL, h)
+
+
+## 맵 에디터가 칸의 지형을 바꿨다: 그 칸에 닿는 꼭짓점 묶음을 다시 계산하게 한다.
+func invalidate_cell(cell: Vector2i) -> void:
+	for dy: int in [-1, 0]:
+		for dx: int in [-1, 0]:
+			var v: Vector2i = cell + Vector2i(dx, dy)
+			_surface_chunks.erase(Vector2i(floori(v.x / float(SURFACE_CHUNK)), floori(v.y / float(SURFACE_CHUNK))))
+
+
+## 안개: 꼭짓점마다 네 칸 중 안 밝혀진 칸으로 모양을 골라 덮는다. 안개 칸은 꽉 차고 밝은 칸 가장자리로 번진다
+## (밝혀진 칸 속은 가리지 않는다). 판정은 그대로다.
+func _draw_fog(first: Vector2i, last: Vector2i) -> void:
+	if editor_mode:
+		return
+	var size: float = float(_map.cell_size)
+	var fog: Texture2D = ExploreTiles.fog_sheet()
+	for vy: int in range(first.y - 1, last.y + 1):
+		for vx: int in range(first.x - 1, last.x + 1):
+			var mask: int = 0
+			for k: int in 4:
+				var cell: Vector2i = Vector2i(vx + k % 2, vy + k / 2)
+				var clamped: Vector2i = Vector2i(clampi(cell.x, 0, _map.width - 1), clampi(cell.y, 0, _map.height - 1))
+				if not _revealed(clamped):
+					mask |= 1 << k
+			if mask == 0:
+				continue
+			var at: Vector2 = Vector2(vx, vy) * size + Vector2(size, size) * 0.5
+			if mask == 15:
+				draw_rect(Rect2(at, Vector2(size, size)), ExploreTiles.FOG_COLOR)
+			else:
+				draw_texture_rect_region(fog, Rect2(at, Vector2(size, size)), Rect2(mask * 32, 0, 32, 32))
+
+
+## 메르카나의 숲 그림 밖 칸의 물체 (땅은 _draw_surfaces가 깔았다): 나무, 바위, 동굴 입구, 무너진 건물·성벽, 전쟁 흔적,
+## 모래 언덕, 다리, 마법 건물, 움직이는 물결·불씨, 드문드문 장식. 높은 것은 오른쪽 아래로 그림자를 드리운다. [임시] 도형 그림.
+func _draw_cell_object(cell: Vector2i) -> void:
 	var x: int = cell.x
 	var y: int = cell.y
-	var region: int = _map.region_at(cell)
+	var region: int = _display_region(cell)
 	var terrain: int = _map.terrain_at(cell)
-	var ground: Array[Color] = _ground_colors(region)
-	var base: Color = ground[0] if (x + y) % 2 == 0 else ground[1]
-	var p: Vector2 = rect.position
+	var p: Vector2 = Vector2(cell * _map.cell_size)
 	var h: int = _cell_hash(x, y)
-	if region == REGION_FOREST and FOREST_TILED.has(terrain):
-		_draw_forest_ground(cell, rect, terrain, h)
-		return
 	match terrain:
-		ExploreMapData.Terrain.LAKE:
-			_draw_water(rect, x, y)
-		ExploreMapData.Terrain.RED_RIVER:
-			_draw_water(rect, x, y, COLOR_RED_RIVER, COLOR_RED_RIVER_LIGHT)
+		ExploreMapData.Terrain.RED_RIVER, ExploreMapData.Terrain.LAKE:
+			var kinds: Array = [ExploreMapData.Terrain.RED_RIVER, ExploreMapData.Terrain.BRIDGE] if terrain == ExploreMapData.Terrain.RED_RIVER else [terrain]
+			if _same_around(cell, kinds):
+				var light: Color = COLOR_RED_RIVER_LIGHT if terrain == ExploreMapData.Terrain.RED_RIVER else COLOR_WATER_LIGHT
+				var shift: float = fposmod(_time * 6.0 + (x * 7 + y * 3), 22.0)
+				draw_rect(Rect2(p + Vector2(shift, 10), Vector2(7, 1)), Color(light, 0.8))
+				draw_rect(Rect2(p + Vector2(fposmod(shift + 11.0, 22.0) + 3, 22), Vector2(5, 1)), Color(light, 0.6))
 		ExploreMapData.Terrain.BRIDGE:
-			_draw_water(rect, x, y, COLOR_RED_RIVER, COLOR_RED_RIVER_LIGHT)
-			var vertical: bool = _is_bridge_vertical(cell)
-			for i: int in 4:
-				if vertical:
-					draw_rect(Rect2(p + Vector2(4, i * 8 + 1), Vector2(24, 6)), COLOR_BRIDGE)
-					draw_rect(Rect2(p + Vector2(4, i * 8 + 6), Vector2(24, 1)), COLOR_BRIDGE_DARK)
-				else:
-					draw_rect(Rect2(p + Vector2(i * 8 + 1, 4), Vector2(6, 24)), COLOR_BRIDGE)
-					draw_rect(Rect2(p + Vector2(i * 8 + 6, 4), Vector2(1, 24)), COLOR_BRIDGE_DARK)
-			if vertical:
-				draw_rect(Rect2(p + Vector2(3, 0), Vector2(2, 32)), COLOR_BRIDGE_DARK)
-				draw_rect(Rect2(p + Vector2(27, 0), Vector2(2, 32)), COLOR_BRIDGE_DARK)
-			else:
-				draw_rect(Rect2(p + Vector2(0, 3), Vector2(32, 2)), COLOR_BRIDGE_DARK)
-				draw_rect(Rect2(p + Vector2(0, 27), Vector2(32, 2)), COLOR_BRIDGE_DARK)
+			_draw_bridge(cell, p)
 		ExploreMapData.Terrain.FOREST:
-			draw_rect(rect, COLOR_FOREST_FLOOR if region == 2 else base.darkened(0.15))
 			_draw_cell_trees(p, h, region)
 		ExploreMapData.Terrain.ROCK:
-			draw_rect(rect, base)
-			_draw_boulder(p, h, COLOR_RED_ROCK if region == 0 else COLOR_ROCK,
-					COLOR_RED_ROCK_DARK if region == 0 else COLOR_ROCK_DARK)
+			if h % 3 != 0:
+				_draw_boulder(p + Vector2((h >> 4) % 9 - 4, (h >> 7) % 7 - 6), h,
+						COLOR_RED_ROCK if region == 0 else COLOR_ROCK, COLOR_RED_ROCK_DARK if region == 0 else COLOR_ROCK_DARK)
 		ExploreMapData.Terrain.CAVE:
-			draw_rect(rect, base)
-			draw_rect(Rect2(p + Vector2(1, 4), Vector2(30, 27)), COLOR_ROCK_DARK)
-			draw_rect(Rect2(p + Vector2(3, 2), Vector2(26, 28)), COLOR_ROCK)
-			draw_rect(Rect2(p + Vector2(6, 4), Vector2(12, 4)), COLOR_ROCK_LIGHT)
-			# 입구: 아래가 열린 검은 굴
-			draw_rect(Rect2(p + Vector2(9, 13), Vector2(14, 19)), COLOR_CAVE)
-			draw_rect(Rect2(p + Vector2(11, 10), Vector2(10, 3)), COLOR_CAVE)
-			draw_rect(Rect2(p + Vector2(8, 30), Vector2(16, 2)), COLOR_ROCK_DARK)
-		ExploreMapData.Terrain.ROAD:
-			draw_rect(rect, COLOR_ROAD)
-			for i: int in 3:
-				var dot: int = _cell_hash(x, y, i + 1)
-				draw_rect(Rect2(p + Vector2(dot % 28 + 2, (dot >> 5) % 28 + 2), Vector2(2, 1)), COLOR_ROAD_DARK)
+			# 바위 덩이에 뚫린 입구 (아래가 열린 검은 굴)
+			draw_rect(Rect2(p + Vector2(8, 11), Vector2(16, 21)), COLOR_ROCK_DARK.darkened(0.4))
+			draw_rect(Rect2(p + Vector2(10, 9), Vector2(12, 3)), COLOR_ROCK_DARK.darkened(0.4))
+			draw_rect(Rect2(p + Vector2(10, 13), Vector2(12, 19)), COLOR_CAVE)
+			draw_rect(Rect2(p + Vector2(12, 11), Vector2(8, 2)), COLOR_CAVE)
 		ExploreMapData.Terrain.PAVED:
-			var stone: Color = COLOR_PAVED_DARKLAND if region == 0 else COLOR_PAVED
-			draw_rect(rect, stone)
-			var line: Color = stone.darkened(0.25)
-			draw_rect(Rect2(p + Vector2(0, 15), Vector2(32, 1)), line)
-			draw_rect(Rect2(p + Vector2(0, 31), Vector2(32, 1)), line)
-			draw_rect(Rect2(p + Vector2(10 + (y % 2) * 8, 0), Vector2(1, 15)), line)
-			draw_rect(Rect2(p + Vector2(2 + (y % 2) * 8, 16), Vector2(1, 15)), line)
-			draw_rect(Rect2(p + Vector2(26 - (y % 2) * 8, 16), Vector2(1, 15)), line)
-			if h % 3 == 0:
-				# 금 간 돌
-				draw_rect(Rect2(p + Vector2(h % 20 + 4, 5), Vector2(5, 1)), line)
-				draw_rect(Rect2(p + Vector2(h % 20 + 8, 6), Vector2(1, 4)), line)
 			if region == 0 and h % 7 == 0:
 				draw_rect(Rect2(p + Vector2(14, 21), Vector2(4, 4)), Color(COLOR_MAGIC_GLOW, 0.5 + 0.3 * sin(_time * 2.0 + x)))
 		ExploreMapData.Terrain.RUIN:
-			draw_rect(rect, COLOR_RUIN_FLOOR)
 			_draw_ruin(cell, p, h)
 		ExploreMapData.Terrain.WALL_RUIN:
-			draw_rect(rect, base)
+			_draw_shadow(Rect2(p + Vector2(3, 10), Vector2(32, 24)))
 			_draw_wall_ruin(p, h)
 		ExploreMapData.Terrain.SCORCHED:
-			draw_rect(rect, COLOR_SCORCHED)
-			for i: int in 4:
-				var dot: int = _cell_hash(x, y, i + 7)
-				draw_rect(Rect2(p + Vector2(dot % 26 + 3, (dot >> 5) % 26 + 3), Vector2(3, 2)), COLOR_SCORCHED_DARK)
 			if h % 5 == 0:
 				draw_rect(Rect2(p + Vector2(h % 24 + 4, 20), Vector2(2, 2)), Color(COLOR_EMBER, 0.4 + 0.4 * sin(_time * 3.0 + y)))
+			elif h % 9 == 1:
+				# 탄 그루터기
+				_draw_shadow(Rect2(p + Vector2(15, 22), Vector2(8, 4)))
+				draw_rect(Rect2(p + Vector2(12, 16), Vector2(6, 9)), COLOR_SCORCHED_DARK)
+				draw_rect(Rect2(p + Vector2(13, 15), Vector2(4, 2)), COLOR_SCORCHED.lightened(0.15))
 		ExploreMapData.Terrain.DEBRIS:
-			draw_rect(rect, base.lerp(COLOR_SCORCHED, 0.35))
 			_draw_debris(p, h)
 		ExploreMapData.Terrain.SAND:
-			draw_rect(rect, COLOR_SAND_A if (x + y) % 2 == 0 else COLOR_SAND_B)
 			if h % 4 == 0:
-				draw_rect(Rect2(p + Vector2(h % 24 + 2, (h >> 4) % 24 + 4), Vector2(6, 1)), COLOR_DUNE)
+				draw_rect(Rect2(p + Vector2(h % 20 + 4, (h >> 4) % 22 + 5), Vector2(8, 1)), COLOR_DUNE)
 		ExploreMapData.Terrain.DUNE:
-			draw_rect(rect, COLOR_SAND_A)
-			for row: int in 3:
-				var offset: int = (x * 5 + row * 11) % 10
-				draw_rect(Rect2(p + Vector2(offset, row * 10 + 6), Vector2(18, 2)), COLOR_DUNE)
-				draw_rect(Rect2(p + Vector2(offset + 2, row * 10 + 8), Vector2(14, 1)), COLOR_DUNE_DARK)
+			# 동서로 길쭉한 언덕: 밝은 윗면, 어두운 남쪽 면 (모래 언덕 층 그림이 오면 그것이 그린다)
+			if ExploreTiles.has_art(ExploreTiles.order_of("dune")):
+				return
+			for row: int in 2:
+				var offset: int = (x * 5 + row * 11) % 8
+				draw_rect(Rect2(p + Vector2(offset - 4, row * 14 + 6), Vector2(30, 3)), COLOR_SAND_A.lightened(0.12))
+				draw_rect(Rect2(p + Vector2(offset - 2, row * 14 + 9), Vector2(26, 2)), COLOR_DUNE)
+				draw_rect(Rect2(p + Vector2(offset, row * 14 + 11), Vector2(22, 1)), COLOR_DUNE_DARK)
 		ExploreMapData.Terrain.MAGIC:
-			draw_rect(rect, COLOR_PAVED_DARKLAND)
 			_draw_magic_building(cell, p)
-		_:
-			draw_rect(rect, base)
-			if h % 6 == 0:
-				# 풀 포기 (헬그림은 마른 땅의 돌 부스러기)
-				var tuft: Color = base.darkened(0.2) if region != 0 else COLOR_RED_ROCK_DARK
-				draw_rect(Rect2(p + Vector2(h % 24 + 3, (h >> 5) % 22 + 6), Vector2(1, 3)), tuft)
-				draw_rect(Rect2(p + Vector2(h % 24 + 5, (h >> 5) % 22 + 5), Vector2(1, 4)), tuft)
+		ExploreMapData.Terrain.GROUND:
+			_draw_ground_deco(p, h, region)
+
+
+## 네 방향 이웃이 모두 kinds 중 하나인지 (물결은 물가에서 떨어진 칸에만 그린다).
+func _same_around(cell: Vector2i, kinds: Array) -> bool:
+	for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if not kinds.has(_map.terrain_at(cell + side)):
+			return false
+	return true
+
+
+## 높은 것의 그림자 (빛이 왼쪽 위에서 와서 오른쪽 아래 바닥에 진다, docs/art/explore_map.md 2장).
+func _draw_shadow(rect: Rect2) -> void:
+	draw_rect(rect, COLOR_SHADOW)
+
+
+## 땅의 드문드문 장식 [임시]: 수도는 마른 풀포기·돌·뼈, 헬그림은 금·돌 부스러기·뼈.
+func _draw_ground_deco(p: Vector2, h: int, region: int) -> void:
+	var pick: int = h % 9
+	var spot: Vector2 = p + Vector2((h >> 4) % 22 + 4, (h >> 8) % 20 + 6)
+	if region == 0:
+		match pick:
+			0, 1:
+				draw_rect(Rect2(spot, Vector2(5, 1)), COLOR_RED_ROCK_DARK)
+				draw_rect(Rect2(spot + Vector2(4, 1), Vector2(3, 1)), COLOR_RED_ROCK_DARK)
+			2:
+				draw_rect(Rect2(spot, Vector2(3, 2)), COLOR_RED_ROCK)
+				draw_rect(Rect2(spot + Vector2(0, 2), Vector2(3, 1)), COLOR_RED_ROCK_DARK)
+			3:
+				if (h >> 12) % 3 == 0:
+					_draw_bone(spot)
+	else:
+		match pick:
+			0, 1, 2:
+				var tuft: Color = COLOR_DRY_GRASS if pick != 1 else COLOR_DRY_GRASS_LIGHT
+				draw_rect(Rect2(spot, Vector2(1, 3)), tuft)
+				draw_rect(Rect2(spot + Vector2(2, -1), Vector2(1, 4)), tuft)
+				draw_rect(Rect2(spot + Vector2(4, 0), Vector2(1, 3)), tuft)
+			3:
+				draw_rect(Rect2(spot, Vector2(3, 2)), COLOR_ROCK)
+				draw_rect(Rect2(spot + Vector2(0, 2), Vector2(3, 1)), COLOR_ROCK_DARK)
+			4:
+				if (h >> 12) % 4 == 0:
+					_draw_bone(spot)
+
+
+func _draw_bone(spot: Vector2) -> void:
+	draw_rect(Rect2(spot, Vector2(6, 1)), COLOR_BONE)
+	draw_rect(Rect2(spot + Vector2(-1, -1), Vector2(2, 3)), COLOR_BONE)
+	draw_rect(Rect2(spot + Vector2(5, -1), Vector2(2, 3)), COLOR_BONE)
+
+
+## 다리: 강 방향에 맞춘 나무 널판 (오른쪽 아래로 그림자).
+func _draw_bridge(cell: Vector2i, p: Vector2) -> void:
+	if _is_bridge_vertical(cell):
+		_draw_shadow(Rect2(p + Vector2(6, 2), Vector2(26, 30)))
+		draw_rect(Rect2(p + Vector2(3, 0), Vector2(26, 32)), COLOR_BRIDGE_DARK)
+		for i: int in 4:
+			draw_rect(Rect2(p + Vector2(4, i * 8 + 1), Vector2(24, 6)), COLOR_BRIDGE)
+			draw_rect(Rect2(p + Vector2(4, i * 8 + 1), Vector2(24, 1)), COLOR_BRIDGE.lightened(0.15))
+	else:
+		_draw_shadow(Rect2(p + Vector2(2, 6), Vector2(30, 26)))
+		draw_rect(Rect2(p + Vector2(0, 3), Vector2(32, 26)), COLOR_BRIDGE_DARK)
+		for i: int in 4:
+			draw_rect(Rect2(p + Vector2(i * 8 + 1, 4), Vector2(6, 24)), COLOR_BRIDGE)
+			draw_rect(Rect2(p + Vector2(i * 8 + 1, 4), Vector2(1, 24)), COLOR_BRIDGE.lightened(0.15))
 
 
 ## 메르카나의 숲의 땅 (타일 그림 색): 풀밭과 풀 포기, 숲 바닥, 흙길, 호수와 돌 물가, 바위 칸의 풀밭, 동굴 입구.
@@ -630,11 +909,24 @@ func _in_rects(rects: Array[Rect2], point: Vector2) -> bool:
 ## 호수 칸의 땅은 풀밭으로 그려 두고(_draw_forest_ground), 그 위에 물과 돌 물가를 덮는다. 안개는 나중에 위에 덮인다.
 func _draw_lake_shores(first: Vector2i, last: Vector2i) -> void:
 	var size: float = float(_map.cell_size)
+	# 칸마다 한 번만 본다 (꼭짓점마다 네 칸, 물결은 다섯 칸을 본다).
+	var origin: Vector2i = first - Vector2i(2, 2)
+	var span: Vector2i = last - first + Vector2i(5, 5)
+	var lakes: PackedByteArray = PackedByteArray()
+	lakes.resize(span.x * span.y)
+	var any: bool = false
+	for j: int in span.y:
+		for i: int in span.x:
+			if _is_forest_lake(origin + Vector2i(i, j)):
+				lakes[j * span.x + i] = 1
+				any = true
+	if not any:
+		return
 	for y: int in range(first.y - 1, last.y + 1):
 		for x: int in range(first.x - 1, last.x + 1):
 			var index: int = 0
 			for k: int in 4:
-				if _is_forest_lake(Vector2i(x + k % 2, y + k / 2)):
+				if lakes[(y + k / 2 - origin.y) * span.x + (x + k % 2 - origin.x)] == 1:
 					index |= 1 << k
 			if index == 0:
 				continue
@@ -644,12 +936,10 @@ func _draw_lake_shores(first: Vector2i, last: Vector2i) -> void:
 	for y: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
 			var cell: Vector2i = Vector2i(x, y)
-			if not _is_forest_lake(cell) or not _revealed(cell):
+			var at: int = (y - origin.y) * span.x + (x - origin.x)
+			if lakes[at] != 1 or not _revealed(cell):
 				continue
-			var open: bool = true
-			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				if not _is_forest_lake(cell + side):
-					open = false
+			var open: bool = lakes[at - 1] == 1 and lakes[at + 1] == 1 and lakes[at - span.x] == 1 and lakes[at + span.x] == 1
 			if not open:
 				continue
 			var p: Vector2 = Vector2(cell) * size
@@ -659,7 +949,7 @@ func _draw_lake_shores(first: Vector2i, last: Vector2i) -> void:
 
 
 func _is_forest_lake(cell: Vector2i) -> bool:
-	return _map.has_cell(cell) and _map.terrain_at(cell) == ExploreMapData.Terrain.LAKE and _map.region_at(cell) == REGION_FOREST
+	return _map.has_cell(cell) and _map.terrain_at(cell) == ExploreMapData.Terrain.LAKE and _display_region(cell) == REGION_FOREST
 
 
 ## 둥근 모서리: 같은 땅이 아닌 쪽 가장자리 띠(직선)가 만나는 모서리를 곡선으로 다듬는다.
@@ -774,33 +1064,63 @@ func _is_bridge_vertical(cell: Vector2i) -> bool:
 	return left == ExploreMapData.Terrain.RED_RIVER or right == ExploreMapData.Terrain.RED_RIVER
 
 
-## 숲 칸: 나무 두세 그루 (칸마다 자리가 조금씩 다르다). 수도 쪽은 잎이 성긴 마른 나무.
+## 숲 칸 (메르카나의 숲 밖): 나무 두세 그루, 칸마다 자리가 조금씩 다르다. 오른쪽 아래로 그림자 [임시] 도형.
+## 수도는 잎이 성긴 마른 나무, 헬그림은 잎 없는 검은 죽은 나무.
 func _draw_cell_trees(p: Vector2, h: int, region: int) -> void:
-	var crown: Color = COLOR_TREE_CROWN if region == 2 else COLOR_DRY_CROWN
-	var light: Color = COLOR_TREE_CROWN_LIGHT if region == 2 else COLOR_DRY_CROWN_LIGHT
-	var spots: Array[Vector2] = [Vector2(2, 2), Vector2(16, 6), Vector2(6, 16), Vector2(18, 18)]
+	var spots: Array[Vector2] = [Vector2(8, 14), Vector2(22, 12), Vector2(12, 28), Vector2(25, 27)]
 	var count: int = 2 + h % 2
+	var used: int = 0
 	for i: int in count:
-		var spot: Vector2 = spots[(h >> (i * 2) + i) % spots.size()] if i > 0 else spots[h % spots.size()]
-		var q: Vector2 = p + spot
-		draw_rect(Rect2(q + Vector2(5, 10), Vector2(2, 4)), COLOR_TREE_TRUNK)
-		draw_rect(Rect2(q + Vector2(0, 2), Vector2(12, 9)), crown)
-		draw_rect(Rect2(q + Vector2(2, 0), Vector2(8, 2)), crown)
-		draw_rect(Rect2(q + Vector2(2, 2), Vector2(4, 3)), light)
-		draw_rect(Rect2(q + Vector2(0, 10), Vector2(12, 1)), crown.darkened(0.3))
+		var pick: int = (h >> (i * 3)) % spots.size()
+		while used & (1 << pick):
+			pick = (pick + 1) % spots.size()
+		used |= 1 << pick
+		var foot: Vector2 = p + spots[pick] + Vector2((h >> (i + 5)) % 3 - 1, 0)
+		if region == 0:
+			_draw_dead_tree(foot, h >> i)
+		else:
+			_draw_dry_tree(foot, h >> i)
 
 
+## 마른 나무: 줄기와 성긴 잎 덩이 셋 (외곽선, 왼쪽 위 밝은 면).
+func _draw_dry_tree(foot: Vector2, h: int) -> void:
+	_draw_shadow(Rect2(foot + Vector2(-2, -2), Vector2(12, 4)))
+	draw_rect(Rect2(foot + Vector2(-1, -8), Vector2(3, 8)), COLOR_OBJECT_OUTLINE)
+	draw_rect(Rect2(foot + Vector2(0, -8), Vector2(1, 8)), COLOR_DRY_TRUNK)
+	var blobs: Array[Vector2] = [Vector2(-6, -15), Vector2(1, -18), Vector2(-2, -11)]
+	for k: int in blobs.size():
+		if k == 2 and h % 2 == 0:
+			continue
+		var b: Vector2 = foot + blobs[k] + Vector2((h >> k) % 3 - 1, 0)
+		draw_rect(Rect2(b + Vector2(-1, -1), Vector2(9, 7)), COLOR_OBJECT_OUTLINE)
+		draw_rect(Rect2(b, Vector2(7, 5)), COLOR_DRY_CROWN)
+		draw_rect(Rect2(b + Vector2(0, 4), Vector2(7, 1)), COLOR_DRY_CROWN_DARK)
+		draw_rect(Rect2(b + Vector2(1, 0), Vector2(3, 2)), COLOR_DRY_CROWN_LIGHT)
+
+
+## 죽은 나무: 잎 없는 검은 줄기와 갈라진 가지 (붉은 빛을 받은 가장자리).
+func _draw_dead_tree(foot: Vector2, h: int) -> void:
+	_draw_shadow(Rect2(foot + Vector2(-1, -2), Vector2(10, 3)))
+	draw_rect(Rect2(foot + Vector2(-1, -14), Vector2(2, 14)), COLOR_DEAD_TREE)
+	draw_rect(Rect2(foot + Vector2(-1, -14), Vector2(1, 12)), COLOR_DEAD_TREE_LIGHT)
+	var lean: int = 1 if h % 2 == 0 else -1
+	draw_rect(Rect2(foot + Vector2(1 if lean > 0 else -5, -11), Vector2(4, 1)), COLOR_DEAD_TREE)
+	draw_rect(Rect2(foot + Vector2(4 if lean > 0 else -6, -14), Vector2(1, 3)), COLOR_DEAD_TREE)
+	draw_rect(Rect2(foot + Vector2(-4 if lean > 0 else 1, -8), Vector2(3, 1)), COLOR_DEAD_TREE)
+	draw_rect(Rect2(foot + Vector2(-4 if lean > 0 else 3, -10), Vector2(1, 2)), COLOR_DEAD_TREE)
+	draw_rect(Rect2(foot + Vector2(-2, -17), Vector2(1, 3)), COLOR_DEAD_TREE)
+	draw_rect(Rect2(foot + Vector2(1, -16), Vector2(1, 2)), COLOR_DEAD_TREE)
+
+
+## 바위 덩이 위의 큰 돌 (바위 땅 타일 위에 얹어 덩이가 울퉁불퉁해 보이게).
 func _draw_boulder(p: Vector2, h: int, color: Color, dark: Color) -> void:
-	var shift: float = float(h % 5) - 2.0
-	draw_rect(Rect2(p + Vector2(3 + shift, 9), Vector2(26, 20)), dark)
-	draw_rect(Rect2(p + Vector2(5 + shift, 6), Vector2(22, 20)), color)
-	draw_rect(Rect2(p + Vector2(8 + shift, 4), Vector2(14, 3)), color)
-	draw_rect(Rect2(p + Vector2(8 + shift, 7), Vector2(8, 3)), color.lightened(0.25))
-	draw_rect(Rect2(p + Vector2(18 + shift, 14), Vector2(1, 6)), dark)
-	if h % 3 == 0:
-		# 작은 돌 하나 더
-		draw_rect(Rect2(p + Vector2(24, 24), Vector2(6, 5)), color)
-		draw_rect(Rect2(p + Vector2(24, 28), Vector2(6, 2)), dark)
+	_draw_shadow(Rect2(p + Vector2(12, 20), Vector2(16, 5)))
+	draw_rect(Rect2(p + Vector2(9, 10), Vector2(16, 13)), COLOR_OBJECT_OUTLINE)
+	draw_rect(Rect2(p + Vector2(10, 11), Vector2(14, 11)), color)
+	draw_rect(Rect2(p + Vector2(10, 18), Vector2(14, 4)), dark)
+	draw_rect(Rect2(p + Vector2(11, 11), Vector2(6, 2)), color.lightened(0.25))
+	if h % 4 == 0:
+		draw_rect(Rect2(p + Vector2(18, 13), Vector2(1, 4)), dark)
 
 
 ## 무너진 건물: 이어진 건물 칸은 한 채로 보이게, 바깥쪽 둘레에만 벽을 세운다. 벽은 높이가 들쭉날쭉하고 군데군데 무너져 있다.
