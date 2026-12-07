@@ -100,6 +100,17 @@ var _time: float = 0.0
 var ruined_fortress: bool = false
 
 
+func _ready() -> void:
+	BattleGrade.attach(self)
+
+
+## F9: 색 보정 켜고 끄기 (전후 비교용).
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_F9:
+		BattleGrade.toggle(self)
+
+
 ## 성벽 위에 세울 영웅 수를 정한다 (1~5명).
 func set_hero_count(count: int) -> void:
 	_hero_count = count
