@@ -4,7 +4,7 @@ class_name BattleGround
 ##  1. 풀 타일(ground.png 0줄)의 변형 4가지를 칸마다 섞어 깐다.
 ##  2. 흙 무게(몬스터 길 + 노이즈)가 높은 곳에 흙·진흙 타일 무늬를 칠하고, 그 둘레는 짓밟힌 풀 타일로 잇는다.
 ##     몬스터가 숲 길(FortressArt.FOREST_PATHS)에서 내려오는 곳이 흙이다. 들판에는 짓밟힌 풀 덩이(patches.png)를 드문드문 얹는다.
-##  3. 연기 기둥 자리(BattleAtmosphere.SMOKE_SOURCES)에 그을음을 둔다.
+##  3. 연기 기둥 자리(BattleAtmosphere.SMOKE_SOURCES)에 불탄 땅 덩이(patches.png 3줄)와 그을음을 둔다.
 ##  4. 바닥 장식(decals.png)을 씨앗값으로 고정해 흩뿌린다 (돌리지 않고 좌우만 뒤집는다).
 ##  5. 성벽 바로 앞(SHADE_HEIGHT)은 성벽 쪽으로 갈수록 어두워진다.
 ## 자리와 개수는 모두 [임시].
@@ -31,6 +31,7 @@ const PATCH_CELL: Vector2i = Vector2i(64, 40)
 const PATCH_DIRT: int = 0
 const PATCH_MUD: int = 1
 const PATCH_TRAMPLED: int = 2
+const PATCH_BURNT: int = 3
 
 ## 성벽 앞 그늘: 높이(px)와 가장 어두울 때 비율.
 const SHADE_HEIGHT: float = 80.0
@@ -150,8 +151,9 @@ static func _bake() -> Image:
 			var p: Vector2 = Vector2(gx + rng.randf_range(-10, 10), gy + rng.randf_range(-8, 8))
 			if weight[int(p.y) * width + int(p.x)] < DIRT_AT - TRAMPLED_BAND - 0.08 and rng.randf() < 0.4:
 				_patch(image, patches, PATCH_TRAMPLED, rng.randi_range(2, 3), p, rng)
-	# 3. 연기 기둥 자리의 그을음.
+	# 3. 연기 기둥 자리: 가장자리가 흐려지는 불탄 땅 덩이(큰 것)를 깔고 그을음을 얹는다.
 	for source: Vector2 in BattleAtmosphere.SMOKE_SOURCES:
+		_patch(image, patches, PATCH_BURNT, 0, source - Vector2(0, TOP), rng)
 		_decal(image, decals, "scorch", source - Vector2(0, TOP), false)
 	# 4. 장식.
 	for name: String in DECAL_COUNTS:
