@@ -224,16 +224,10 @@ func _draw() -> void:
 			var bar: Rect2 = Rect2(mid.x - 10.0, mid.y + thickness, 20.0, 2.0)
 			draw_rect(bar, COLOR_HP_BACK)
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), COLOR_HP)
-	# 부서진 판: 두 조각으로 갈라져 흩어지며 사라진다.
+	# 부서진 판: 부서진 방책 그림을 보이며 흐려져 사라진다.
 	for piece: Array in _broken:
 		var t: float = 1.0 - float(piece[2]) / BREAK_TIME
-		var a: Vector2 = piece[0]
-		var b: Vector2 = piece[1]
-		var mid: Vector2 = (a + b) * 0.5
-		var spread: Vector2 = (b - a).normalized() * 6.0 * t + Vector2(0.0, 4.0 * t)
-		var color: Color = Color(WOOD[2], 1.0 - t)
-		_draw_plank_shape(a - spread * Vector2(1, -1), mid - spread * Vector2(0.3, -1), thickness - 2.0, color)
-		_draw_plank_shape(mid + spread * Vector2(0.3, 1), b + spread, thickness - 2.0, color)
+		_draw_barricade(piece[0], piece[1], BARRICADE_BROKEN, Color(1, 1, 1, 1.0 - t))
 	# 판을 모두 놓았으면(들고 있는 판도 없으면) 미리보기를 보이지 않는다.
 	if _ghost_visible and hovered == null and get_remaining() > 0:
 		var ghost: Plank = _make_plank(_ghost_center)
@@ -241,42 +235,30 @@ func _draw() -> void:
 		_draw_plank_shape(ghost.a, ghost.b, thickness, color)
 
 
-## [임시] 나무 말뚝 방책 (사용자 요청 "실제 전장", docs/art/defense_battlefield.md 4-2의 9번): 도트 작업 세션의 방책 그림이 오기 전까지
-## 판 선을 따라 끝을 깎은 말뚝을 세우고 가로대로 묶어 그린다 (나무 경사 #2a1d15 #43301f #5e452c #7a5c3b). 판정(판 선과 두께)은 그대로다.
-## 깎인 판은 말뚝 몇 개가 부러져 짧아진다. hot: 놓을 판을 고르거나 맞았을 때 밝게.
-const STAKE_STEP: float = 4.0
-const STAKE_HEIGHT: float = 12.0
-const WOOD: Array[Color] = [Color("2a1d15"), Color("43301f"), Color("5e452c"), Color("7a5c3b")]
+## 나무 말뚝 방책 (사용자 요청 "실제 전장", docs/art/defense_battlefield.md 4-1의 4번 그림): 도트 작업 세션의 barricade.png.
+## 칸 56x20 둘(멀쩡한 것, 부서진 것), 기준점 (28, 10) = 판 가운데. 판의 a→b 각도로 돌려 그린다. 길이가 48이 아니면 가로만 늘인다.
+## 판정(판 선과 두께)은 그대로다. 내구도가 1/3 아래로 깎이면 부서진 그림을 보인다 ([임시]). hot: 놓을 판을 고르거나 맞았을 때 밝게.
+const BARRICADE: Texture2D = preload("res://assets/tiles/battlefield/barricade.png")
+const BARRICADE_WHOLE: Rect2 = Rect2(0, 0, 56, 20)
+const BARRICADE_BROKEN: Rect2 = Rect2(56, 0, 56, 20)
+const BARRICADE_ORIGIN: Vector2 = Vector2(28, 10)
+const BARRICADE_LENGTH: float = 48.0
+const BARRICADE_BROKEN_RATE: float = 1.0 / 3.0
+const BARRICADE_HOT: Color = Color(1.4, 1.35, 1.25, 1.0)
 
 
 func _draw_palisade(plank: Plank, hot: bool) -> void:
-	var length: float = plank.a.distance_to(plank.b)
-	var dir: Vector2 = (plank.b - plank.a) / maxf(length, 0.001)
-	var bright: float = 0.35 if hot else 0.0
-	# 바닥 그림자 (빛이 왼쪽 위에서 오므로 오른쪽 아래로).
-	var side: Vector2 = dir.orthogonal() * 1.5
-	var off: Vector2 = Vector2(2, 1)
-	draw_colored_polygon(PackedVector2Array([plank.a + side + off, plank.b + side + off, plank.b - side + off, plank.a - side + off]),
-			BattleFx.SHADOW_COLOR)
 	var ratio: float = clampf(plank.hp / _max_hp, 0.0, 1.0) if _max_hp > 0.0 else 1.0
-	var count: int = maxi(int(length / STAKE_STEP), 1)
-	var start: float = (length - (count - 1) * STAKE_STEP) * 0.5
-	# 뒤(위) 가로대.
-	draw_line((plank.a + Vector2(0, -8)).round(), (plank.b + Vector2(0, -8)).round(), WOOD[1].lightened(bright), 1.0)
-	for k: int in count:
-		var base: Vector2 = (plank.a + dir * (start + k * STAKE_STEP)).round()
-		var height: float = STAKE_HEIGHT - float((k * 7) % 3)
-		# 깎인 정도만큼 말뚝이 부러져 짧아진다 (자리마다 정해진 순서로).
-		if float((k * 5 + 3) % 10) / 10.0 >= ratio:
-			height = 3.0
-		var top: float = base.y - height
-		draw_rect(Rect2(base.x - 1, top + 1, 3, height), WOOD[0].lightened(bright))
-		draw_rect(Rect2(base.x - 1, top + 1, 1, height - 1), WOOD[3].lightened(bright))
-		draw_rect(Rect2(base.x, top + 1, 1, height - 1), WOOD[2].lightened(bright))
-		if height > 4.0:
-			draw_rect(Rect2(base.x, top, 1, 1), WOOD[2].lightened(bright))
-	# 앞 가로대.
-	draw_line((plank.a + Vector2(0, -3)).round(), (plank.b + Vector2(0, -3)).round(), WOOD[1].lightened(bright), 1.0)
+	var src: Rect2 = BARRICADE_BROKEN if ratio < BARRICADE_BROKEN_RATE else BARRICADE_WHOLE
+	_draw_barricade(plank.a, plank.b, src, BARRICADE_HOT if hot else Color.WHITE)
+
+
+func _draw_barricade(a: Vector2, b: Vector2, src: Rect2, modulate_color: Color) -> void:
+	var center: Vector2 = ((a + b) * 0.5).round()
+	var stretch: float = maxf(a.distance_to(b) / BARRICADE_LENGTH, 0.1)
+	draw_set_transform(center, (b - a).angle(), Vector2(stretch, 1.0))
+	draw_texture_rect_region(BARRICADE, Rect2(-BARRICADE_ORIGIN, src.size), src, modulate_color)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_plank_shape(a: Vector2, b: Vector2, width: float, color: Color) -> void:

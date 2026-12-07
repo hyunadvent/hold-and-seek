@@ -118,10 +118,16 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2(e.x, e.y).round(), Vector2.ONE), Color(color, 1.0 - life * 0.8))
 
 
+## 횃불 빛 번짐 그림 (도트 작업 세션, 성채 sheet (100, 0) 32x24): 불꽃 가운데(횃불 칸의 (2, 1))가 그림의 (16, 9)에 오게 둔다.
+const GLOW_RECT: Rect2 = Rect2(100, 0, 32, 24)
+const GLOW_ANCHOR: Vector2 = Vector2(16, 9)
+
+
 func _draw_glow() -> void:
 	for t: int in FortressArt.TORCH_X.size():
+		# 깜빡임 [임시]: 알파를 0.7~1.0 사이로 흔든다.
 		var flicker: float = 0.85 + 0.15 * sin(_time * 9.0 + t * 1.7) * sin(_time * 5.3 + t)
-		var c: Vector2 = torch_point(t)
-		for k: int in 4:
-			var r: float = GLOW_RADIUS * (1.0 - k * 0.22) * flicker
-			_glow.draw_circle(c, r, Color(GLOW_COLOR, GLOW_COLOR.a * (0.5 + k * 0.25)))
+		var flame: Vector2 = Vector2(FortressArt.TORCH_X[t] + 2, Battlefield.WALL_TOP - 6 + 1)
+		_glow.draw_texture_rect_region(FortressArt.SHEET, Rect2(flame - GLOW_ANCHOR, GLOW_RECT.size), GLOW_RECT, Color(1, 1, 1, flicker))
+		# 그림 바깥으로 아주 옅게 번지는 둥근 빛 (더하기 섞기).
+		_glow.draw_circle(flame, GLOW_RADIUS * flicker, Color(GLOW_COLOR, GLOW_COLOR.a * 0.4))

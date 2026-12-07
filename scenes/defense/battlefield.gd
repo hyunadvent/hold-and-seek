@@ -228,16 +228,31 @@ func _draw_scars() -> void:
 		var alpha: float = lerpf(1.0, BLOOD_DIM_TO, clampf(_blood_age[i] / BLOOD_DIM_TIME, 0.0, 1.0))
 		if _blood_removing[i] >= 0.0:
 			alpha *= _blood_removing[i] / BLOOD_REMOVE_TIME
-		var texture: ImageTexture = BattleFx.blood_texture(_blood_variant[i])
-		draw_texture(texture, _blood_pos[i] - (texture.get_size() * 0.5).round(), Color(1, 1, 1, alpha))
-	# 박힌 화살: 날아온 쪽으로 기운 짧은 대와 깃. 촉은 땅에 묻혀 보이지 않는다.
+		# 도트 작업 세션의 피 장식 세 가지(변형 번호의 홀짝으로 좌우 뒤집기).
+		var variant: int = _blood_variant[i]
+		_draw_decal(BLOOD_DECALS[variant % BLOOD_DECALS.size()], _blood_pos[i], variant % 2 == 1, alpha)
+	# 박힌 화살 (장식 arrow_stuck, 기준점이 땅에 꽂힌 끝): 날아온 쪽으로 기울게 좌우를 정한다.
 	for i: int in _arrow_pos.size():
 		var alpha: float = clampf((ARROW_STAY + ARROW_FADE - _arrow_age[i]) / ARROW_FADE, 0.0, 1.0)
-		var back: Vector2 = Vector2(-_arrow_dir[i].x, -absf(_arrow_dir[i].y) - 0.6).normalized()
-		var p: Vector2 = _arrow_pos[i]
-		draw_line(p, p + back * 6.0, Color(BattleFx.ARROW_SHAFT, alpha), 1.0)
-		draw_line(p + back * 5.0, p + back * 7.0, Color(BattleFx.ARROW_FLETCH, alpha), 1.0)
-		draw_rect(Rect2(p + Vector2(-1, 0), Vector2(2, 1)), Color(BattleFx.SHADOW_COLOR, BattleFx.SHADOW_COLOR.a * alpha))
+		_draw_decal("arrow_stuck", _arrow_pos[i], _arrow_dir[i].x < 0.0, alpha)
+
+
+const BLOOD_DECALS: Array[String] = ["blood_splat", "blood_drops", "blood_smear"]
+
+
+## 바닥 장식 그림 하나 (BattleGround.DECALS, 기준점을 point에). flip이면 좌우를 뒤집는다 (돌리지는 않는다).
+func _draw_decal(name: String, point: Vector2, flip: bool, alpha: float) -> void:
+	var info: Dictionary = BattleGround.get_decals().get(name, {})
+	if info.is_empty():
+		return
+	var rect: Rect2i = info["rect"]
+	var origin: Vector2 = info["origin"]
+	var size: Vector2 = Vector2(rect.size)
+	if flip:
+		draw_texture_rect_region(BattleGround.DECALS, Rect2((point - Vector2(size.x - origin.x, origin.y)).round() + Vector2(size.x, 0), Vector2(-size.x, size.y)),
+				Rect2(rect), Color(1, 1, 1, alpha))
+	else:
+		draw_texture_rect_region(BattleGround.DECALS, Rect2((point - origin).round(), size), Rect2(rect), Color(1, 1, 1, alpha))
 
 
 ## F9: 색 보정 켜고 끄기 (전후 비교용).
