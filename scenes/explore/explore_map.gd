@@ -716,7 +716,8 @@ func _build_surface_chunk(chunk: Vector2i) -> Array:
 						if corner_bits[k] & (1 << order):
 							mask |= 1 << k
 							if region < 0:
-								region = corner[k]
+								# 숲 그림 칸(-1)은 숲 줄 (trail_forest)
+								region = REGION_FOREST if corner[k] < 0 else corner[k]
 								first_k = k
 					var before: int = edges.size()
 					_append_edge(edges, order, maxi(region, 0), mask, h, at)
