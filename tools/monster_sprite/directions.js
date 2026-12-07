@@ -178,66 +178,107 @@ function demonFrames() {
 }
 
 // ---------- 블러드 몬스터 앞모습 ----------
-// 살덩어리 몸 한가운데에 세로로 찢어진 입. 입 양쪽에 이빨이 줄지어 있다. 양옆에 짧은 촉수 다리.
-// 공격: 화면 오른쪽 촉수를 들어 올렸다가(1~3칸) 앞(화면 아래)으로 할퀴고 흰 할퀸 자국이 남는다(4~6칸).
+// 사용자가 그린 앞모습(2026-12-07, 받은 그림 blood_monster_front_draft.png에서 도트를 뽑았다)을 그대로 쓴다: 위쪽 가득 이빨이 난 입, 양옆으로 늘어진 팔, 가운데 두 다리.
+// 오른쪽 그림보다 크다 (가로 36칸, 오른쪽 모습은 20칸). 그린 크기 그대로 둔다.
+// 동작은 이 그림을 부위로 나눠 움직인다 (부위: 몸, 왼팔, 오른팔, 왼다리, 오른다리. 그림자는 그대로).
+//  - 서기: 몸과 두 팔이 1칸 내려갔다 올라온다 (오른쪽 그림과 같은 박자).
+//  - 걷기: 몸이 들썩이고, 왼다리+오른팔 / 오른다리+왼팔이 번갈아 1칸 든다.
+//  - 공격: 몸을 일으키며 두 팔을 들었다가(1~3칸) 앞(화면 아래)으로 내리찍고 흰 베기 빛(4칸), 할퀸 자국(5~6칸)이 남는다.
 const BLOOD_PAL = {
   a: [0, 0, 0, 255], e: [110, 20, 56, 255], g: [162, 43, 75, 255], k: [207, 69, 84, 255], // 윤곽, 몸 (어두운 → 밝은)
   f: [217, 216, 216, 255], i: [192, 191, 191, 255],                                      // 이빨
-  h: [49, 19, 57, 255], j: [31, 26, 26, 255],                                            // 입 속
-  W: [244, 237, 234, 255], X: [210, 206, 204, 255], Y: [177, 169, 166, 255],             // 할퀸 자국
+  h: [49, 19, 57, 255],                                                                  // 입 속
+  W: [244, 237, 234, 255], X: [210, 206, 204, 255], Y: [177, 169, 166, 255],             // 베기 빛
   v: [83, 69, 69, 255],                                                                  // 그림자
 };
-const BLOOD_BODY = [
-  '........aaaa........', // 42
-  '......aaekkeaa......', // 43
-  '.....aegkkkkgea.....', // 44
-  '.....aeaffffaea.....', // 45  입 위 이빨
-  '....aegfhhhhfgea....', // 46
-  '....aegffhhffgea....', // 47  이빨이 양쪽에서 번갈아 안으로
-  '....aegihjjhigea....', // 48
-  '...aeggffjjffggea...', // 49
-  '...aeggihjjhiggea...', // 50
-  '..aegggffhhffgggea..', // 51
-  '..aeggggiffiggggea..', // 52  입 아래 이빨
-  '.aegggggaaaaggggggea', // 53
-  '.aegggggggggggggggea', // 54
+const BLOOD_X = 32, BLOOD_Y = 32; // 격자 첫 칸의 자리 (가운데 x 50, 다리 아래 윤곽 y 57)
+const BLOOD_FRONT = [
+  '.............aaaaaaaaaa.............', // 32
+  '............aeiffhhffiha............', // 33
+  '............agffhhhhffgae...........', // 34
+  '..........aaeehhhhhhhhegha..........', // 35
+  '..........aaiifffhhfffiiea..........', // 36
+  '..........aaifiihhhhiifiea..........', // 37
+  '..........aaeehhhhhhhheeea..........', // 38
+  '..........aaehhhhhhhhhiiea..........', // 39
+  '.........aaaiihhhhhhfffieaa.........', // 40
+  '.........aaaifffhhhhhheeehaa........', // 41
+  '........aeaaeiihhhhhhhheeheea.......', // 42
+  '.......aaeeeahhhhhhhhiihheeeaa......', // 43
+  '......aaeeeehaifhhhhfiheeeegeaa.....', // 44
+  '.....aheggaaeeaffhhhhhegeagggeea....', // 45
+  '....aegggeaageekkeeeegggeaaggggea...', // 46
+  '...aaeggeaaaggegggeegggghaaagggeaa..', // 47
+  '..aaegggaaaeggggggggggggeeaaagekaa..', // 48
+  '.aaaggggaaaeggggggggggggeeaaaggggga.', // 49
+  '.aggeggga.agggggggggggggggavageegga.', // 50
+  '.aggeega..aggggeeeeeggggggavageegga.', // 51
+  '.aeeeega..agggeeeeeeeggggga.ageeega.', // 52
+  '.aeeaega..aaggeaaaaaaeegeaa.ageaeea.', // 53
+  '.aea.aaa..aaeeeavvvvvaheea..aav.aea.', // 54
+  '..aa.aa...aaeeaavvvvvaheeav.vav.aa..', // 55
+  '........vvaaeeavvvvvvaeeeavv........', // 56
+  '.......vvvaaaaavvvvvvaaaaavvv.......', // 57
+  '.......vvvvvvvvvvvvvvvvvvvvvv.......', // 58
+  '........vvvvvvvvvvvvvvvvvvvv........', // 59
+  '...........vvvvvvvvvvvvvvv..........', // 60
+  '...........vvvvvvvvvvvvvvv..........', // 61
 ];
-const BLOOD_FEET = [
-  '.aegaegaggggaegaega.', // 55
-  '..aa.aa.aaaa.aa.aa..', // 56
-];
-const BLOOD_FEET2 = [ // 걸음: 다리가 번갈아 든다
-  '.aegaega.aa.aegaega.',
-  '..aa.aa......aa.aa..',
-];
-const ARM_L = ['aea.', 'agea', '.aga', '..a.']; // 화면 왼쪽 촉수 (몸 옆, 51줄부터)
-const ARM_R = mirrorRows(ARM_L);
-const ARM_UP = ['.aaa', 'akga', 'agea', 'aea.', 'aa..', 'ea..']; // 들어 올린 화면 오른쪽 촉수 (손끝이 위)
-const ARM_HIT = ['..a', '.aga', 'agea', 'aea.', 'aa..']; // 앞으로 할퀸 촉수
-const SCRATCH = [
-  ['W..W..W', 'WX.WX.W', 'X..X..X', 'Y..Y..Y'],
-  ['X..X..X', 'Y..Y..Y'],
-  ['Y..Y..Y'],
-];
-const BX = 40;
-function bloodFront(dy, step, pose) {
+// 부위: 줄(격자 번호)과 칸으로 나눈다. 다리는 20줄부터, 팔은 13줄부터 바깥 칸.
+function bloodPart(r, c) {
+  if (r >= 13 && c <= 8) return 'armL';
+  if (r >= 13 && c >= 28) return 'armR';
+  if (r >= 20 && c <= 17) return 'legL';
+  if (r >= 20) return 'legR';
+  return 'body';
+}
+// 그림자: 받은 그림의 그림자 칸에, 다리에 가린 곳(그림자 줄의 왼끝~오른끝)을 채운다.
+const BLOOD_SHADOW = (() => {
+  const cells = [];
+  BLOOD_FRONT.forEach((r, y) => {
+    const xs = [...r].map((ch, x) => (ch === 'v' ? x : -1)).filter((x) => x >= 0);
+    if (!xs.length) return;
+    const fill = y >= 24;
+    for (let x = fill ? Math.min(...xs) : 0; x <= (fill ? Math.max(...xs) : r.length - 1); x++) if (fill || r[x] === 'v') cells.push([x, y]);
+  });
+  return cells;
+})();
+// off: 부위별로 내려가는 칸 수 (음수는 위로)
+function bloodFront(off, slash) {
   const g = blank();
-  stamp(g, SHADOW, BX, 56);
-  stamp(g, step ? BLOOD_FEET2 : BLOOD_FEET, BX, 55, 0, dy);
-  stamp(g, BLOOD_BODY, BX, 42, 0, dy);
-  stamp(g, ARM_L, BX - 2, 50, 0, dy);
-  if (pose === 'up1') stamp(g, ARM_UP, BX + 18, 45, 0, dy);
-  else if (pose === 'up2') stamp(g, ARM_UP, BX + 18, 42, 0, dy);
-  else if (pose === 'hit') stamp(g, ARM_HIT, BX + 15, 54, 0, dy);
-  else stamp(g, ARM_R, BX + 18, 50, 0, dy);
+  const put = (x, y, ch) => { const X = BLOOD_X + x, Y = BLOOD_Y + y; if (X >= 0 && Y >= 0 && X < C && Y < C) g[Y][X] = ch; };
+  for (const [x, y] of BLOOD_SHADOW) put(x, y, 'v');
+  // 몸이 올라가도 다리와 몸 사이가 비지 않게, 다리 바로 위 몸 줄을 제자리에 한 번 깐다.
+  BLOOD_FRONT.forEach((r, y) => { if (y >= 17 && y < 20) [...r].forEach((ch, x) => { if (ch !== '.' && ch !== 'v' && bloodPart(y, x) === 'body') put(x, y, ch); }); });
+  for (const part of ['legL', 'legR', 'body', 'armL', 'armR']) {
+    BLOOD_FRONT.forEach((r, y) => [...r].forEach((ch, x) => {
+      if (ch === '.' || ch === 'v' || bloodPart(y, x) !== part) return;
+      put(x, y + (off[part] || 0), ch);
+    }));
+  }
+  if (slash) slash.forEach((r, i) => { const x0 = Math.floor((36 - r.length) / 2); [...r].forEach((ch, j) => { if (ch !== '.') put(x0 + j, 27 + i, ch); }); });
   return g;
 }
+const BLOOD_SLASH = [
+  ['WX..........................XW', '.WWX......................XWW.', '..XWWWWXXXXXXXXXXXXXXXXWWWWX..', '....XXWWWWWWWWWWWWWWWWWWXX....', '........YYYYYYYYYYYYYY........'],
+  ['X.....X......X......X.....X', '.X.....X.....X.....X.....X.', '.Y.....Y.....Y.....Y.....Y.'],
+  ['Y......Y.....Y.....Y......Y'],
+];
 function bloodFrames() {
-  const idle = [0, 0, 1, 1, 0, 0].map((dy) => bloodFront(dy, 0, 'rest'));
-  const walk = [[0, 0], [-1, 1], [0, 0], [1, 0], [0, 0], [-1, 1], [0, 0], [1, 0]].map(([dy, s]) => bloodFront(dy, s, 'rest'));
-  const attack = [bloodFront(0, 0, 'rest'), bloodFront(-1, 0, 'up1'), bloodFront(-2, 0, 'up2'), bloodFront(-3, 0, 'up2')];
-  for (let k = 0; k < 3; k++) { const g = bloodFront(0, 0, 'hit'); stamp(g, SCRATCH[k], BX + 11, 58); attack.push(g); }
-  attack.push(bloodFront(0, 0, 'rest'));
+  const all = (d, extra = {}) => ({ body: d, armL: d, armR: d, ...extra });
+  const idle = [0, 0, 1, 1, 0, 0].map((d) => bloodFront(all(d)));
+  const walk = [[0, ''], [-1, 'A'], [0, ''], [1, ''], [0, ''], [-1, 'B'], [0, ''], [1, '']].map(([d, s]) => bloodFront(all(d,
+    s === 'A' ? { legL: -1, armR: d - 1 } : s === 'B' ? { legR: -1, armL: d - 1 } : {})));
+  const attack = [
+    bloodFront(all(0)),
+    bloodFront(all(-1, { armL: -2, armR: -2 })),
+    bloodFront(all(-2, { armL: -4, armR: -4 })),
+    bloodFront(all(-2, { armL: -4, armR: -4 })),
+    bloodFront(all(1), BLOOD_SLASH[0]),
+    bloodFront(all(0), BLOOD_SLASH[1]),
+    bloodFront(all(0), BLOOD_SLASH[2]),
+    bloodFront(all(0)),
+  ];
   return { Idle: idle, Walk: walk, Attack01: attack };
 }
 
