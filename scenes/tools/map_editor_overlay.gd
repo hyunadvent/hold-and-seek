@@ -70,6 +70,8 @@ func _draw_marks(map: ExploreMapData, size: float) -> void:
 		var rect: Rect2i = editor.handle_rect(handle)
 		var box: Rect2 = Rect2(Vector2(rect.position) * size, Vector2(rect.size) * size)
 		var color: Color = _handle_color(String(handle["kind"]))
+		if handle["kind"] == "wall":
+			continue  # 성채는 그림으로 보인다 (고르면 선택 테두리만)
 		if handle["kind"] == "encounter":
 			draw_rect(box, Color(color, 0.15))
 			draw_rect(box, color, false, line_width)

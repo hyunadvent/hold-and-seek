@@ -10,7 +10,7 @@ extends RefCounted
 const ENTITY_SCRIPT: String = "res://scripts/explore_entity.gd"
 const ENCOUNTER_SCRIPT: String = "res://scripts/explore_encounter.gd"
 const ITEM_SCRIPT: String = "res://scripts/item_data.gd"
-const MAIN_POINTS: Array[String] = ["tutorial_start", "travel_stop", "retreat_stop", "first_wall_back"]
+const MAIN_POINTS: Array[String] = ["tutorial_start", "travel_stop", "retreat_stop", "first_wall_back", "first_wall", "last_wall"]
 
 var _sections: Array[String] = []  # "[" 로 시작하는 줄부터 다음 "[" 줄 앞까지
 var _ext_ids: Dictionary = {}  # 경로 → id

@@ -59,7 +59,8 @@ func _build_add_list() -> void:
 func _build_handle(handle: Dictionary) -> void:
 	_box.add_child(_wrap_label(String(handle["label"])))
 	var rect: Rect2i = editor.handle_rect(handle)
-	_box.add_child(editor.make_label("칸 (%d, %d)" % [rect.position.x, rect.position.y]))
+	var at: Vector2i = editor.map.get(String(handle["prop"])) if handle["kind"] == "wall" else rect.position
+	_box.add_child(editor.make_label("칸 (%d, %d)" % [at.x, at.y]))
 	match String(handle["kind"]):
 		"entity":
 			_build_entity(handle["ref"])
@@ -69,6 +70,8 @@ func _build_handle(handle: Dictionary) -> void:
 			_build_item(int(handle["index"]))
 		"waypoint":
 			_box.add_child(_wrap_label("후퇴 길 점은 옮기거나 지웁니다 (첫 점과 끝 점은 성채 자리라 지우지 않습니다)."))
+		"wall":
+			_box.add_child(_wrap_label("성채 칸 아무 곳이나 잡아 끌어 옮깁니다. 칸 좌표는 왼쪽 사다리 아래 칸입니다. 안뜰 칸, 후퇴 길의 성채 쪽 점, 막힌 칸이 함께 바뀝니다. 둘레 나무는 칠하기로 비웁니다."))
 		_:
 			_box.add_child(_wrap_label("이 칸은 옮기기만 합니다."))
 	if editor.can_delete(handle):
@@ -181,7 +184,20 @@ func _dialogue_option(entity: ExploreEntity) -> void:
 	for path: String in editor.resource_list("dialogue"):
 		entries.append([path.get_file().get_basename(), path])
 	_option("대화 파일 (data/dialogue)", entries, entity.dialogue, func(value: Variant) -> void:
-		editor.change_prop(entity, "dialogue", value))
+		editor.change_prop(entity, "dialogue", value)
+		refresh.call_deferred())
+	# 3차: 대화 고치기, 새 대화 파일
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	_box.add_child(row)
+	if entity.dialogue != "":
+		var edit: Button = editor.make_button("대화 고치기")
+		edit.pressed.connect(func() -> void: editor.open_dialogue(entity))
+		row.add_child(edit)
+	var fresh: Button = editor.make_button("새 대화")
+	fresh.tooltip_text = "새 대화 파일을 만들어 이 물건에 붙인다"
+	fresh.pressed.connect(func() -> void: editor.new_dialogue(entity))
+	row.add_child(fresh)
 
 
 func _text(title: String, resource: Resource, prop: String) -> void:

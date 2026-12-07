@@ -3,6 +3,7 @@ extends Control
 ## 맵 에디터 (사용자 요청): 탐색 맵(data/explore/prologue_map.tres)을 게임과 같은 그림으로 보면서 고쳐 저장한다.
 ## 1차: 지형 칠하기, 맵 물건 옮기기, 겹쳐 보기, 저장 뒤 길 검사.
 ## 2차: 칠하기 도구(붓, 채우기, 사각형, 지형 집기), 다시 하기, 물건 놓기·지우기, 물건 속성 바꾸기(오른쪽 판).
+## 3차: 물건 목록과 찾기(L), 대화 파일 편집, 성채 자리 옮기기, 여기서 시험 실행(T: 저장하고 가리킨 칸에서 게임을 띄운다).
 ## 실행: godot --path . res://scenes/tools/map_editor.tscn
 ## 조작: 왼쪽 클릭 = 칠하기 / 옮기기 / 놓기, 오른쪽·가운데 끌기 또는 방향키·WASD = 둘러보기, 휠 = 확대·축소,
 ## Ctrl+Z = 되돌리기, Ctrl+Y·Ctrl+Shift+Z = 다시 하기, Ctrl+S = 저장, P·M·N = 모드, B·F·R·I = 칠하기 도구,
@@ -104,6 +105,10 @@ var _status: Label
 var _report_panel: PanelContainer
 var _report: Label
 var _props: MapEditorProps
+var _list_panel: MapEditorList
+var _dialogue_panel: MapEditorDialogue
+## 성채를 옮겨 막힌 칸 지도를 다시 만들어야 하는지 (끄는 동안은 미룬다).
+var _blocks_dirty: bool = false
 var _mode_buttons: Array[Button] = []
 var _tool_buttons: Array[Button] = []
 var _terrain_buttons: Dictionary = {}
@@ -276,6 +281,17 @@ func _build_ui() -> void:
 		button.tooltip_text = String(entry[1])
 		button.pressed.connect(entry[2])
 		actions.add_child(button)
+	var actions2: HBoxContainer = HBoxContainer.new()
+	actions2.add_theme_constant_override("separation", 2)
+	box.add_child(actions2)
+	var list_button: Button = make_button("목록 L")
+	list_button.tooltip_text = "맵 물건 목록, 칸 좌표로 가기"
+	list_button.pressed.connect(func() -> void: _list_panel.open())
+	actions2.add_child(list_button)
+	var test_button: Button = make_button("시험 T")
+	test_button.tooltip_text = "저장하고 화면 가운데 칸에서 게임을 띄운다 (T는 가리킨 칸)"
+	test_button.pressed.connect(func() -> void: _test_run(_cell_at_screen(Vector2(320, 180))))
+	actions2.add_child(test_button)
 	box.add_child(make_label("휠: 확대 (50% 아래는 색 지도)\n오른쪽 끌기·WASD: 이동\nAlt+클릭: 지형 집기  Del: 지우기"))
 	# 아래 상태 줄: 가리킨 칸, 지형, 지역, 물건
 	var bar: PanelContainer = PanelContainer.new()
@@ -304,6 +320,22 @@ func _build_ui() -> void:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close.pressed.connect(func() -> void: _report_panel.visible = false)
 	report_box.add_child(close)
+	# 물건 목록과 대화 편집 창 (3차)
+	_list_panel = MapEditorList.new()
+	_list_panel.editor = self
+	add_child(_list_panel)
+	_dialogue_panel = MapEditorDialogue.new()
+	_dialogue_panel.editor = self
+	add_child(_dialogue_panel)
+
+
+## 뒤의 맵이 비치지 않는 바탕 (목록·대화 창. 글자를 읽기 쉽게).
+func make_opaque(panel: PanelContainer) -> void:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.1, 0.1, 0.12)
+	style.border_color = Color(0.45, 0.45, 0.5)
+	style.set_border_width_all(1)
+	panel.add_theme_stylebox_override("panel", style)
 
 
 func make_label(text: String) -> Label:
@@ -426,7 +458,12 @@ func _rect_between(a: Vector2i, b: Vector2i) -> Rect2i:
 
 
 func _over_panel(screen: Vector2) -> bool:
-	return screen.x < PANEL_WIDTH or (_props.visible and _props.get_rect().has_point(screen))
+	if screen.x < PANEL_WIDTH or screen.y >= 346:
+		return true
+	for panel: Control in [_props, _list_panel, _dialogue_panel, _report_panel]:
+		if panel != null and panel.visible and panel.get_rect().has_point(screen):
+			return true
+	return false
 
 
 func _process(delta: float) -> void:
@@ -444,6 +481,9 @@ func _process(delta: float) -> void:
 			move.y += 1.0
 	if move != Vector2.ZERO:
 		_camera.position += move.normalized() * PAN_SPEED * delta / zoom()
+	if _blocks_dirty and _drag.is_empty():
+		_blocks_dirty = false
+		_rebuild_blocked()
 	if _overview_dirty:
 		_overview_dirty = false
 		_overview_texture.update(_overview_image)
@@ -481,7 +521,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_tool(Tool.PICK)
 		elif key.keycode == KEY_DELETE or key.keycode == KEY_BACKSPACE:
 			delete_selected()
+		elif key.keycode == KEY_L:
+			_list_panel.open()
+		elif key.keycode == KEY_T:
+			_test_run(_hover_cell)
 		elif key.keycode == KEY_ESCAPE:
+			_list_panel.visible = false
+			_dialogue_panel.visible = false
 			_selected = {}
 			_rect_start = Vector2i(-1, -1)
 			_refresh_props()
@@ -544,7 +590,13 @@ func _press(cell: Vector2i, alt: bool = false) -> void:
 			_drag_old = _handle_get(handle)
 			var rect: Rect2i = handle_rect(handle)
 			# 한 칸짜리 물건은 가리킨 칸으로 옮긴다 (멀리서 집었을 때 비켜나지 않게).
-			_drag_grab = cell - rect.position if rect.size != Vector2i.ONE else Vector2i.ZERO
+			# 범위(숨은 무리)는 잡은 자리를 지키고, 성채는 사다리 칸 기준으로 잡은 자리를 지킨다.
+			if _drag_old is Rect2i:
+				_drag_grab = cell - rect.position
+			elif rect.size != Vector2i.ONE:
+				_drag_grab = cell - (_drag_old as Vector2i)
+			else:
+				_drag_grab = Vector2i.ZERO
 	_update_status()
 
 
@@ -947,6 +999,9 @@ func handles() -> Array[Dictionary]:
 	for encounter: ExploreEncounter in map.encounters:
 		var battle: String = encounter.battle.resource_path.get_file().get_basename() if encounter.battle != null else "?"
 		list.append({"kind": "encounter", "ref": encounter, "label": "숨은 무리: %s (%dx%d칸)" % [battle, encounter.area.size.x, encounter.area.size.y]})
+	# 성채는 맨 뒤 (넓어서, 안의 다른 물건이 먼저 잡히게). 성채 칸 아무 곳이나 잡아 끈다.
+	list.append({"kind": "wall", "prop": "first_wall", "label": "첫 성채 (잃어버린 수도)"})
+	list.append({"kind": "wall", "prop": "last_wall", "label": "최후의 성채"})
 	return list
 
 
@@ -986,6 +1041,8 @@ func selected_handle() -> Dictionary:
 
 
 func handle_rect(handle: Dictionary) -> Rect2i:
+	if handle["kind"] == "wall":
+		return map.get_wall_cells(map.get(String(handle["prop"])))
 	var value: Variant = _handle_get(handle)
 	if value is Rect2i:
 		return value
@@ -1019,8 +1076,99 @@ func _handle_set(handle: Dictionary, value: Variant) -> void:
 			map.retreat_dropoffs[int(handle["index"])] = value
 		"item":
 			map.placed_item_cells[int(handle["index"])] = value
+		"wall":
+			_move_wall(String(handle["prop"]), value)
 		_:
 			map.set(String(handle["prop"]), value)
+
+
+## 성채를 옮긴다. 성채에 딸린 칸도 함께 옮긴다: 첫 성채는 안뜰 칸(first_wall_back = 후퇴 길 첫 점)과 후퇴 길 둘째 점(성문 앞),
+## 최후의 성채는 후퇴 길 끝 점(= last_wall). 막는 칸(성벽, 성)은 다시 계산한다.
+func _move_wall(prop: String, cell: Vector2i) -> void:
+	var delta: Vector2i = cell - (map.get(prop) as Vector2i)
+	if delta == Vector2i.ZERO:
+		return
+	map.set(prop, cell)
+	var points: Array[Vector2i] = map.retreat_waypoints
+	if prop == "first_wall":
+		if not points.is_empty() and points[0] == map.first_wall_back:
+			points[0] += delta
+			if points.size() > 2:
+				points[1] += delta
+		map.first_wall_back += delta
+	elif not points.is_empty():
+		points[points.size() - 1] += delta
+	map._fortress_blocks_built = false
+	_blocks_dirty = true
+
+
+## 막힌 칸 지도를 처음부터 다시 만든다 (성채를 옮긴 뒤).
+func _rebuild_blocked() -> void:
+	for y: int in map.height:
+		for x: int in map.width:
+			_blocked_image.set_pixel(x, y, Color.WHITE if map.is_blocked(Vector2i(x, y)) else Color.TRANSPARENT)
+	_overview_dirty = true
+
+
+# ---------- 찾기, 대화, 시험 실행 (3차) ----------
+
+## 그 칸이 화면 가운데에 오게 한다.
+func go_to_cell(cell: Vector2i) -> void:
+	_camera.position = map.cell_center(cell)
+	_notice = "칸 (%d, %d)로 갔습니다" % [cell.x, cell.y]
+	_update_status()
+
+
+## 그 물건 자리로 가서 고른다 (옮기기 모드).
+func go_to_handle(handle: Dictionary) -> void:
+	var rect: Rect2i = handle_rect(handle)
+	_camera.position = (map.cell_center(rect.position) + map.cell_center(rect.end - Vector2i.ONE)) / 2.0
+	if _mode != Mode.MOVE:
+		_set_mode(Mode.MOVE)
+	_selected = handle
+	_refresh_props()
+	_update_status()
+
+
+## 고른 물건의 대화 파일을 연다.
+func open_dialogue(entity: ExploreEntity) -> void:
+	if entity.dialogue != "":
+		_dialogue_panel.open(entity.dialogue)
+
+
+## 고른 물건에 새 대화 파일을 만들어 붙이고 연다 (파일은 저장할 때 생긴다).
+func new_dialogue(entity: ExploreEntity) -> void:
+	var base: String = "sign" if entity.kind == ExploreEntity.Kind.SIGN else ("npc" if entity.kind == ExploreEntity.Kind.NPC else "dialogue")
+	var path: String = MapEditorDialogue.new_path("%s_%d_%d" % [base, entity.cell.x, entity.cell.y])
+	change_prop(entity, "dialogue", path)
+	_dialogue_panel.open(path)
+	_refresh_props()
+
+
+## 대화 파일을 저장했다: 새 파일이면 목록에 넣는다.
+func dialogue_saved(path: String) -> void:
+	var list: Array = resource_list("dialogue")
+	if not list.has(path):
+		list.append(path)
+		list.sort()
+	_refresh_props()
+
+
+## 여기서 시험 실행: 바뀐 것을 저장하고, 그 칸에서 탐색을 시작하는 게임을 새 창으로 띄운다
+## (GameState.start_editor_test: 크리스와 멀린, 안개 없이).
+func _test_run(cell: Vector2i) -> void:
+	if not map.has_cell(cell):
+		cell = _cell_at_screen(Vector2(320, 180))
+	if not map.has_cell(cell):
+		return
+	if _dirty:
+		_save()
+	var args: PackedStringArray = ["--path", ProjectSettings.globalize_path("res://"), "--", "--start=editor-test=%d,%d" % [cell.x, cell.y]]
+	var pid: int = OS.create_process(OS.get_executable_path(), args)
+	_notice = ("시험 실행: 칸 (%d, %d)에서 시작" % [cell.x, cell.y]) if pid > 0 else "시험 실행을 띄우지 못했습니다"
+	if map.is_blocked(cell):
+		_notice += " (막힌 칸입니다)"
+	_update_status()
 
 
 func _drag_to(cell: Vector2i) -> void:

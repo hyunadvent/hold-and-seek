@@ -521,6 +521,30 @@ func start_after_stage1() -> void:
 	go_to_explore()
 
 
+## 맵 에디터의 시험 실행 (scenes/tools/map_editor.gd, 시험용): 그 칸에서 탐색을 시작한다.
+## 일행은 크리스와 멀린(멀린은 합류한 상태), 맵 전체가 밝혀져 있고 안개 걷기 횟수는 넉넉하다.
+## 가까운 성채(첫 성채 / 최후의 성채)를 지금 성채로 삼는다. [임시] 판 번호와 스테이지는 스테이지 1을 마친 상태와 같다.
+const EDITOR_TEST_FOG_CLEARS: int = 99
+
+func start_editor_test(cell: Vector2i) -> void:
+	in_game = true
+	persistent = PersistentData.new()
+	_reset_run()
+	run.round = 3
+	run.last_wall_stage = 1
+	run.party = [protagonist, MERLIN] as Array[HeroData]
+	for i: int in map.entities.size():
+		if map.entities[i].kind == ExploreEntity.Kind.HERO and map.entities[i].joins_party:
+			run.gone_entities.append(i)
+	run.saw_travel_discovery = true
+	run.warned = true
+	run.at_last_wall = Vector2(cell).distance_to(Vector2(map.last_wall)) < Vector2(cell).distance_to(Vector2(map.first_wall))
+	persistent.revealed.fill(1)
+	run.explore_cell = cell
+	run.fog_clears = EDITOR_TEST_FOG_CLEARS
+	go_to_explore()
+
+
 # --- 아이템과 장비 -------------------------------------------------------
 
 ## 아이템을 얻는다 (가방에 들어간다). 능력치는 등급 규칙의 최소~최대 사이에서 무작위로 정해진다. 얻은 아이템을 돌려준다.
