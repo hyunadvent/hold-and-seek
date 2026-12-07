@@ -83,7 +83,7 @@ const FOOTPRINT: Rect2 = Rect2(-104, 222, 848, 450)
 const LADDER_TIP_GAP: float = 4.0
 const COLOR_LADDER_WOOD: Color = Color("8a5a2b")
 const COLOR_LADDER_LIGHT: Color = Color("c98a4b")
-const COLOR_LADDER_OUTLINE: Color = Color("293d47")
+const COLOR_LADDER_OUTLINE: Color = Color("1f1e22")
 ## [임시] 안쪽 벽에 거는 깃발의 가로 중심. 디펜스 화면에서는 스킬바에 가려지고 탐색 맵에서 보인다.
 const BANNER_X: Array[int] = [168, 472]
 ## 안뜰 물건 크기 (사용자 요청: 너무 작다): 1 / place_scale배로 그려 탐색 맵에서 그림 1점 = 화면 1점 (영웅과 같은 도트 크기).
