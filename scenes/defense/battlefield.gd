@@ -101,7 +101,11 @@ var _field_scale: float = 0.5
 var _move_selected: int = -1
 var _time: float = 0.0
 ## 낡은 성채(튜토리얼 성채)에서 하는 디펜스면 성벽을 낡고 부서진 그림으로 그린다 (탐색 맵과 같게).
-var ruined_fortress: bool = false
+var ruined_fortress: bool = false:
+	set(value):
+		ruined_fortress = value
+		BattleGrade.set_fortress(self, value)
+		queue_redraw()
 
 
 ## 전투 흔적 (사용자 요청 "실제 전장", docs/art/defense_battlefield.md 4-2의 5번, 값은 [임시]).
@@ -138,6 +142,7 @@ var _shake_cooldown: float = 0.0
 
 func _ready() -> void:
 	BattleGrade.attach(self)
+	BattleGrade.set_fortress(self, ruined_fortress)
 	add_child(BattleAtmosphere.new())
 
 

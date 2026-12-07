@@ -98,6 +98,9 @@ func _ready() -> void:
 		config = GameState.get_defense_config()
 	# 첫 성채(잃어버린 수도의 튜토리얼 성채)는 낡고 부서진 성벽으로 그린다.
 	_battlefield.ruined_fortress = GameState.in_game and not GameState.run.at_last_wall
+	# 시험용: 디펜스를 따로 띄울 때 `-- --fortress=ruined`(튜토리얼 성채) / `--fortress=last`(최후의 성채, 기본)로 고른다.
+	if not GameState.in_game:
+		_battlefield.ruined_fortress = OS.get_cmdline_user_args().has("--fortress=ruined")
 	if use_party:
 		config = config.duplicate()
 		config.heroes = GameState.run.party.duplicate()
