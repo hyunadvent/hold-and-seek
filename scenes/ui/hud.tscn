@@ -1,63 +1,154 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scenes/ui/hud.gd" id="1_hud"]
+[ext_resource type="Texture2D" path="res://assets/icons/hud/round.png" id="2_round"]
+[ext_resource type="Texture2D" path="res://assets/icons/hud/wave.png" id="3_wave"]
+[ext_resource type="Texture2D" path="res://assets/icons/hud/wall.png" id="4_wall"]
+[ext_resource type="Texture2D" path="res://assets/icons/hud/kills.png" id="5_kills"]
+[ext_resource type="Texture2D" path="res://assets/icons/hud/troops.png" id="6_troops"]
+[ext_resource type="Texture2D" path="res://assets/icons/hud/time.png" id="7_time"]
 
-[node name="Hud" type="ColorRect"]
-script = ExtResource("1_hud")
+[node name="Hud" type="Panel"]
 anchors_preset = 10
 anchor_right = 1.0
 offset_bottom = 24.0
 grow_horizontal = 2
-color = Color(0.09, 0.1, 0.14, 1)
+mouse_filter = 2
+script = ExtResource("1_hud")
 
 [node name="Items" type="HBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 8.0
-offset_right = -8.0
+offset_left = 10.0
+offset_top = 4.0
+offset_right = -10.0
+offset_bottom = -4.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
 
-[node name="Round" type="Label" parent="Items"]
+[node name="RoundItem" type="HBoxContainer" parent="Items"]
 layout_mode = 2
 size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Items/RoundItem"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("2_round")
+stretch_mode = 3
+
+[node name="Round" type="Label" parent="Items/RoundItem"]
+layout_mode = 2
 size_flags_vertical = 1
 text = "판 -"
 vertical_alignment = 1
 
-[node name="Wave" type="Label" parent="Items"]
+[node name="WaveItem" type="HBoxContainer" parent="Items"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.6
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Items/WaveItem"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_wave")
+stretch_mode = 3
+
+[node name="Wave" type="Label" parent="Items/WaveItem"]
+layout_mode = 2
 size_flags_vertical = 1
 text = "웨이브 -"
 vertical_alignment = 1
 
-[node name="WallHp" type="Label" parent="Items"]
+[node name="WallItem" type="HBoxContainer" parent="Items"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_stretch_ratio = 2.4
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Items/WallItem"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("4_wall")
+stretch_mode = 3
+
+[node name="WallHp" type="Label" parent="Items/WallItem"]
+layout_mode = 2
 size_flags_vertical = 1
-text = "성벽 내구도 -"
+text = "성벽 -"
 vertical_alignment = 1
 
-[node name="Kills" type="Label" parent="Items"]
+[node name="WallBar" type="Control" parent="Items/WallItem"]
+custom_minimum_size = Vector2(64, 8)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="KillsItem" type="HBoxContainer" parent="Items"]
 layout_mode = 2
 size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Items/KillsItem"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("5_kills")
+stretch_mode = 3
+
+[node name="Kills" type="Label" parent="Items/KillsItem"]
+layout_mode = 2
 size_flags_vertical = 1
 text = "처치 -"
 vertical_alignment = 1
 
-[node name="Troops" type="Label" parent="Items"]
+[node name="TroopsItem" type="HBoxContainer" parent="Items"]
 layout_mode = 2
 size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Items/TroopsItem"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("6_troops")
+stretch_mode = 3
+
+[node name="Troops" type="Label" parent="Items/TroopsItem"]
+layout_mode = 2
 size_flags_vertical = 1
 text = "병력 -"
 vertical_alignment = 1
 
-[node name="Time" type="Label" parent="Items"]
+[node name="TimeItem" type="HBoxContainer" parent="Items"]
 layout_mode = 2
 size_flags_horizontal = 3
+alignment = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Items/TimeItem"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("7_time")
+stretch_mode = 3
+
+[node name="Time" type="Label" parent="Items/TimeItem"]
+layout_mode = 2
 size_flags_vertical = 1
 text = "시간 -"
 vertical_alignment = 1
