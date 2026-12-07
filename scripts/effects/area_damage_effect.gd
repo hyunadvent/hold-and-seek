@@ -23,29 +23,36 @@ extends SkillEffect
 ## 작은 폭발 하나의 반지름 = 범위 반지름 x 이 값.
 @export var extra_size: float = 0.35
 @export var extra_delay: float = 0.4
-## 큰 연출 전체가 이만큼(초) 늦게 시작한다 (운석 그림이 땅에 닿는 순간에 맞춘다).
-@export var big_fx_delay: float = 0.0
+## 맞는 순간: 그림은 바로 시작하고, 피해와 큰 연출은 이만큼(초) 뒤에 들어간다
+## (운석 그림이 땅에 닿는 순간에 맞춘다. 피해 숫자가 운석보다 먼저 뜨지 않게).
+@export var impact_delay: float = 0.0
 
 
 func apply(context: SkillContext) -> void:
 	var radius: float = get_aim_radius_px()
-	for monster: Monster in context.monsters.duplicate():
-		if context.point.distance_to(monster.get_center()) <= radius + monster.get_radius():
-			var top: Vector2 = monster.get_center() - Vector2(0.0, monster.get_radius())
-			context.fx.add_damage_number(top, monster.take_damage((damage + context.damage_bonus) * context.damage_multiplier, element, false))
 	if vfx != null:
 		context.fx.add_vfx(context.point, radius, vfx)
 	else:
 		context.fx.add_circle_flash(context.point, radius, Element.COLORS[element])
-	if big_fx_delay > 0.0:
-		context.fx.get_tree().create_timer(big_fx_delay, false).timeout.connect(_add_big_fx.bind(context, radius))
+	if impact_delay > 0.0:
+		context.fx.get_tree().create_timer(impact_delay, false).timeout.connect(_impact.bind(context, radius))
 	else:
-		_add_big_fx(context, radius)
+		_impact(context, radius)
+
+
+func _impact(context: SkillContext, radius: float) -> void:
+	if not is_instance_valid(context.fx):
+		return
+	for monster: Monster in context.monsters.duplicate():
+		if not is_instance_valid(monster):
+			continue
+		if context.point.distance_to(monster.get_center()) <= radius + monster.get_radius():
+			var top: Vector2 = monster.get_center() - Vector2(0.0, monster.get_radius())
+			context.fx.add_damage_number(top, monster.take_damage((damage + context.damage_bonus) * context.damage_multiplier, element, false))
+	_add_big_fx(context, radius)
 
 
 func _add_big_fx(context: SkillContext, radius: float) -> void:
-	if not is_instance_valid(context.fx):
-		return
 	if screen_flash_color.a > 0.0:
 		context.fx.add_screen_flash(screen_flash_color)
 	if ring_color.a > 0.0:

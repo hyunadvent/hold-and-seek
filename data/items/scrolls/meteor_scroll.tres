@@ -1,10 +1,9 @@
-[gd_resource type="Resource" script_class="SkillData" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="SkillData" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/skill_data.gd" id="1_skill"]
 [ext_resource type="Script" path="res://scripts/skill_effect.gd" id="2_effect"]
 [ext_resource type="Script" path="res://scripts/effects/area_damage_effect.gd" id="3_area"]
 [ext_resource type="Resource" path="res://data/vfx/meteor.tres" id="4_vfx"]
-[ext_resource type="Resource" path="res://data/vfx/explosion.tres" id="5_boom"]
 [ext_resource type="Texture2D" path="res://assets/icons/skills/meteor.png" id="20_icon"]
 
 [sub_resource type="Resource" id="meteor_burst"]
@@ -18,17 +17,13 @@ ring_color = Color(1, 0.72, 0.35, 1)
 ring_scale = 1.3
 shake_px = 4
 shake_time = 0.45
-extra_vfx = ExtResource("5_boom")
-extra_count = 6
-extra_size = 0.32
-extra_delay = 0.5
-big_fx_delay = 0.22
+impact_delay = 0.22
 
 [resource]
 script = ExtResource("1_skill")
 display_name = "메테오"
 icon = ExtResource("20_icon")
-description = "한 번 쓰면 사라지는 스크롤. 조준한 곳에 거대한 운석을 떨어뜨려 범위(지름 60) 안의 몬스터에게 화속성 피해 300 (사거리 70). 땅이 흔들리고 둘레에 불꽃이 연달아 터진다."
+description = "한 번 쓰면 사라지는 스크롤. 조준한 곳에 거대한 운석을 떨어뜨려 범위(지름 60) 안의 몬스터에게 화속성 피해 300 (사거리 70). 떨어지는 순간 땅이 흔들린다."
 targeting = 0
 cooldown = 0.0
 cast_range = 70.0
