@@ -323,7 +323,11 @@ func _cast(slot: Slot, point: Vector2, direction: Vector2, target_hero: int) -> 
 	context.damage_bonus = _squad.get_skill_damage_bonus(slot.hero_index)
 	context.monster_direction = monster_direction
 	slot.skill.cast(context)
-	_squad.play_action(slot.hero_index, HeroSprite.SKILL)
+	# 스킬 동작 동안 조준한 쪽을 본다 (방향 스킬은 쏜 쪽, 위치·영웅 스킬은 그곳, 즉시 스킬은 몬스터가 오는 쪽).
+	var aim: Vector2 = direction if slot.skill.targeting == SkillData.Targeting.DIRECTION else point - context.origin
+	if slot.skill.targeting == SkillData.Targeting.INSTANT or aim.length() < 4.0:
+		aim = -monster_direction
+	_squad.play_action(slot.hero_index, HeroSprite.SKILL, aim)
 	if slot.from_scroll:
 		_slots.erase(slot)
 		queue_redraw()

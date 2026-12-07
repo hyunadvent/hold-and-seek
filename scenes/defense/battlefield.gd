@@ -45,6 +45,7 @@ const COLOR_MOVE_SELECT: Color = Color(0.45, 0.9, 1.0)
 # 영웅이 살아 있는 듯 보이게 하는 제자리 움직임 (연출 값).
 const HERO_WANDER_RANGE: float = 6.0      # 자리에서 좌우로 벗어나는 최대 거리(px)
 const HERO_WANDER_SPEED: float = 10.0     # 좌우로 걷는 속도(px/초)
+const HERO_AIM_HOLD: float = 0.5          # 공격·스킬 때 겨눈 쪽을 보는 시간(초) [임시]
 const HERO_WAIT_MIN: float = 0.6          # 다음 움직임까지 쉬는 시간(초)
 const HERO_WAIT_MAX: float = 3.0
 const HERO_BREATH_PERIOD: float = 1.4     # 숨쉬기 한 번 주기(초)
@@ -90,6 +91,9 @@ var _hero_frames: Array[SpriteFrames] = []
 var _hero_walking: Array[bool] = []
 var _hero_dir: Array[String] = []
 var _hero_prev_pos: Array[Vector2] = []
+## 공격·스킬 때 바라볼 방향(겨눈 쪽)과 그 방향을 지키는 남은 시간(초). 걷기·제자리 움직임보다 먼저다.
+var _hero_aim: Array[Vector2] = []
+var _hero_aim_left: Array[float] = []
 ## 영웅 상태(공격·스킬·쓰러짐 동작)를 읽어 오는 곳. 디펜스 화면이 정해 준다.
 var squad: HeroSquad
 
@@ -274,7 +278,7 @@ func set_hero_count(count: int) -> void:
 	_hero_count = count
 	for list: Array in [_hero_alive, _hero_mode, _hero_pos, _hero_scale, _hero_climb, _hero_ladder,
 			_hero_field_goal, _hero_offset, _hero_chase_x, _hero_returning, _hero_move_speed,
-			_hero_target, _hero_wait, _hero_breath, _hero_walking, _hero_dir, _hero_prev_pos]:
+			_hero_target, _hero_wait, _hero_breath, _hero_walking, _hero_dir, _hero_prev_pos, _hero_aim, _hero_aim_left]:
 		list.clear()
 	for i: int in count:
 		_hero_alive.append(true)
@@ -294,6 +298,8 @@ func set_hero_count(count: int) -> void:
 		_hero_walking.append(false)
 		_hero_dir.append("back")
 		_hero_prev_pos.append(_hero_pos[i])
+		_hero_aim.append(Vector2.ZERO)
+		_hero_aim_left.append(0.0)
 	queue_redraw()
 
 
@@ -484,21 +490,42 @@ func _process(delta: float) -> void:
 					_hero_climb[i] = 0.0
 			HeroMode.ASCEND:
 				_update_climb(i, delta, false)
+		_hero_aim_left[i] = maxf(_hero_aim_left[i] - delta, 0.0)
 		_update_facing(i)
 	queue_redraw()
 
 
-## 지난 화면보다 움직였으면 걷는 중이고, 움직인 쪽을 본다. 서 있으면 몬스터 쪽(위)을 본다.
+## 공격·스킬을 쓸 때 aim 쪽(겨눈 쪽)을 HERO_AIM_HOLD초 동안 본다 (HeroSquad.play_action이 부른다).
+func set_hero_aim(i: int, aim: Vector2) -> void:
+	if i < 0 or i >= _hero_count or aim == Vector2.ZERO:
+		return
+	_hero_aim[i] = aim
+	_hero_aim_left[i] = HERO_AIM_HOLD
+	_hero_dir[i] = HeroSprite.dir_name(aim)
+
+
+## 바라보는 방향. 사다리는 뒷모습, 공격·스킬 중에는 겨눈 쪽, 쫓거나 옮겨 갈 때는 걷는 쪽,
+## 그 밖(제자리 움직임 포함)에는 몬스터 쪽(위)을 본다. 제자리에서 좌우로 조금씩 움직일 때 옆으로 돌아서면
+## 몬스터를 등지고 두리번거리는 것처럼 보여서, 그때는 위를 본 채 옆걸음한다.
 func _update_facing(i: int) -> void:
 	var step: Vector2 = _hero_pos[i] - _hero_prev_pos[i]
 	_hero_prev_pos[i] = _hero_pos[i]
 	_hero_walking[i] = step.length_squared() > 0.0001
 	if is_hero_climbing(i):
 		_hero_dir[i] = "back"
-	elif _hero_walking[i]:
+	elif _hero_aim_left[i] > 0.0:
+		_hero_dir[i] = HeroSprite.dir_name(_hero_aim[i])
+	elif _hero_walking[i] and _is_purposeful_walk(i):
 		_hero_dir[i] = HeroSprite.dir_name(step)
 	else:
 		_hero_dir[i] = "back"
+
+
+## 제자리 움직임이 아니라 어딘가로 가는 걸음인지 (쫓기, 돌아오기, 사다리로, 전장에서 옮겨 가기).
+func _is_purposeful_walk(i: int) -> bool:
+	if _hero_mode[i] != HeroMode.WALL:
+		return true
+	return not is_nan(_hero_chase_x[i]) or _hero_returning[i]
 
 
 ## 사다리 오르내리기: _climb_time초 동안 위치와 크기가 바뀐다.

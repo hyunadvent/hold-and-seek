@@ -96,11 +96,21 @@ func setup(heroes: Array[HeroData], monsters: Array[Monster]) -> void:
 
 
 ## 스프라이트 동작을 처음부터 보여 준다 (공격, 스킬, 쓰러짐).
-func play_action(hero_index: int, action: StringName) -> void:
+## aim: 그 동작 동안 바라볼 쪽 (겨눈 몬스터·조준한 곳. 없으면 그대로).
+func play_action(hero_index: int, action: StringName, aim: Vector2 = Vector2.ZERO) -> void:
 	if hero_index < 0 or hero_index >= _heroes.size():
 		return
 	_heroes[hero_index].action = action
 	_heroes[hero_index].action_time = 0.0
+	if aim != Vector2.ZERO:
+		_face(hero_index, aim)
+
+
+## 그 영웅이 aim 쪽을 보게 한다. 탐색 전투(BattleSquad)는 늘 오른쪽을 보므로 하지 않는다.
+func _face(hero_index: int, aim: Vector2) -> void:
+	var field: Battlefield = _battlefield()
+	if field != null:
+		field.set_hero_aim(hero_index, aim)
 
 
 func count() -> int:
@@ -321,6 +331,10 @@ func damage_hero(hero_index: int, amount: float, show_number: bool = false) -> v
 		hero_died.emit(hero_index)
 
 
+## 방금 기본 공격을 겨눈 쪽 (_try_attack이 정한다). 그 공격 동작 동안 그쪽을 본다.
+var _attack_aim: Vector2 = Vector2.UP
+
+
 func _battlefield() -> Battlefield:
 	return get_parent() as Battlefield
 
@@ -430,7 +444,7 @@ func _update_attacks(delta: float) -> void:
 			continue
 		if _try_attack(i, attack):
 			state.attack_timer = get_basic_cooldown(i)
-			play_action(i, HeroSprite.ATTACK)
+			play_action(i, HeroSprite.ATTACK, _attack_aim)
 		else:
 			# 칠 몬스터가 없으면 준비된 채로 기다린다.
 			state.attack_timer = 0.0
@@ -464,6 +478,7 @@ func show_melee_vfx(attack: BasicAttackData, origin: Vector2, facing: Vector2, r
 
 
 func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
+	_attack_aim = Vector2.UP
 	var origin: Vector2 = get_front_point(hero_index)
 	var reach: float = Units.to_px(attack.attack_range)
 	var damage: float = get_basic_damage(hero_index) * get_attack_multiplier(hero_index)
@@ -478,6 +493,7 @@ func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 		var facing: Vector2 = Vector2.UP
 		if nearest != null:
 			facing = _cardinal(nearest.get_center() - origin)
+		_attack_aim = facing
 		return _rect_attack(origin, facing, attack, damage)
 	if attack.kind == BasicAttackData.Kind.MELEE:
 		# 앞쪽 반원(지름 = 범위) 안의 몬스터를 모두 친다.
@@ -499,6 +515,7 @@ func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 				hit = true
 		if hit and not show_melee_vfx(attack, origin, facing, reach):
 			_melee_flashes.append([origin, reach, MELEE_FLASH_TIME])
+		_attack_aim = facing
 		return hit
 
 	# 원거리: 사거리 안에서 성벽에 가장 가까운 몬스터를 노린다.
@@ -520,9 +537,11 @@ func _try_attack(hero_index: int, attack: BasicAttackData) -> bool:
 	if target == null:
 		return false
 	var projectile: HeroProjectile = HeroProjectile.new()
-	# 그림에 정해진 곳(멀린의 지팡이 끝 등)이 있으면 거기서 나간다. 사거리는 몸 앞쪽 가운데에서 잰다.
+	# 겨눈 몬스터 쪽을 보고 쏜다. 그 방향 그림에 정해진 곳(멀린의 지팡이 끝 등)이 있으면 거기서 나간다.
+	# 사거리는 몸 앞쪽 가운데에서 잰다.
+	_attack_aim = target.get_center() - origin
 	var sprite: Dictionary = _battlefield().get_hero_sprite_point(hero_index)
-	projectile.position = HeroSprite.attack_point(_heroes[hero_index].data, sprite["dir"], sprite["feet"], sprite["scale"], origin)
+	projectile.position = HeroSprite.attack_point(_heroes[hero_index].data, HeroSprite.dir_name(_attack_aim), sprite["feet"], sprite["scale"], origin)
 	projectile.setup(target, damage, attack, _monsters)
 	_battlefield().add_child(projectile)
 	return true
