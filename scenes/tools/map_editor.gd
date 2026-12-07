@@ -9,7 +9,12 @@ extends Control
 ## 저장한 뒤 길이 막히지 않았는지 검사해 알려 준다.
 
 const MAP_PATH: String = "res://data/explore/prologue_map.tres"
-const ZOOMS: Array[float] = [0.35, 0.5, 0.75, 1.0, 1.5, 2.0]
+## 2%면 맵 세로 450칸이 화면에 다 들어온다 (아래 상태 줄에 가리지 않고).
+const ZOOMS: Array[float] = [0.02, 0.025, 0.04, 0.06, 0.1, 0.15, 0.2, 0.35, 0.5, 0.75, 1.0, 1.5, 2.0]
+## 이보다 작게 줄이면 맵 그림 대신 지형 색 지도(지형 그림의 점 하나 = 한 칸)로 그린다 (칸이 너무 많아 맵 그림이 느려서).
+const OVERVIEW_BELOW: float = 0.5
+## 아주 작게 줄였을 때 맵 물건을 집을 수 있는 거리 (640x360 기준 px).
+const PICK_RADIUS: float = 4.0
 const BRUSH_SIZES: Array[int] = [1, 3, 5, 9]
 const PAN_SPEED: float = 700.0
 const PANEL_WIDTH: float = 140.0
@@ -45,7 +50,7 @@ var _camera: Camera2D
 var _mode: Mode = Mode.PAINT
 var _terrain: int = ExploreMapData.Terrain.GROUND
 var _brush: int = 1
-var _zoom_index: int = 3
+var _zoom_index: int = 10
 ## 되돌리기 목록: {"terrain": {칸 번호: 전 지형}} 또는 {"handle": 물건, "old": 전 값}.
 var _undo: Array[Dictionary] = []
 var _stroke: Dictionary = {}
@@ -59,6 +64,16 @@ var _drag_grab: Vector2i = Vector2i.ZERO
 var _selected: Dictionary = {}
 var _hover_cell: Vector2i = Vector2i(-1, -1)
 var _dirty: bool = false
+
+## 지형 색 지도와 막힌 칸 지도 (한 칸 = 1점). 칠하면 그 칸만 고치고 다음 프레임에 그림을 바꾼다.
+var _overview: Sprite2D
+var _overview_image: Image
+var _blocked_image: Image
+var _overview_texture: ImageTexture
+var _blocked_texture: ImageTexture
+var _overview_dirty: bool = false
+## 지역 경계선 (지형과 상관없어 처음에 한 번 만든다).
+var region_lines: PackedVector2Array = PackedVector2Array()
 
 var _status: Label
 var _report_panel: PanelContainer
@@ -96,15 +111,57 @@ func _build_view() -> void:
 	_view.add_child(_camera)
 	viewport.add_child(_view)
 	_view.setup(map)
-	# 에디터는 맵 끝 너머까지 둘러볼 수 있게 카메라 한계를 넓힌다.
-	_camera.limit_left = -2000
-	_camera.limit_top = -2000
-	_camera.limit_right = map.width * map.cell_size + 2000
-	_camera.limit_bottom = map.height * map.cell_size + 2000
+	_build_overview(viewport)
+	# 에디터는 맵 끝 너머까지 둘러볼 수 있게 카메라 한계를 없앤다 (아주 작게 줄이면 화면이 맵보다 넓다).
+	_camera.limit_left = -1000000
+	_camera.limit_top = -1000000
+	_camera.limit_right = 1000000
+	_camera.limit_bottom = 1000000
 	_camera.position = map.cell_center(map.first_wall)
 	var overlay: MapEditorOverlay = MapEditorOverlay.new()
 	overlay.editor = self
 	viewport.add_child(overlay)
+
+
+## 아주 작은 축소 단계에서 쓰는 지형 색 지도, 겹쳐 보기의 막힌 칸 지도, 지역 경계선을 만든다.
+func _build_overview(viewport: SubViewport) -> void:
+	_overview_image = map.terrain_to_image()
+	_blocked_image = Image.create(map.width, map.height, false, Image.FORMAT_RGBA8)
+	for y: int in map.height:
+		for x: int in map.width:
+			if map.is_blocked(Vector2i(x, y)):
+				_blocked_image.set_pixel(x, y, Color.WHITE)
+	_overview_texture = ImageTexture.create_from_image(_overview_image)
+	_blocked_texture = ImageTexture.create_from_image(_blocked_image)
+	_overview = Sprite2D.new()
+	_overview.centered = false
+	_overview.texture = _overview_texture
+	_overview.scale = Vector2.ONE * map.cell_size
+	_overview.visible = false
+	viewport.add_child(_overview)
+	var size: float = map.cell_size
+	for x: int in map.width:
+		for y: int in map.height - 1:
+			if map.region_at(Vector2i(x, y)) != map.region_at(Vector2i(x, y + 1)):
+				region_lines.append(Vector2(x, y + 1) * size)
+				region_lines.append(Vector2(x + 1, y + 1) * size)
+
+
+## 맵 그림 대신 지형 색 지도로 그리는 중인지.
+func overview() -> bool:
+	return zoom() < OVERVIEW_BELOW
+
+
+## 막힌 칸 지도 (흰 점 = 막힌 칸, 겹쳐 보기가 색을 입혀 그린다).
+func blocked_texture() -> Texture2D:
+	return _blocked_texture
+
+
+## 칸의 지형이 바뀌었을 때 지도 두 장의 그 점을 고친다.
+func _terrain_changed(cell: Vector2i) -> void:
+	_overview_image.set_pixelv(cell, ExploreMapData.TERRAIN_COLORS[map.terrain_at(cell)])
+	_blocked_image.set_pixelv(cell, Color.WHITE if map.is_blocked(cell) else Color.TRANSPARENT)
+	_overview_dirty = true
 
 
 func _build_ui() -> void:
@@ -182,7 +239,7 @@ func _build_ui() -> void:
 	save.tooltip_text = "Ctrl+S"
 	save.pressed.connect(_save)
 	actions.add_child(save)
-	box.add_child(_label("휠: 확대  오른쪽 끌기: 이동
+	box.add_child(_label("휠: 확대 (50% 아래는 색 지도)\n오른쪽 끌기: 이동
 WASD: 이동  Esc: 고르기 취소"))
 	# 아래 상태 줄: 가리킨 칸, 지형, 지역, 물건
 	var bar: PanelContainer = PanelContainer.new()
@@ -299,6 +356,10 @@ func _process(delta: float) -> void:
 			move.y += 1.0
 	if move != Vector2.ZERO:
 		_camera.position += move.normalized() * PAN_SPEED * delta / zoom()
+	if _overview_dirty:
+		_overview_dirty = false
+		_overview_texture.update(_overview_image)
+		_blocked_texture.update(_blocked_image)
 	var cell: Vector2i = _cell_at_screen(get_local_mouse_position())
 	if cell != _hover_cell:
 		_hover_cell = cell
@@ -351,6 +412,8 @@ func _set_zoom(index: int, screen: Vector2) -> void:
 	var before: Vector2 = _world_at(screen)
 	_zoom_index = clampi(index, 0, ZOOMS.size() - 1)
 	_camera.zoom = Vector2.ONE * zoom()
+	_overview.visible = overview()
+	_view.visible = not overview()
 	# 가리킨 곳이 그대로 있게 카메라를 옮긴다.
 	_camera.position += before - _world_at(screen)
 
@@ -370,7 +433,9 @@ func _press(cell: Vector2i) -> void:
 		return
 	_drag = handle
 	_drag_old = _handle_get(handle)
-	_drag_grab = cell - handle_rect(handle).position
+	var rect: Rect2i = handle_rect(handle)
+	# 한 칸짜리 물건은 가리킨 칸으로 옮긴다 (멀리서 집었을 때 비켜나지 않게).
+	_drag_grab = cell - rect.position if rect.size != Vector2i.ONE else Vector2i.ZERO
 
 
 func _release() -> void:
@@ -404,6 +469,7 @@ func _paint_at(center: Vector2i) -> void:
 			if not map.has_cell(cell) or map.terrain_at(cell) == _terrain:
 				continue
 			var old: int = map.set_terrain(cell, _terrain)
+			_terrain_changed(cell)
 			var index: int = map.cell_index(cell)
 			if not _stroke.has(index):
 				_stroke[index] = old
@@ -416,7 +482,9 @@ func _undo_last() -> void:
 	if entry.has("terrain"):
 		var changes: Dictionary = entry["terrain"]
 		for index: int in changes:
-			map.set_terrain(Vector2i(index % map.width, index / map.width), int(changes[index]))
+			var cell: Vector2i = Vector2i(index % map.width, index / map.width)
+			map.set_terrain(cell, int(changes[index]))
+			_terrain_changed(cell)
 	else:
 		_handle_set(entry["handle"], entry["old"])
 	_dirty = true
@@ -463,7 +531,20 @@ func _handle_at(cell: Vector2i) -> Dictionary:
 	for handle: Dictionary in handles():
 		if handle_rect(handle).has_point(cell):
 			return handle
-	return {}
+	# 칸이 작게 보일 때는 PICK_RADIUS 안의 가장 가까운 물건 (숨은 무리 범위 제외)
+	var reach: float = PICK_RADIUS / (zoom() * map.cell_size)
+	if reach < 1.0:
+		return {}
+	var best: Dictionary = {}
+	var best_distance: float = reach
+	for handle: Dictionary in handles():
+		if handle["kind"] == "encounter":
+			continue
+		var distance: float = Vector2(handle_rect(handle).position).distance_to(Vector2(cell))
+		if distance <= best_distance:
+			best = handle
+			best_distance = distance
+	return best
 
 
 func selected_handle() -> Dictionary:

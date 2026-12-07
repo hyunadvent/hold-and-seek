@@ -31,24 +31,21 @@ func _draw() -> void:
 	var size: float = map.cell_size
 	var view: Rect2i = editor.visible_cells()
 	if editor.show_blocked:
-		for y: int in range(view.position.y, view.end.y):
-			for x: int in range(view.position.x, view.end.x):
-				var cell: Vector2i = Vector2i(x, y)
-				if map.has_cell(cell) and map.is_blocked(cell):
-					draw_rect(Rect2(Vector2(cell) * size, Vector2(size, size)), COLOR_BLOCKED)
+		# 막힌 칸 지도(한 칸 = 1점)를 맵 크기로 늘려 붉게 그린다.
+		draw_texture_rect(editor.blocked_texture(), Rect2(Vector2.ZERO, Vector2(map.width, map.height) * size), false, COLOR_BLOCKED)
 	if editor.show_grid:
+		# 칸이 작게 보이면 10칸마다의 굵은 줄만 그린다.
+		var step: int = 10 if size * editor.zoom() < 6.0 else 1
 		var width: float = 1.0 / editor.zoom()
 		for x: int in range(view.position.x, view.end.x + 1):
-			draw_line(Vector2(x, view.position.y) * size, Vector2(x, view.end.y) * size, COLOR_GRID_MAJOR if x % 10 == 0 else COLOR_GRID, width)
+			if x % step == 0:
+				draw_line(Vector2(x, view.position.y) * size, Vector2(x, view.end.y) * size, COLOR_GRID_MAJOR if x % 10 == 0 else COLOR_GRID, width)
 		for y: int in range(view.position.y, view.end.y + 1):
-			draw_line(Vector2(view.position.x, y) * size, Vector2(view.end.x, y) * size, COLOR_GRID_MAJOR if y % 10 == 0 else COLOR_GRID, width)
-	if editor.show_regions:
+			if y % step == 0:
+				draw_line(Vector2(view.position.x, y) * size, Vector2(view.end.x, y) * size, COLOR_GRID_MAJOR if y % 10 == 0 else COLOR_GRID, width)
+	if editor.show_regions and not editor.region_lines.is_empty():
 		# 지역이 바뀌는 칸 경계 (위아래 칸의 지역이 다를 때)
-		for y: int in range(view.position.y, view.end.y):
-			for x: int in range(view.position.x, view.end.x):
-				var cell: Vector2i = Vector2i(x, y)
-				if map.has_cell(cell) and map.has_cell(cell + Vector2i.DOWN) and map.region_at(cell) != map.region_at(cell + Vector2i.DOWN):
-					draw_line(Vector2(x, y + 1) * size, Vector2(x + 1, y + 1) * size, COLOR_REGION, 3.0 / editor.zoom())
+		draw_multiline(editor.region_lines, COLOR_REGION, 3.0 / editor.zoom())
 	if editor.show_marks:
 		_draw_marks(map, size)
 	# 붓 자리 또는 가리킨 칸
@@ -58,7 +55,7 @@ func _draw() -> void:
 	var selected: Dictionary = editor.selected_handle()
 	if not selected.is_empty():
 		var rect: Rect2i = editor.handle_rect(selected)
-		draw_rect(Rect2(Vector2(rect.position) * size, Vector2(rect.size) * size).grow(2.0), COLOR_SELECTED, false, 2.0 / editor.zoom())
+		draw_rect(_at_least(Rect2(Vector2(rect.position) * size, Vector2(rect.size) * size), 9.0).grow(2.0 / editor.zoom()), COLOR_SELECTED, false, 2.0 / editor.zoom())
 
 
 ## 후퇴 길(점을 잇는 선), 숨은 무리 범위, 맵 물건 칸 표시.
@@ -77,9 +74,20 @@ func _draw_marks(map: ExploreMapData, size: float) -> void:
 			draw_rect(box, Color(color, 0.15))
 			draw_rect(box, color, false, line_width)
 		elif handle["kind"] == "waypoint":
-			draw_rect(box.grow(-10.0), color)
+			draw_rect(_at_least(box.grow(-10.0), 3.0), color)
+		elif size * editor.zoom() < 8.0:
+			# 칸이 작게 보이면 물건 자리를 화면에서 5px 점으로 칠한다.
+			draw_rect(_at_least(box, 5.0), color)
 		else:
 			draw_rect(box.grow(-3.0), color, false, line_width)
+
+
+## 화면에서 최소 pixels 크기가 되게 가운데를 기준으로 키운다.
+func _at_least(box: Rect2, pixels: float) -> Rect2:
+	var least: float = pixels / editor.zoom()
+	if box.size.x >= least:
+		return box
+	return Rect2(box.get_center() - Vector2(least, least) / 2.0, Vector2(least, least))
 
 
 func _handle_color(kind: String) -> Color:
