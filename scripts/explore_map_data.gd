@@ -38,6 +38,7 @@ enum Terrain {
 	RED_RIVER,  ## 붉은 강
 	BRIDGE,     ## 다리
 	MAGIC,      ## 마법이 담긴 건물
+	TRAIL,      ## 샛길 (한 칸 너비의 밟혀 다져진 길. 큰 길인 흙길·돌길에서 갈라져 숨은 곳 근처에서 끊긴다)
 }
 
 ## 지형 그림의 색 (RGB, 정확히 이 색이어야 한다).
@@ -58,6 +59,7 @@ const TERRAIN_COLORS: Dictionary = {
 	Terrain.RED_RIVER: Color8(160, 30, 30),
 	Terrain.BRIDGE: Color8(192, 128, 64),
 	Terrain.MAGIC: Color8(122, 42, 160),
+	Terrain.TRAIL: Color8(200, 150, 110),
 }
 
 ## 지나갈 수 없는 지형과 그 앞에서 나오는 알림.

@@ -18,12 +18,12 @@ const OUT_FILE = path.join(ROOT, 'data/explore/prologue_terrain.png');
 // --- 지형 종류와 색 (explore_map_data.gd와 같다) ---
 const T = {
 	GROUND: 0, FOREST: 1, LAKE: 2, ROCK: 3, CAVE: 4, ROAD: 5, PAVED: 6, RUIN: 7, WALL_RUIN: 8,
-	SCORCHED: 9, DEBRIS: 10, SAND: 11, DUNE: 12, RED_RIVER: 13, BRIDGE: 14, MAGIC: 15,
+	SCORCHED: 9, DEBRIS: 10, SAND: 11, DUNE: 12, RED_RIVER: 13, BRIDGE: 14, MAGIC: 15, TRAIL: 16,
 };
 const COLORS = [
 	[106, 158, 74], [46, 107, 46], [58, 111, 176], [122, 122, 122], [42, 42, 42], [160, 124, 76],
 	[176, 170, 154], [110, 90, 72], [154, 154, 166], [64, 56, 48], [140, 108, 92], [224, 200, 144],
-	[200, 168, 104], [160, 30, 30], [192, 128, 64], [122, 42, 160],
+	[200, 168, 104], [160, 30, 30], [192, 128, 64], [122, 42, 160], [200, 150, 110],
 ];
 const BLOCKED = new Set([T.LAKE, T.ROCK, T.CAVE, T.RUIN, T.WALL_RUIN, T.RED_RIVER, T.MAGIC]);
 

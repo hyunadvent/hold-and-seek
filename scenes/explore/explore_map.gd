@@ -91,7 +91,7 @@ const FOREST_SHEET: Texture2D = ForestTiles.SHEET
 ## 타일 그림으로 그리는 지형 (나머지는 지역 공통 그림).
 ## 바위·동굴은 막힌 지형 그림(blocked.png의 rock_forest)으로 그린다.
 const FOREST_TILED: Array[int] = [ExploreMapData.Terrain.GROUND, ExploreMapData.Terrain.FOREST, ExploreMapData.Terrain.LAKE,
-		ExploreMapData.Terrain.ROAD]
+		ExploreMapData.Terrain.ROAD, ExploreMapData.Terrain.TRAIL]
 ## 타일 그림 안의 조각 자리 (도트 단위). import_forest_tiles.gd가 찾은 물체 상자다.
 ## 나무 자리는 ForestTiles.TREES.
 const SHEET_ROCK_SMALL: Rect2i = Rect2i(132, 54, 5, 4)
@@ -517,6 +517,7 @@ func _build_layer_table() -> void:
 		ExploreMapData.Terrain.DUNE: ["sand", "dune"],
 		ExploreMapData.Terrain.DEBRIS: ["debris_ground"],
 		ExploreMapData.Terrain.ROAD: ["road"],
+		ExploreMapData.Terrain.TRAIL: ["trail"],
 		ExploreMapData.Terrain.PAVED: ["paved"],
 		ExploreMapData.Terrain.MAGIC: ["paved", "magic"],
 		ExploreMapData.Terrain.RUIN: ["ruin"],
@@ -1054,6 +1055,37 @@ func _draw_bridge(cell: Vector2i, p: Vector2) -> void:
 			draw_rect(Rect2(p + Vector2(i * 8 + 1, 4), Vector2(1, 24)), COLOR_BRIDGE.lightened(0.15))
 
 
+## 메르카나의 숲의 샛길 [임시]: 풀밭 위에 밟혀 드러난 좁은 흙 (칸 가운데 덩이와 이웃 샛길·흙길 쪽으로 뻗는 팔).
+## 가장자리는 짙은 흙, 군데군데 풀이 덮는다.
+func _draw_forest_trail(cell: Vector2i, rect: Rect2, h: int) -> void:
+	var p: Vector2 = rect.position
+	draw_rect(rect, FOREST_GRASS)
+	var half: float = 5.0 + float(h % 3)
+	var parts: Array[Rect2] = [Rect2(p + Vector2(16 - half, 16 - half), Vector2(half * 2, half * 2))]
+	for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var near: int = _map.terrain_at(cell + side)
+		if near != ExploreMapData.Terrain.TRAIL and near != ExploreMapData.Terrain.ROAD:
+			continue
+		var w: float = half * 2 - 2
+		match side:
+			Vector2i.LEFT:
+				parts.append(Rect2(p + Vector2(0, 16 - w * 0.5), Vector2(16, w)))
+			Vector2i.RIGHT:
+				parts.append(Rect2(p + Vector2(16, 16 - w * 0.5), Vector2(16, w)))
+			Vector2i.UP:
+				parts.append(Rect2(p + Vector2(16 - w * 0.5, 0), Vector2(w, 16)))
+			_:
+				parts.append(Rect2(p + Vector2(16 - w * 0.5, 16), Vector2(w, 16)))
+	for part: Rect2 in parts:
+		draw_rect(part.grow(1.0).intersection(rect), FOREST_DIRT_DARK)
+	for part: Rect2 in parts:
+		draw_rect(part, FOREST_DIRT)
+	# 길 위로 조금 덮은 풀
+	for i: int in 3:
+		var dot: int = _cell_hash(cell.x, cell.y, i + 51)
+		draw_rect(Rect2(p + Vector2(dot % 14 + 9, (dot >> 5) % 14 + 9), Vector2(1, 2)), FOREST_GRASS_DARK)
+
+
 ## 메르카나의 숲의 땅 (타일 그림 색): 풀밭과 풀 포기, 숲 바닥, 흙길, 호수와 돌 물가, 바위 칸의 풀밭, 동굴 입구.
 ## 나무와 바위 그림은 _draw_forest_props가 땅을 다 그린 뒤 그린다.
 func _draw_forest_ground(cell: Vector2i, rect: Rect2, terrain: int, h: int) -> void:
@@ -1072,6 +1104,8 @@ func _draw_forest_ground(cell: Vector2i, rect: Rect2, terrain: int, h: int) -> v
 				var dot: int = _cell_hash(cell.x, cell.y, i + 31)
 				draw_rect(Rect2(p + Vector2(dot % 22 + 5, (dot >> 5) % 22 + 5), Vector2(2, 1)), FOREST_DIRT_DARK)
 			_draw_round_corners(cell, p, "road", [road], ROAD_EDGE, ROAD_EDGE_COLORS, 10)
+		ExploreMapData.Terrain.TRAIL:
+			_draw_forest_trail(cell, rect, h)
 		_:
 			# 풀밭. 숲 칸도 바닥은 같은 풀밭이고 나무(배경이 투명한 타일 그림)만 위에 얹는다:
 			# 바닥 색이 다르면 칸 경계가 1자로 드러나기 때문이다.

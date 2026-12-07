@@ -27,6 +27,7 @@ const TERRAIN_NAMES: Dictionary = {
 	ExploreMapData.Terrain.ROCK: "바위",
 	ExploreMapData.Terrain.CAVE: "동굴 입구",
 	ExploreMapData.Terrain.ROAD: "흙길",
+	ExploreMapData.Terrain.TRAIL: "샛길",
 	ExploreMapData.Terrain.PAVED: "돌길",
 	ExploreMapData.Terrain.RUIN: "무너진 건물",
 	ExploreMapData.Terrain.WALL_RUIN: "무너진 성벽",
