@@ -76,5 +76,115 @@
 				"name": "모래 언덕 (높이 6px, 남쪽 면)"
 			}
 		]
+	},
+	"blocked.png": {
+		"tile": 32,
+		"columns": 48,
+		"kind": "dual_grid_variants",
+		"variants": 3,
+		"rows": [
+			{
+				"id": "rock_forest",
+				"name": "바위 (메르카나의 숲, 숲 그림의 돌 색과 이끼). ROCK, CAVE"
+			},
+			{
+				"id": "rock_capital",
+				"name": "바위 (잃어버린 수도, 회갈). ROCK, CAVE"
+			},
+			{
+				"id": "rock_hell",
+				"name": "붉은 바위 능선 (헬그림). ROCK, CAVE"
+			},
+			{
+				"id": "ruin",
+				"name": "무너진 집 (바깥 둘레 벽, 안은 잔해 바닥). RUIN"
+			},
+			{
+				"id": "wall_ruin",
+				"name": "무너진 성벽 (높이 14, 윗면 판석 통로와 흉벽). WALL_RUIN"
+			},
+			{
+				"id": "magic",
+				"name": "마법 건물 (보랏빛 돌, 빛나는 창과 지붕 룬 고리). MAGIC"
+			}
+		]
+	},
+	"objects.png": {
+		"kind": "rects",
+		"origin": "bottom_center",
+		"rects": {
+			"cave_forest": [
+				0,
+				18,
+				26,
+				26
+			],
+			"cave_capital": [
+				28,
+				18,
+				26,
+				26
+			],
+			"cave_hell": [
+				56,
+				18,
+				26,
+				26
+			],
+			"boulder_forest_a": [
+				84,
+				26,
+				22,
+				18
+			],
+			"boulder_forest_b": [
+				108,
+				31,
+				15,
+				13
+			],
+			"boulder_capital_a": [
+				125,
+				26,
+				22,
+				18
+			],
+			"boulder_capital_b": [
+				149,
+				31,
+				15,
+				13
+			],
+			"boulder_hell_a": [
+				166,
+				26,
+				22,
+				18
+			],
+			"boulder_hell_b": [
+				190,
+				31,
+				15,
+				13
+			],
+			"magic_tower": [
+				207,
+				0,
+				24,
+				44
+			],
+			"crystal_big": [
+				233,
+				22,
+				16,
+				22
+			],
+			"crystal_small": [
+				251,
+				31,
+				10,
+				13
+			]
+		}
 	}
 }

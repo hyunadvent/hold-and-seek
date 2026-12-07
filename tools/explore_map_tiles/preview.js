@@ -48,7 +48,7 @@ function blit(dst, src, sx, sy, sw, sh, dx, dy) {
 
 // 이중 격자 층: 칸 (x, y)~(x+1, y+1) 네 칸 가운데의 타일. has(x, y): 그 칸이 이 층인지. row(x, y): 시트 줄
 function dualLayer(c, x0, y0, w, h, file, has, row) {
-  const s = sheet(file), cols = LAYOUT[file].columns;
+  const s = sheet(file), cols = LAYOUT[file].columns, V = LAYOUT[file].variants || 0;
   for (let y = y0 - 1; y < y0 + h; y++) for (let x = x0 - 1; x < x0 + w; x++) {
     const cells = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]];
     let index = 0; cells.forEach(([cx, cy], k) => { if (has(cx, cy)) index |= 1 << k; });
@@ -56,7 +56,8 @@ function dualLayer(c, x0, y0, w, h, file, has, row) {
     const first = cells.find(([cx, cy]) => has(cx, cy));
     const r = row(first[0], first[1]);
     let col = index;
-    if (index === 15) { const v = Math.floor(hash(x, y, 91) * (cols - 15)); col = v === 0 ? 15 : 15 + v; }
+    if (V) col = index + 16 * Math.floor(hash(x, y, 92) * V); // 번호마다 변형 (blocked.png)
+    else if (index === 15) { const v = Math.floor(hash(x, y, 91) * (cols - 15)); col = v === 0 ? 15 : 15 + v; }
     blit(c, s, col * T, r * T, T, T, (x - x0) * T + T / 2, (y - y0) * T + T / 2);
   }
 }
@@ -81,6 +82,29 @@ function render(x0, y0, w, h) {
   dualLayer(c, x0, y0, w, h, E, is('ROAD'), (x, y) => rowOf(E, regionAt(x, y) === 2 ? 'road_forest' : 'road_capital'));
   dualLayer(c, x0, y0, w, h, E, is('PAVED', 'MAGIC'), (x, y) => rowOf(E, regionAt(x, y) === 0 ? 'paved_hell' : 'paved_capital'));
   dualLayer(c, x0, y0, w, h, E, is('DUNE'), () => rowOf(E, 'dune'));
+  // 4) 막힌 지형 (낮은 것부터): 무너진 집 → 무너진 성벽 → 바위(동굴 포함) → 마법 건물
+  const B = 'blocked.png', reg = ['hell', 'capital', 'forest'];
+  dualLayer(c, x0, y0, w, h, B, is('RUIN'), () => rowOf(B, 'ruin'));
+  dualLayer(c, x0, y0, w, h, B, is('WALL_RUIN'), () => rowOf(B, 'wall_ruin'));
+  dualLayer(c, x0, y0, w, h, B, is('ROCK', 'CAVE'), (x, y) => rowOf(B, 'rock_' + reg[regionAt(x, y)]));
+  dualLayer(c, x0, y0, w, h, B, is('MAGIC'), () => rowOf(B, 'magic'));
+  // 5) 물체 (위 줄부터): 동굴 입구, 마법 탑(2x2 마법 건물의 가운데), 수정
+  const O = sheet('objects.png'), R = LAYOUT['objects.png'].rects;
+  const put = (id, fx, fy) => { const [rx, ry, rw, rh] = R[id]; blit(c, O, rx, ry, rw, rh, Math.round(fx - Math.floor(rw / 2)), Math.round(fy - rh)); };
+  for (let y = y0 - 2; y < y0 + h + 2; y++) for (let x = x0 - 2; x < x0 + w + 2; x++) {
+    const px = (x - x0) * T, py = (y - y0) * T, t = terrainAt(x, y);
+    if (t === 'CAVE') put('cave_' + reg[regionAt(x, y)], px + 16, py + 32);
+    // 바위 덩이 안쪽(둘레 8칸이 모두 바위)에 드문드문 큰 돌
+    if (t === 'ROCK' && [-1, 0, 1].every((dy) => [-1, 0, 1].every((dx) => ['ROCK', 'CAVE'].includes(terrainAt(x + dx, y + dy)))) && hash(x, y, 95) < 0.45)
+      put('boulder_' + reg[regionAt(x, y)] + (hash(x, y, 96) < 0.5 ? '_a' : '_b'), px + 8 + Math.floor(hash(x, y, 97) * 16), py + 18 + Math.floor(hash(x, y, 98) * 10));
+    if (t === 'MAGIC') {
+      const right = terrainAt(x + 1, y) === 'MAGIC', down = terrainAt(x, y + 1) === 'MAGIC', left = terrainAt(x - 1, y) === 'MAGIC', up = terrainAt(x, y - 1) === 'MAGIC';
+      const corner = right && down && !left && !up;
+      const small = corner && terrainAt(x + 2, y) !== 'MAGIC' && terrainAt(x, y + 2) !== 'MAGIC';
+      if (small) put('magic_tower', px + 32, py + 32 + 6);
+      else if (left && right && up && down && hash(x, y, 93) < 0.12) put(hash(x, y, 94) < 0.5 ? 'crystal_big' : 'crystal_small', px + 16, py + 20);
+    }
+  }
   return c;
 }
 

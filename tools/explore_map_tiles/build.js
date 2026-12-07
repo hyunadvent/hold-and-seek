@@ -8,6 +8,6 @@ const { OUT_DIR } = require('./lib');
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const layout = {};
-for (const part of ['./ground']) Object.assign(layout, require(part).build());
+for (const part of ['./ground', './blocked']) Object.assign(layout, require(part).build());
 fs.writeFileSync(path.join(OUT_DIR, 'tiles.json'), JSON.stringify(layout, null, '\t') + '\n');
 console.log('tiles.json');
