@@ -1,0 +1,80 @@
+{
+	"ground.png": {
+		"tile": 32,
+		"columns": 8,
+		"kind": "variants",
+		"rows": [
+			{
+				"id": "capital",
+				"name": "수도 마른 풀"
+			},
+			{
+				"id": "capital_worn",
+				"name": "수도 마른 풀 (짓밟히고 흙이 비침, 북쪽·전쟁터 둘레)"
+			},
+			{
+				"id": "hell",
+				"name": "헬그림 메마른 붉은 땅"
+			},
+			{
+				"id": "hell_cracked",
+				"name": "헬그림 갈라진 붉은 땅"
+			},
+			{
+				"id": "sand",
+				"name": "모래 (헬그림 사막 칸 바탕)"
+			},
+			{
+				"id": "forest",
+				"name": "숲 풀 (숲 그림 색, 수도 쪽 섞기용)"
+			}
+		]
+	},
+	"edges.png": {
+		"tile": 32,
+		"columns": 20,
+		"kind": "dual_grid",
+		"rows": [
+			{
+				"id": "road_capital",
+				"name": "흙길 (잃어버린 수도의 마른 풀 위)"
+			},
+			{
+				"id": "road_forest",
+				"name": "흙길 (메르카나의 숲 풀 위, 숲 그림 색)"
+			},
+			{
+				"id": "paved_capital",
+				"name": "돌길·광장 (수도, 깨진 판석)"
+			},
+			{
+				"id": "paved_hell",
+				"name": "검은 돌길·광장 (헬그림)"
+			},
+			{
+				"id": "sand",
+				"name": "모래 (헬그림 붉은 땅 위)"
+			},
+			{
+				"id": "scorched",
+				"name": "불탄 땅 (모든 지역, 반투명 덮개)"
+			},
+			{
+				"id": "debris_ground",
+				"name": "짓밟힌 흙 (부서진 무기 칸 바닥, 반투명)"
+			},
+			{
+				"id": "blend_capital_on_forest",
+				"name": "지역 경계: 수도 마른 풀 (숲 풀 위)"
+			},
+			{
+				"id": "blend_hell_on_capital",
+				"name": "지역 경계: 헬그림 붉은 땅 (수도 풀 위)"
+			},
+			{
+				"id": "dune",
+				"name": "모래 언덕 (높이 6px, 남쪽 면)"
+			}
+		]
+	}
+}

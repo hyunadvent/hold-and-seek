@@ -1,0 +1,101 @@
+// 확인용: 실제 맵 지형(data/explore/prologue_terrain.png)의 한 구역을 이 도구의 타일로 그려 본다.
+//   node tools/explore_map_tiles/preview.js <출력.png> <x> <y> [가로칸=20] [세로칸=12] [배율=2]
+// 칠하는 순서와 고르는 규칙은 README.md "그리는 순서"와 같다 (탐색 맵 세션이 explore_map.gd에 옮길 때의 본보기).
+// 그리기 코드가 아니라 그림 확인용이다: 안개, 맵 물건, 성채는 그리지 않는다.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { readPng, writePng } = require('./png');
+const { hash } = require('./lib');
+
+const ROOT = path.join(__dirname, '..', '..');
+const DIR = path.join(ROOT, 'assets', 'tiles', 'explore');
+const LAYOUT = JSON.parse(fs.readFileSync(path.join(DIR, 'tiles.json'), 'utf8'));
+const sheets = {};
+const sheet = (name) => sheets[name] || (sheets[name] = readPng(path.join(DIR, name)));
+const T = 32;
+
+// 지형 (ExploreMapData.Terrain 순서)과 지형 그림의 색
+const TERRAIN = ['GROUND', 'FOREST', 'LAKE', 'ROCK', 'CAVE', 'ROAD', 'PAVED', 'RUIN', 'WALL_RUIN', 'SCORCHED', 'DEBRIS', 'SAND', 'DUNE', 'RED_RIVER', 'BRIDGE', 'MAGIC'];
+const COLORS = ['106,158,74', '46,107,46', '58,111,176', '122,122,122', '42,42,42', '160,124,76', '176,170,154', '110,90,72', '154,154,166', '64,56,48', '140,108,92', '224,200,144', '200,168,104', '160,30,30', '192,128,64', '122,42,160'];
+const map = readPng(path.join(ROOT, 'data', 'explore', 'prologue_terrain.png'));
+const terrainAt = (x, y) => {
+  x = Math.max(0, Math.min(map.w - 1, x)); y = Math.max(0, Math.min(map.h - 1, y));
+  const i = (y * map.w + x) * 4, k = COLORS.indexOf(`${map.data[i]},${map.data[i + 1]},${map.data[i + 2]}`);
+  return TERRAIN[k < 0 ? 0 : k];
+};
+// 지역 (ExploreMapData.region_at): 0 헬그림, 1 잃어버린 수도, 2 메르카나의 숲
+const wobble = (x) => 5 + Math.floor(3 * Math.sin(x * 0.13) + 2 * Math.sin(x * 0.31 + 1) + 0.5);
+const regionAt = (x, y) => Math.max(0, Math.min(2, Math.floor((y + wobble(x)) / 150)));
+
+function rowOf(file, id) {
+  const r = LAYOUT[file].rows.findIndex((row) => row.id === id);
+  if (r < 0) throw new Error(`${file}에 ${id} 줄이 없다`);
+  return r;
+}
+
+// ---------- 그리기 ----------
+function makeCanvas(w, h) { return { w, h, data: new Uint8Array(w * h * 4) }; }
+function blit(dst, src, sx, sy, sw, sh, dx, dy) {
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+    const X = dx + x, Y = dy + y; if (X < 0 || Y < 0 || X >= dst.w || Y >= dst.h) continue;
+    const i = ((sy + y) * src.w + sx + x) * 4, a = src.data[i + 3] / 255; if (!a) continue;
+    const j = (Y * dst.w + X) * 4;
+    for (let c = 0; c < 3; c++) dst.data[j + c] = Math.round(src.data[i + c] * a + dst.data[j + c] * (1 - a));
+    dst.data[j + 3] = 255;
+  }
+}
+
+// 이중 격자 층: 칸 (x, y)~(x+1, y+1) 네 칸 가운데의 타일. has(x, y): 그 칸이 이 층인지. row(x, y): 시트 줄
+function dualLayer(c, x0, y0, w, h, file, has, row) {
+  const s = sheet(file), cols = LAYOUT[file].columns;
+  for (let y = y0 - 1; y < y0 + h; y++) for (let x = x0 - 1; x < x0 + w; x++) {
+    const cells = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]];
+    let index = 0; cells.forEach(([cx, cy], k) => { if (has(cx, cy)) index |= 1 << k; });
+    if (!index) continue;
+    const first = cells.find(([cx, cy]) => has(cx, cy));
+    const r = row(first[0], first[1]);
+    let col = index;
+    if (index === 15) { const v = Math.floor(hash(x, y, 91) * (cols - 15)); col = v === 0 ? 15 : 15 + v; }
+    blit(c, s, col * T, r * T, T, T, (x - x0) * T + T / 2, (y - y0) * T + T / 2);
+  }
+}
+
+function render(x0, y0, w, h) {
+  const c = makeCanvas(w * T, h * T);
+  const G = 'ground.png', E = 'edges.png';
+  // 1) 칸 땅: 지역마다 (헬그림 북쪽 사막 칸은 모래, 나머지는 지역 땅)
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+    const reg = regionAt(x, y), t = terrainAt(x, y), hv = hash(x, y, 3);
+    const id = reg === 2 ? 'forest' : reg === 1 ? (hv < 0.25 ? 'capital_worn' : 'capital') : (hv < 0.2 ? 'hell_cracked' : 'hell');
+    blit(c, sheet(G), Math.floor(hash(x, y, 4) * 8) * T, rowOf(G, id) * T, T, T, (x - x0) * T, (y - y0) * T);
+  }
+  // 2) 지역 섞기 (경계 몇 칸에 걸쳐 거칠게)
+  dualLayer(c, x0, y0, w, h, E, (x, y) => regionAt(x, y) <= 1, () => rowOf(E, 'blend_capital_on_forest'));
+  dualLayer(c, x0, y0, w, h, E, (x, y) => regionAt(x, y) === 0, () => rowOf(E, 'blend_hell_on_capital'));
+  // 3) 땅 위 층: 아래 → 위
+  const is = (...names) => (x, y) => names.includes(terrainAt(x, y));
+  dualLayer(c, x0, y0, w, h, E, is('SAND', 'DUNE'), () => rowOf(E, 'sand'));
+  dualLayer(c, x0, y0, w, h, E, is('DEBRIS'), () => rowOf(E, 'debris_ground'));
+  dualLayer(c, x0, y0, w, h, E, is('SCORCHED'), () => rowOf(E, 'scorched'));
+  dualLayer(c, x0, y0, w, h, E, is('ROAD'), (x, y) => rowOf(E, regionAt(x, y) === 2 ? 'road_forest' : 'road_capital'));
+  dualLayer(c, x0, y0, w, h, E, is('PAVED', 'MAGIC'), (x, y) => rowOf(E, regionAt(x, y) === 0 ? 'paved_hell' : 'paved_capital'));
+  dualLayer(c, x0, y0, w, h, E, is('DUNE'), () => rowOf(E, 'dune'));
+  return c;
+}
+
+function scaled(src, k) {
+  const o = makeCanvas(src.w * k, src.h * k);
+  for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) {
+    const i = (((y / k) | 0) * src.w + ((x / k) | 0)) * 4, j = (y * o.w + x) * 4;
+    o.data[j] = src.data[i]; o.data[j + 1] = src.data[i + 1]; o.data[j + 2] = src.data[i + 2]; o.data[j + 3] = 255;
+  }
+  return o;
+}
+
+if (require.main === module) {
+  const [, , out, xs, ys, ws, hs, ks] = process.argv;
+  const img = render(Number(xs), Number(ys), Number(ws || 20), Number(hs || 12));
+  writePng(out, scaled(img, Number(ks || 2)));
+}
+module.exports = { render, terrainAt, regionAt, dualLayer, blit, sheet, rowOf, makeCanvas, scaled, LAYOUT };
