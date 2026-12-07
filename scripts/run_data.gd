@@ -41,6 +41,8 @@ extends Resource
 @export var battle_return_cell: Vector2i = Vector2i.ZERO
 ## 지금 하는 탐색 전투가 근원지 전투면 그 근원지 (맵 데이터 `entities`의 번호). 아니면 -1.
 @export var battle_source: int = -1
+## 지금 하는 탐색 전투가 일어난 맵 칸 (배경을 고른다, BattleBackdrop). 마주친 칸 또는 근원지 칸.
+@export var battle_cell: Vector2i = Vector2i(-1, -1)
 ## 탐색에서 다친 영웅의 남은 체력 (영웅 데이터 → 체력). 없으면 체력이 가득하다. 디펜스가 시작되면 비운다 (모두 회복).
 @export var hero_hp: Dictionary = {}
 ## 가진 아이템 (아무도 끼지 않은 것). 회차가 바뀌면 사라진다.

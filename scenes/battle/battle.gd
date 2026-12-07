@@ -26,7 +26,7 @@ var ended: bool = false
 var won: bool = false
 var monsters: Array[Monster] = []
 
-@onready var _field: Node2D = $GameView/GameViewport/Field
+@onready var _field: ExploreBattleField = $GameView/GameViewport/Field
 @onready var _monster_layer: Node2D = $GameView/GameViewport/Field/Monsters
 @onready var _shadow_layer: BattleShadows = $GameView/GameViewport/Field/Shadows/Draw
 @onready var _squad: BattleSquad = $GameView/GameViewport/Field/Squad
@@ -48,6 +48,7 @@ func _ready() -> void:
 		battle = from_explore
 		_from_explore = true
 	_heroes = battle.heroes if not battle.heroes.is_empty() else GameState.run.party
+	_field.setup(_choose_backdrop())
 	_shadow_layer.monsters = monsters
 	_shadow_layer.squad = _squad
 	_build_result_ui()
@@ -55,6 +56,15 @@ func _ready() -> void:
 	_squad.hero_number.connect(_numbers.add_hero_number)
 	_squad.hero_died.connect(func(_i: int) -> void: _check_end())
 	start()
+
+
+## 배경: 탐색에서 온 전투면 마주친 칸(GameState.run.battle_cell)으로 고르고, 따로 실행한 시험이면 실행 인자
+## (`-- --battle-cell=x,y` 또는 `-- --battle-bg=지역,종류`, BattleBackdrop). 둘 다 없으면 숲 들판.
+func _choose_backdrop() -> Dictionary:
+	var cell: Vector2i = GameState.run.battle_cell
+	if _from_explore and GameState.map != null and GameState.map.has_cell(cell):
+		return BattleBackdrop.choose(GameState.map, cell)
+	return BattleBackdrop.from_args(GameState.map)
 
 
 func _build_result_ui() -> void:
@@ -140,6 +150,7 @@ func _lane_y(index: int, count: int) -> float:
 
 func _on_monster_died(monster: Monster) -> void:
 	monsters.erase(monster)
+	_field.add_mark(monster.position)
 	_check_end()
 
 
@@ -218,6 +229,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key.keycode == KEY_ESCAPE:
 		_caster.cancel_aim()
+		return
+	if key.keycode == KEY_F9:
+		# 색 보정 켜고 끄기 (디펜스와 같다)
+		BattleGrade.toggle(_field)
 		return
 	if key.keycode == KEY_SPACE and _caster.key_space():
 		_caster.update_aim(get_local_mouse_position())

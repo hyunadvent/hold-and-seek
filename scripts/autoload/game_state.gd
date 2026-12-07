@@ -403,6 +403,7 @@ func start_battle(encounter: int, return_cell: Vector2i) -> void:
 	run.battle_encounter = encounter
 	run.battle_source = -1
 	run.battle_return_cell = return_cell
+	run.battle_cell = run.explore_cell
 	get_tree().change_scene_to_file(BATTLE_SCENE)
 
 
@@ -411,6 +412,7 @@ func start_source_battle(entity: ExploreEntity) -> void:
 	run.battle_encounter = -1
 	run.battle_source = map.entities.find(entity)
 	run.battle_return_cell = run.explore_cell
+	run.battle_cell = entity.cell
 	get_tree().change_scene_to_file(BATTLE_SCENE)
 
 
