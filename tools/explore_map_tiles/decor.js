@@ -228,6 +228,7 @@ function build() {
     ['arrows_stuck', arrowsStuck()], ['helmet', helmet()], ['rubble', rubble()], ['burnt_stump', burntStump()],
     ['bones_capital', bones(false)], ['skull_capital', skull(false)], ['bones_hell', bones(true)], ['skull_hell', skull(true)],
     ['dry_clump', dryClump()], ['thorn_bush', thornBush()],
+    ...require('./dungeon').decor(),
   ];
   const drects = pack('decor.png', decor);
   const anims = [

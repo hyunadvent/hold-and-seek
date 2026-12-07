@@ -27,6 +27,18 @@
 			{
 				"id": "forest",
 				"name": "숲 풀 (숲 그림 색, 수도 쪽 섞기용)"
+			},
+			{
+				"id": "dungeon_hell",
+				"name": "던전 바닥 (헬그림 동굴) [임시]"
+			},
+			{
+				"id": "dungeon_capital",
+				"name": "던전 바닥 (수도 동굴) [임시]"
+			},
+			{
+				"id": "dungeon_forest",
+				"name": "던전 바닥 (숲 동굴) [임시]"
 			}
 		]
 	},
@@ -90,6 +102,10 @@
 			{
 				"id": "trail_forest",
 				"name": "샛길 (메르카나의 숲 풀 위, 숲 그림 색)"
+			},
+			{
+				"id": "cave_water",
+				"name": "던전 물웅덩이 (LAKE, 어두운 물) [임시]"
 			}
 		]
 	},
@@ -122,6 +138,18 @@
 			{
 				"id": "magic",
 				"name": "마법 건물 (보랏빛 돌, 빛나는 창과 지붕 룬 고리). MAGIC"
+			},
+			{
+				"id": "cave_wall_hell",
+				"name": "동굴 벽 (헬그림 던전 ROCK): 어두운 윗면, 바닥 쪽 벽면 [임시]"
+			},
+			{
+				"id": "cave_wall_capital",
+				"name": "동굴 벽 (수도 던전 ROCK): 어두운 윗면, 바닥 쪽 벽면 [임시]"
+			},
+			{
+				"id": "cave_wall_forest",
+				"name": "동굴 벽 (숲 던전 ROCK): 어두운 윗면, 바닥 쪽 벽면 [임시]"
 			}
 		]
 	},
@@ -131,75 +159,93 @@
 		"rects": {
 			"cave_forest": [
 				0,
-				18,
+				30,
 				26,
 				26
 			],
 			"cave_capital": [
 				28,
-				18,
+				30,
 				26,
 				26
 			],
 			"cave_hell": [
 				56,
-				18,
+				30,
 				26,
 				26
 			],
 			"boulder_forest_a": [
 				84,
-				26,
+				38,
 				22,
 				18
 			],
 			"boulder_forest_b": [
 				108,
-				31,
+				43,
 				15,
 				13
 			],
 			"boulder_capital_a": [
 				125,
-				26,
+				38,
 				22,
 				18
 			],
 			"boulder_capital_b": [
 				149,
-				31,
+				43,
 				15,
 				13
 			],
 			"boulder_hell_a": [
 				166,
-				26,
+				38,
 				22,
 				18
 			],
 			"boulder_hell_b": [
 				190,
-				31,
+				43,
 				15,
 				13
 			],
 			"magic_tower": [
 				207,
-				0,
+				12,
 				24,
 				44
 			],
 			"crystal_big": [
 				233,
-				22,
+				34,
 				16,
 				22
 			],
 			"crystal_small": [
 				251,
-				31,
+				43,
 				10,
 				13
+			],
+			"cave_exit_hell": [
+				263,
+				0,
+				64,
+				56
+			],
+			"cave_exit_capital": [
+				329,
+				0,
+				64,
+				56
+			],
+			"cave_exit_forest": [
+				395,
+				0,
+				64,
+				56
 			]
 		}
 	},
@@ -376,6 +422,84 @@
 				22,
 				11,
 				8
+			],
+			"cave_stalagmite_hell_a": [
+				313,
+				14,
+				9,
+				16
+			],
+			"cave_stalagmite_hell_b": [
+				324,
+				19,
+				7,
+				11
+			],
+			"cave_pebbles_hell": [
+				333,
+				25,
+				12,
+				5
+			],
+			"cave_stalagmite_capital_a": [
+				347,
+				14,
+				9,
+				16
+			],
+			"cave_stalagmite_capital_b": [
+				358,
+				19,
+				7,
+				11
+			],
+			"cave_pebbles_capital": [
+				367,
+				25,
+				12,
+				5
+			],
+			"cave_stalagmite_forest_a": [
+				381,
+				14,
+				9,
+				16
+			],
+			"cave_stalagmite_forest_b": [
+				392,
+				19,
+				7,
+				11
+			],
+			"cave_pebbles_forest": [
+				401,
+				25,
+				12,
+				5
+			],
+			"cave_bone_pile": [
+				415,
+				23,
+				14,
+				7
+			],
+			"cave_skull_pile": [
+				431,
+				21,
+				15,
+				9
+			],
+			"cave_mushroom": [
+				448,
+				22,
+				11,
+				8
+			],
+			"cave_crystal": [
+				461,
+				19,
+				9,
+				11
 			]
 		}
 	},

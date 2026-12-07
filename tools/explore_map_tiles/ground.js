@@ -288,6 +288,8 @@ function rows() {
   }
   // 샛길 줄 셋 (trail.js)
   out.push(...require('./trail').rows());
+  // 던전 물웅덩이 (dungeon.js)
+  out.push(...require('./dungeon').edgeRows());
   return out;
 }
 
@@ -333,7 +335,7 @@ function groundRows() {
 }
 
 function build() {
-  const g = groundRows();
+  const g = groundRows().concat(require('./dungeon').groundRows());
   const gs = new Sheet(8, g.length);
   g.forEach(([, , tiles], row) => tiles.forEach((t, col) => gs.put(col, row, t.px)));
   gs.save('ground.png');

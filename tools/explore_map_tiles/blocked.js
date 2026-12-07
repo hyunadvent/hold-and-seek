@@ -278,6 +278,7 @@ function build() {
     ['ruin', '무너진 집 (바깥 둘레 벽, 안은 잔해 바닥). RUIN', ruinRow()],
     ['wall_ruin', '무너진 성벽 (높이 14, 윗면 판석 통로와 흉벽). WALL_RUIN', wallRow()],
     ['magic', '마법 건물 (보랏빛 돌, 빛나는 창과 지붕 룬 고리). MAGIC', magicRow()],
+    ...require('./dungeon').blockedRows(),
   ];
   const sheet = new Sheet(16 * V, rows.length);
   rows.forEach(([, , tiles], row) => tiles.forEach((t, col) => sheet.put(col, row, t.px)));
@@ -288,6 +289,7 @@ function build() {
     ['cave_forest', caveMouth(ROCK_PALS.forest)], ['cave_capital', caveMouth(ROCK_PALS.capital)], ['cave_hell', caveMouth(ROCK_PALS.hell)],
     ...['forest', 'capital', 'hell'].flatMap((k, i) => [[`boulder_${k}_a`, boulder(ROCK_PALS[k], 20, 15, 700 + i)], [`boulder_${k}_b`, boulder(ROCK_PALS[k], 13, 10, 710 + i)]]),
     ['magic_tower', magicTower()], ['crystal_big', crystal(2)], ['crystal_small', crystal(1)],
+    ...require('./dungeon').objects(),
   ];
   const ow = objs.reduce((s, [, im]) => s + im.w + 2, 0), oh = Math.max(...objs.map(([, im]) => im.h));
   const os = new Sheet(1, 1, ow, oh);
