@@ -279,7 +279,87 @@ function bloodFrames() {
     bloodFront(all(0), BLOOD_SLASH[2]),
     bloodFront(all(0)),
   ];
-  return { Idle: idle, Walk: walk, Attack01: attack };
+  return { Idle: idle, Walk: walk, Attack01: attack, Death: bloodDeathFrames() };
+}
+
+// 쓰러짐 (사용자 요청: 뿅 사라지지 않고 부서지며 없어진다). 7칸, 한 번.
+//  0: 몸에 금이 간다 (조각 사이 경계가 검게 갈라진다)
+//  1: 조각이 1칸씩 벌어진다
+//  2: 조각이 둘레로 튄다 (위 조각은 살짝 솟는다). 조각마다 윤곽을 둘러 따로 보이게 한다
+//  3: 조각이 떨어지며 납작해진다
+//  4: 땅(발 높이)에 떨어져 돌무더기처럼 쌓인다
+//  5: 무더기가 반쯤 부스러지고 피가 고인다
+//  6: 피 웅덩이와 부스러기 몇 개만 남는다
+// 조각: 그림 위에 씨앗 점 11개를 두고 가장 가까운 씨앗끼리 묶는다 (모양은 [임시], 씨앗 자리를 바꾸면 깨지는 모양이 바뀐다).
+const BLOOD_SEEDS = [[17, 2], [12, 7], [23, 7], [17, 12], [10, 15], [25, 15], [4, 19], [31, 19], [14, 20], [21, 20], [17, 24]]; // [x, y]
+function bloodDeathFrames() {
+  const seedOf = (x, y) => { let b = 0, bd = 1e9; BLOOD_SEEDS.forEach(([sx, sy], i) => { const d = (x - sx) ** 2 + (y - sy) ** 2; if (d < bd) { bd = d; b = i; } }); return b; };
+  const cells = []; // [x, y, ch, 조각]
+  BLOOD_FRONT.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.' && ch !== 'v') cells.push([x, y, ch, seedOf(x, y)]); }));
+  const owner = new Map(cells.map(([x, y, , p]) => [x + ',' + y, p]));
+  const isCrack = (x, y, p) => [[1, 0], [0, 1]].some(([a, b]) => { const q = owner.get((x + a) + ',' + (y + b)); return q !== undefined && q !== p; });
+  const pieces = BLOOD_SEEDS.map((_, p) => cells.filter((c) => c[3] === p).map(([x, y, ch]) => [x, y, ch]));
+  const top = pieces.map((pc) => Math.min(...pc.map((c) => c[1])));
+  const bottom = pieces.map((pc) => Math.max(...pc.map((c) => c[1])));
+  const hash = (x, y, k) => { let h = (x * 73856093) ^ (y * 19349663) ^ (k * 83492791); h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const GROUND = 25; // 다리 아래 윤곽 줄 (y 57)
+  const shine = (ch) => (ch === 'a' ? 'e' : ch); // 떨어져 나간 조각 안의 검은 금은 어두운 살로 메운다
+  // 조각 하나를 따로 그려 윤곽을 두른 뒤 덮는다
+  const drawPiece = (g, pts) => {
+    const P = blank();
+    for (const [x, y, ch] of pts) { const X = BLOOD_X + x, Y = BLOOD_Y + y; if (X >= 1 && Y >= 1 && X < C - 1 && Y < C - 1) P[Y][X] = ch; }
+    const add = [];
+    for (let y = 1; y < C - 1; y++) for (let x = 1; x < C - 1; x++) if (P[y][x] === '.' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => P[y + b][x + a] !== '.' && P[y + b][x + a] !== 'a')) add.push([x, y]);
+    for (const [x, y] of add) P[y][x] = 'a';
+    for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) if (P[y][x] !== '.') g[y][x] = P[y][x];
+  };
+  const frame = (k) => {
+    const g = blank();
+    const put = (x, y, ch) => { const X = BLOOD_X + x, Y = BLOOD_Y + y; if (X >= 0 && Y >= 0 && X < C && Y < C) g[Y][X] = ch; };
+    const shadowKeep = [1, 1, 0.8, 0.5, 0.25, 0, 0][k];
+    for (const [x, y] of BLOOD_SHADOW) if (hash(x, y, 9) < shadowKeep) put(x, y, 'v');
+    if (k >= 5) { // 피 웅덩이
+      const w = k === 5 ? 7 : 10;
+      for (let x = 18 - w; x <= 17 + w; x++) { put(x, GROUND, 'e'); if (Math.abs(x - 17.5) < w - 2) put(x, GROUND + 1, 'g'); }
+    }
+    if (k <= 1) { // 한 덩어리: 금이 가거나 1칸씩 벌어진다
+      for (const [x, y, ch, p] of cells) {
+        const [sx, sy] = BLOOD_SEEDS[p];
+        const ox = k === 1 ? Math.sign(Math.round((sx - 17.5) / 4)) : 0, oy = k === 1 && sy < 10 ? -1 : 0;
+        let c = ch;
+        if (k === 0 && isCrack(x, y, p) && c !== 'a' && hash(x, y, 1) < 0.8) c = 'a';
+        put(x + ox, y + oy, c);
+      }
+      return g;
+    }
+    // 아래 조각부터 그려 위 조각이 앞에 오게 한다
+    const order = BLOOD_SEEDS.map((_, p) => p).sort((p, q) => bottom[q] - bottom[p]);
+    for (const p of order) {
+      const [sx, sy] = BLOOD_SEEDS[p];
+      const spread = [0, 0, 0.5, 0.6, 0.65, 0.7, 0.7][k];
+      const ox = Math.round((sx - 17.5) * spread) + (sx === 17 ? (p % 2 ? 2 : -2) * (k - 1) / 2 | 0 : 0);
+      const h = bottom[p] - top[p] + 1;
+      let pts;
+      // 2칸: 가운데에서 둘레로 튄다
+      if (k === 2) { const oy = Math.min(Math.round((sy - 13) * 0.35) - 1, GROUND - 1 - bottom[p]); pts = pieces[p].map(([x, y, ch]) => [x + ox, y + oy, shine(ch)]); }
+      else {
+        // 떨어지며 납작해진다: 조각 높이를 줄여 바닥(GROUND - 1)에 붙인다
+        const H = k === 3 ? Math.max(3, Math.round(h * 0.6)) : Math.min(h, 4);
+        const base = k === 3 ? Math.round(bottom[p] + (GROUND - 1 - bottom[p]) * 0.6) : GROUND - 1;
+        pts = pieces[p].map(([x, y, ch]) => [x + ox, base - Math.floor((bottom[p] - y) * H / h), shine(ch)]);
+        if (k >= 5) pts = pts.filter(([x, y]) => hash(x, y, k + p) < (k === 5 ? 0.45 : 0.1));
+      }
+      if (k >= 5) for (const [x, y, ch] of pts) put(x, y, ch === 'f' || ch === 'i' ? ch : hash(x, y, 3) < 0.5 ? 'e' : 'g');
+      else drawPiece(g, pts);
+    }
+    // 튀는 부스러기
+    if (k >= 2 && k <= 4) for (let i = 0; i < 10; i++) {
+      const x = Math.round(17.5 + (hash(i, 1, 7) - 0.5) * (14 + k * 8)), y = k === 4 ? GROUND - (i % 2) : Math.round(6 + hash(i, 2, k) * 16 + (k - 2) * 6);
+      put(x, Math.min(y, GROUND), i % 3 ? 'e' : 'g');
+    }
+    return g;
+  };
+  return [0, 1, 2, 3, 4, 5, 6].map(frame);
 }
 
 // ---------- 만들기 ----------
@@ -292,13 +372,15 @@ for (const [m, spec] of Object.entries(MONSTERS)) {
   const out = path.join(PACK, m, `${m} directions`);
   fs.mkdirSync(out, { recursive: true });
   const front = spec.front();
-  for (const anim of ['Idle', 'Walk', 'Attack01']) {
+  for (const anim of ['Idle', 'Walk', 'Attack01', 'Death']) {
     const im = readPng(path.join(src, `${m}_${anim}.png`));
     const right = cellsOf(im);
     const save = (dir, cells) => { const s = sheetOf(cells); writePng(path.join(out, `${m}_${anim}_${dir}.png`), s.w, s.h, s.rgba); };
     save('right', right);
     save('left', right.map(mirrorCell));
-    if (front[anim].length !== right.length) throw new Error(`${m} ${anim} 앞모습 칸 수 ${front[anim].length} != ${right.length}`);
+    if (!front[anim]) { console.log(m, anim, '앞모습 없음'); continue; } // 데몬 쓰러짐 앞모습은 아직 없다
+    // 쓰러짐 앞모습은 칸 수가 옆모습과 다르다 (부서지는 6칸, 옆모습 4칸)
+    if (anim !== 'Death' && front[anim].length !== right.length) throw new Error(`${m} ${anim} 앞모습 칸 수 ${front[anim].length} != ${right.length}`);
     save('front', front[anim].map((g) => toRgba(g, spec.pal)));
     console.log(m, anim, right.length + '칸');
   }

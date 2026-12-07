@@ -10,12 +10,13 @@ const P1 = 'res://assets/Tiny RPG Character Asset Pack 01 v2.0 -Free Soldier&Orc
 const P2 = 'res://assets/Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A/Characters(100x100 split)';
 const C = 100;
 // 이름: { 폴더, 파일 앞이름, 동작: [파일 뒷이름, 칸 수, fps, 되풀이] }
+// 칸 수는 그림 너비(100칸씩)를 읽어 정한다. 그림을 못 찾을 때만 적어 둔 칸 수를 쓴다 (방향마다 칸 수가 다를 수 있다: 쓰러짐 앞모습 7, 옆모습 4).
 // dirs가 있으면 방향별 동작도 넣는다: <동작>_right, <동작>_left, <동작>_front (directions.js가 그 폴더에 만든 그림).
 const MONSTERS = {
   orc: { local: true, dir: `${P1}/Orc/Orc with shadows`, base: 'Orc', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 6, 12, false] } },
   soldier: { local: true, dir: `${P1}/Soldier/Orc face with shadows`, base: 'Soldier', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack03', 9, 14, false] } }, // 활 쏘기. 얼굴을 오크로 바꾼 그림 (orc_archer.js로 먼저 만든다)
   demon: { dir: `${P2}/Demon_A/Demon_A with shadows`, dirs: `${P2}/Demon_A/Demon_A directions`, base: 'Demon_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 7, 12, false] } },
-  blood_monster: { local: true, dir: `${P2}/Blood Monster_A/Blood Monster_A with shadows`, dirs: `${P2}/Blood Monster_A/Blood Monster_A directions`, base: 'Blood Monster_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 8, 12, false] } },
+  blood_monster: { local: true, dir: `${P2}/Blood Monster_A/Blood Monster_A with shadows`, dirs: `${P2}/Blood Monster_A/Blood Monster_A directions`, base: 'Blood Monster_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 8, 12, false], death: ['Death', 4, 10, false] } }, // death_front는 부서지는 7칸 (directions.js)
 };
 const OUT = path.join(ROOT, 'assets', 'monsters');
 fs.mkdirSync(OUT, { recursive: true });
@@ -37,7 +38,9 @@ for (const [name, m] of Object.entries(MONSTERS)) {
       item[1] = `res://assets/monsters/${name}/${file}`;
     }
   }
-  for (const [anim, file, count, fps, loop] of list) {
+  const widthOf = (res) => { try { return fs.readFileSync(path.join(ROOT, res.replace('res://', ''))).readUInt32BE(16); } catch { return 0; } };
+  for (const [anim, file, given, fps, loop] of list) {
+    const count = Math.floor(widthOf(file) / C) || given;
     const id = `${ext.length + 1}_${anim}`;
     ext.push(`[ext_resource type="Texture2D" path="${file}" id="${id}"]`);
     const frames = [];
