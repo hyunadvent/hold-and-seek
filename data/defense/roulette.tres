@@ -10,6 +10,6 @@
 [resource]
 script = ExtResource("1_roulette")
 kills_per_spin = 100
-scroll_chance = 20.0
+scroll_chance = 30.0
 scrolls = Array[ExtResource("2_skill")]([ExtResource("3_meteor"), ExtResource("4_heal"), ExtResource("5_repair"), ExtResource("6_rewind")])
 max_instant_items = 5
