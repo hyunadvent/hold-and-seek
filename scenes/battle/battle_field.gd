@@ -2,7 +2,8 @@ class_name ExploreBattleField
 extends Node2D
 ## 탐색 전투 배경 (docs/art/explore_battle.md 2~3장): 겹 배경을 전투가 난 맵 칸의 지역과 지형으로 고른다 (BattleBackdrop).
 ## 하늘 → 먼 겹(실루엣) → 가운데 겹 → 싸우는 땅 → 앞 겹 순서. 먼 겹일수록 하늘색 쪽으로 흐리다 (대기 원근).
-## 그림(assets/tiles/explore_battle/)이 오기 전까지는 문서 3장과 맵 타일 색으로 그린 임시 겹이다 [임시].
+## 그림은 assets/tiles/explore_battle/ (README.md, backgrounds.json): 지역마다 변형별 다섯 겹(sky, far, ground, mid, front)과 땅 장식.
+## 그 지역에 고른 변형이 없으면 base. 그림이 없으면 문서 3장과 맵 타일 색으로 그린 임시 겹이다 [임시].
 ## 땅은 한 번만 그린다. 싸움 흔적(핏자국), 앞 겹, 대기(먼지·안개·재)는 자식 층이 따로 그린다.
 ## 스킬바(아래 56px) 위가 전장이다 (640x304).
 
@@ -10,6 +11,14 @@ const SCREEN: Vector2 = Vector2(640, 304)
 ## 땅이 시작되는 높이 (그 위는 하늘과 먼 겹). 싸우는 들판(발)은 battle.gd FIELD_TOP 118부터다.
 const HORIZON_Y: float = 96.0
 const MAX_MARKS: int = 80
+const ART_DIR: String = "res://assets/tiles/explore_battle/"
+## 배경 종류(BattleBackdrop.Kind) → 그림 변형 이름.
+const VARIANTS: Array[String] = ["base", "dense", "water", "red_river", "bridge", "ruins", "dunes", "rock", "scorched", "magic"]
+## 땅 장식 수와 위쪽(먼 쪽)에 두는 작은 것. [임시]
+const DECOR_COUNT: int = 26
+const DECOR_SMALL: Array[String] = ["mark_trample", "mark_crack", "stone_a", "stone_b", "stone_c", "leaves", "shard"]
+## 그림 배치 (backgrounds.json). 한 번만 읽는다.
+static var _layout: Dictionary = {}
 
 ## 지역마다 색 (0 헬그림, 1 잃어버린 수도, 2 메르카나의 숲). 문서 3장, defense_battlefield.md 3장, 맵 타일 색표 (tools/explore_map_tiles/lib.js) [임시].
 const PALETTES: Array[Dictionary] = [
@@ -68,6 +77,10 @@ var _motes: Array[Array] = []
 var _marks_layer: Node2D
 var _front_layer: Node2D
 var _air_layer: Node2D
+## 그림 겹 (이름 → Texture2D). 비어 있으면 임시 겹.
+var _art: Dictionary = {}
+var _decor_texture: Texture2D = null
+var _decor_rects: Dictionary = {}
 
 
 func _ready() -> void:
@@ -94,6 +107,7 @@ func setup(choice: Dictionary) -> void:
 	seed_value = int(choice.get("seed", 7))
 	_pal = PALETTES[region]
 	_ground = KIND_GROUNDS.get(kind, _pal["ground"])
+	_load_art()
 	_marks.clear()
 	_set_look()
 	_spawn_motes()
@@ -110,6 +124,59 @@ func add_mark(at: Vector2) -> void:
 	if _marks.size() > MAX_MARKS:
 		_marks.pop_front()
 	_marks_layer.queue_redraw()
+
+
+## 고른 지역·변형의 그림 겹과 땅 장식을 읽는다 (없는 변형은 base).
+func _load_art() -> void:
+	_art.clear()
+	_decor_texture = null
+	_decor_rects.clear()
+	if _layout.is_empty() and FileAccess.file_exists(ART_DIR + "backgrounds.json"):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ART_DIR + "backgrounds.json"))
+		if parsed is Dictionary:
+			_layout = parsed
+	if _layout.is_empty():
+		return
+	var region_name: String = BattleBackdrop.REGION_NAMES[region]
+	var info: Dictionary = (_layout.get("regions", {}) as Dictionary).get(region_name, {})
+	var variants: Dictionary = info.get("variants", {})
+	var files: Dictionary = variants.get(VARIANTS[kind], variants.get("base", {}))
+	for layer: String in ["sky", "far", "ground", "mid", "front"]:
+		var path: String = ART_DIR + String(files.get(layer, ""))
+		if files.has(layer) and ResourceLoader.exists(path):
+			_art[layer] = load(path)
+	var decor: Dictionary = (_layout.get("decor", {}) as Dictionary).get(region_name, {})
+	if decor.has("file") and ResourceLoader.exists(ART_DIR + String(decor["file"])):
+		_decor_texture = load(ART_DIR + String(decor["file"]))
+		var rects: Dictionary = decor.get("rects", {})
+		for id: String in rects:
+			var d: Array = rects[id]
+			_decor_rects[id] = Rect2i(int(d[0]), int(d[1]), int(d[2]), int(d[3]))
+
+
+## 그림 겹 하나를 backgrounds.json layers의 y에 그린다 (가로 640, 좌우 이어짐).
+func _draw_art_layer(canvas: CanvasItem, layer: String) -> void:
+	if not _art.has(layer):
+		return
+	var y: float = float(((_layout.get("layers", {}) as Dictionary).get(layer, {}) as Dictionary).get("y", 0))
+	canvas.draw_texture(_art[layer], Vector2(0, y))
+
+
+## 땅 장식을 좌표 시드로 드문드문 (위쪽에는 작은 것, 아래쪽에는 큰 것. README).
+func _draw_art_decor(rng: RandomNumberGenerator) -> void:
+	if _decor_texture == null or _decor_rects.is_empty():
+		return
+	var ids: Array = _decor_rects.keys()
+	var small: Array = []
+	for id: Variant in ids:
+		if DECOR_SMALL.has(String(id)):
+			small.append(id)
+	for i: int in DECOR_COUNT:
+		var foot: Vector2 = Vector2(rng.randf_range(8.0, SCREEN.x - 8.0), rng.randf_range(124.0, 294.0))
+		var pool: Array = small if foot.y < 180.0 and not small.is_empty() else ids
+		var rect: Rect2i = _decor_rects[pool[rng.randi_range(0, pool.size() - 1)]]
+		var top_left: Vector2 = Vector2(roundf(foot.x - floorf(rect.size.x * 0.5)), roundf(foot.y - rect.size.y))
+		draw_texture_rect_region(_decor_texture, Rect2(top_left, rect.size), Rect2(rect))
 
 
 func _set_look() -> void:
@@ -138,6 +205,11 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_value
+	if not _art.is_empty():
+		for layer: String in ["sky", "far", "ground", "mid"]:
+			_draw_art_layer(self, layer)
+		_draw_art_decor(rng)
+		return
 	_draw_sky(rng)
 	_draw_far(rng)
 	_draw_ground(rng)
@@ -515,6 +587,9 @@ func _draw_marks() -> void:
 
 ## 앞 겹: 화면 맨 아래의 풀·돌 (대비가 낮고 작게. 싸우는 이를 가리지 않는다). 다리 위면 앞 난간.
 func _draw_front() -> void:
+	if not _art.is_empty():
+		_draw_art_layer(_front_layer, "front")
+		return
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_value + 99
 	var color: Color = (_ground[0] as Color).darkened(0.2)

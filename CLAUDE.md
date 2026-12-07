@@ -884,7 +884,8 @@ godot --headless --path . --quit-after 120
      같은 칸은 좌표 시드로 늘 같은 배경이다. 따로 띄우는 시험판은 `-- --battle-cell=x,y` 또는 `-- --battle-bg=지역,종류` (지역 hell·capital·forest, 종류 plain·forest·water·red_river·bridge·ruin·dune·rock·scorched·magic).
      `ExploreBattleField`(`scenes/battle/battle_field.gd`)가 하늘 → 먼 실루엣 두 줄(대기 원근) → 싸우는 땅 → 가운데 겹 → 땅 장식을 한 번 그리고,
      자식 층이 싸움 흔적(쓰러진 몬스터 자리 핏자국), 앞 겹(맨 아래 풀·돌, 다리면 앞 난간), 대기(먼지, 숲 안개, 재와 불티, 연기 기둥)를 그린다.
-     색 보정은 디펜스의 `BattleGrade` 셰이더를 함께 쓰고 지역마다 값이 다르다 (F9로 끈다). 그림(`assets/tiles/explore_battle/`)이 오기 전까지는 지역 색으로 그린 임시 겹이다 [임시].7. 근원지: 지키는 몬스터를 처치하면 소멸. 남은 근원은 다음 디펜스에 누적
+     색 보정은 디펜스의 `BattleGrade` 셰이더를 함께 쓰고 지역마다 값이 다르다 (F9로 끈다). 그림은 `assets/tiles/explore_battle/` (`backgrounds.json`: 지역마다 변형 base·dense·water·red_river·bridge·ruins·dunes·rock·scorched·magic의 다섯 겹 sky·far·ground·mid·front, 땅 장식 `<지역>_decor.png`).
+     배경 종류가 곧 변형이고, 그 지역에 없는 변형은 base다. 땅 장식은 좌표 시드로 26개 [임시] (위쪽은 작은 것). 그림이 없으면 지역 색으로 그린 임시 겹이다.7. 근원지: 지키는 몬스터를 처치하면 소멸. 남은 근원은 다음 디펜스에 누적
 8. 아이템과 장비 5슬롯, 장착 화면
    - 각종 아이템(종류, 이름, 효과, 얻는 곳)은 사용자가 나중에 정리해서 넣는다. 할 일 목록에서는 뺀다.
    - 아이템: ItemData (`data/items/`). 종류는 한손(무기·방패), 양손 무기, 갑옷, 반지, 목걸이.
