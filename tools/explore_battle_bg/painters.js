@@ -56,9 +56,9 @@ function deadTree(layer, x, by, h, trunk, leaves, o, seed = 1) {
 function bush(layer, x, by, w, h, L, o) {
   const r = rng(Math.round(x * 7 + w));
   stamp(layer, x, by, w + 2, h + 1, (s) => {
-    const n = 3 + Math.floor(r() * 2);
+    const n = 4;
     for (let k = 0; k < n; k++) {
-      const ry = h * (0.42 + r() * 0.2), rx = Math.max(ry * 1.1, w / (n + 0.6)), cx = 1 + rx + (w - 2 * rx) * (k / (n - 1)) + (r() - 0.5) * 2;
+      const ry = h * (k === 1 || k === 2 ? 0.5 + r() * 0.12 : 0.32 + r() * 0.12), rx = Math.min(ry * 1.25, w / 3), cx = 1 + rx + (w - 2 * rx) * (k / (n - 1)) + (r() - 0.5) * 2; // 가운데 덩이가 높다
       const cy = h + 1 - ry - (k % 2 ? 0 : r() * h * 0.25);
       s.ellipse(cx, cy, rx, ry, (dx, dy, px, py) => pick(L.slice(1), 0.55 - dx * 0.3 - dy * 0.45, px, py));
     }
