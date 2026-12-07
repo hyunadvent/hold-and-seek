@@ -1,9 +1,10 @@
-[gd_resource type="Resource" script_class="BossData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="BossData" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/boss_data.gd" id="1_boss"]
 [ext_resource type="Script" path="res://scripts/skill_data.gd" id="2_skill"]
 [ext_resource type="Script" path="res://scripts/skill_effect.gd" id="3_effect"]
 [ext_resource type="Script" path="res://scripts/effects/laser_effect.gd" id="4_laser"]
+[ext_resource type="SpriteFrames" path="res://assets/monsters/fortress_boss_frames.tres" id="5_frames"]
 
 [sub_resource type="Resource" id="laser"]
 script = ExtResource("4_laser")
@@ -35,3 +36,6 @@ attack_damage = 60
 attack_interval = 1.0
 color = Color(0.45, 0.2, 0.55, 1)
 skill = SubResource("laser_skill")
+sprite_frames = ExtResource("5_frames")
+sprite_scale = 2.0
+slam_radius = 15.5

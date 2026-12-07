@@ -59,6 +59,11 @@ var _sprite_attack_time: float = INF
 var _sprite_walking: bool = false
 var _sprite_dir: String = "_front"
 var _sprite_last_pos: Vector2 = Vector2.ZERO
+## 공격 동작 그림 이름 ("attack", 내려치기 보스는 "slam").
+var _sprite_attack_action: String = "attack"
+## 내려치기 (BossData.slam_radius): 내려치는 칸을 기다리는 중인지, 그때 함께 때릴 판.
+var _slam_pending: bool = false
+var _slam_plank: ObstacleLayer.Plank = null
 
 var _data: MonsterData
 var _move_speed: float = 0.0
@@ -164,6 +169,7 @@ func _process(delta: float) -> void:
 		return
 	_update_forest_cover(delta)
 	_update_sprite_anim(delta)
+	_update_slam()
 	_update_boss_skill(delta)
 	if _taunt_hero >= 0:
 		_taunt_age += delta
@@ -211,6 +217,8 @@ func _process(delta: float) -> void:
 	_attack_timer += delta
 	if _attack_timer >= _data.attack_interval:
 		_attack_timer -= _data.attack_interval
+		if _start_slam(null):
+			return
 		_lunge_left = LUNGE_TIME
 		_sprite_attack_time = 0.0
 		if _taunt_hero >= 0 and _data.can_attack_hero_on_wall():
@@ -295,6 +303,8 @@ func _engage_field_hero(delta: float, hero_index: int) -> void:
 	_attack_timer += delta
 	if _attack_timer >= _data.attack_interval:
 		_attack_timer -= _data.attack_interval
+		if _start_slam(null):
+			return
 		_lunge_left = LUNGE_TIME
 		_sprite_attack_time = 0.0
 		attacked_hero.emit(hero_index, _data.attack_damage)
@@ -462,7 +472,7 @@ func _sprite_anim_name(action: String) -> StringName:
 
 func _draw_defense_sprite(feet: Vector2) -> void:
 	var frames: SpriteFrames = _data.sprite_frames
-	var anim: StringName = _sprite_anim_name("attack")
+	var anim: StringName = _sprite_anim_name(_sprite_attack_action)
 	var time: float = _sprite_time
 	if frames.has_animation(anim) and _sprite_attack_time < frames.get_frame_count(anim) / frames.get_animation_speed(anim):
 		time = _sprite_attack_time
@@ -516,6 +526,54 @@ func _update_forest_cover(delta: float) -> void:
 
 
 ## 보스: 액티브 스킬을 쿨타임마다 쓴다.
+## 내려치기 보스면 기본 공격 대신 내려치기를 시작한다 (피해는 내려치는 칸에 _slam_hit가 준다). 시작했으면 참.
+## plank: 막아선 판을 때리던 중이면 그 판 (함께 때린다).
+func _start_slam(plank: ObstacleLayer.Plank) -> bool:
+	var boss: BossData = _data as BossData
+	if boss == null or boss.slam_radius <= 0.0:
+		return false
+	_sprite_attack_action = "slam"
+	_sprite_attack_time = 0.0
+	_slam_pending = true
+	_slam_plank = plank
+	queue_redraw()
+	return true
+
+
+func _update_slam() -> void:
+	if not _slam_pending:
+		return
+	var boss: BossData = _data as BossData
+	var speed: float = 10.0
+	if _data.sprite_frames != null:
+		var anim: StringName = _sprite_anim_name("slam")
+		if _data.sprite_frames.has_animation(anim):
+			speed = _data.sprite_frames.get_animation_speed(anim)
+	if _sprite_attack_time < boss.slam_hit_frame / speed:
+		return
+	_slam_pending = false
+	_slam_hit(Units.to_px(boss.slam_radius))
+
+
+## 내려쳤다: 발밑에서 반경 안에 몸이 닿는 영웅 모두(성벽 위 영웅도), 반경 안에 성벽이 있으면 성벽,
+## 때리던 판이 있으면 그 판에 기본 공격 피해를 준다.
+func _slam_hit(radius: float) -> void:
+	var feet: Vector2 = position
+	for i: int in _squad.count():
+		if not _squad.is_alive(i):
+			continue
+		var body: Rect2 = _squad.get_body_rect(i)
+		var nearest: Vector2 = Vector2(clampf(feet.x, body.position.x, body.end.x), clampf(feet.y, body.position.y, body.end.y))
+		if feet.distance_to(nearest) <= radius:
+			attacked_hero.emit(i, _data.attack_damage)
+	# 몬스터가 성벽에 붙어 서는 곳(_stop_y)이 성벽 앞면이다.
+	if _stop_y - feet.y <= radius:
+		attacked.emit(_data.attack_damage)
+	if _slam_plank != null:
+		_obstacles.damage_plank(_slam_plank, _data.attack_damage)
+		_slam_plank = null
+
+
 func _update_boss_skill(delta: float) -> void:
 	var boss: BossData = _data as BossData
 	if boss == null or boss.skill == null:
@@ -577,6 +635,8 @@ func _attack_plank(delta: float, plank: ObstacleLayer.Plank) -> void:
 	_attack_timer += delta
 	if _attack_timer >= _data.attack_interval:
 		_attack_timer -= _data.attack_interval
+		if _start_slam(plank):
+			return
 		_lunge_left = LUNGE_TIME
 		_sprite_attack_time = 0.0
 		_obstacles.damage_plank(plank, _data.attack_damage)

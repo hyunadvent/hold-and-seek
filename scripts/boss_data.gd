@@ -6,3 +6,10 @@ extends MonsterData
 
 ## 액티브 스킬.
 @export var skill: SkillData
+
+## 양손 내려치기 (사용자 요청: 성채 보스): 0보다 크면 기본 공격 대신 내려치기를 한다.
+## 그림 "slam"을 보이고, 내려치는 칸(slam_hit_frame)에 발밑에서 이 반경(단위) 안에 있는 영웅 모두와 성벽에 기본 공격 피해를 준다.
+## [임시] 반경은 그림의 충격파 고리 크기(가로 반지름 28칸 x 크기 2 = 약 56px)에 맞췄다.
+@export var slam_radius: float = 0.0
+## 내려치는 칸 (slam 그림의 몇째 칸, 0부터).
+@export var slam_hit_frame: int = 4
