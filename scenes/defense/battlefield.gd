@@ -124,6 +124,7 @@ var _arrow_age: Array[float] = []
 
 func _ready() -> void:
 	BattleGrade.attach(self)
+	add_child(BattleAtmosphere.new())
 
 
 func add_blood(feet: Vector2, count: int = 1) -> void:

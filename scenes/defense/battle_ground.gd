@@ -106,6 +106,17 @@ static func _scatter(image: Image, height: int) -> void:
 				var x: int = int(roundf(base_x + side))
 				if x >= 0 and x < width and (y * 7 + k) % 9 != 0:
 					image.set_pixel(x, y, image.get_pixel(x, y).darkened(0.22))
+	# 탄 자리: 연기 기둥(BattleAtmosphere.SMOKE_SOURCES)이 오르는 곳의 그을린 땅 (그을음 #141216).
+	for source: Vector2 in BattleAtmosphere.SMOKE_SOURCES:
+		for dy: int in range(-6, 7):
+			for dx: int in range(-12, 13):
+				var x: int = int(source.x) + dx
+				var y: int = int(source.y) + dy - TOP
+				if x < 0 or x >= width or y < 0 or y >= height:
+					continue
+				var r: float = Vector2(dx / 12.0, dy / 6.0).length() + rng.randf_range(-0.15, 0.15)
+				if r < 1.0:
+					image.set_pixel(x, y, image.get_pixel(x, y).lerp(Color("141216"), 0.55 * (1.0 - r * 0.6)))
 	# 작은 돌과 자갈.
 	for i: int in 260:
 		var x: int = rng.randi_range(1, width - 3)
