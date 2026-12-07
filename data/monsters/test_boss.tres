@@ -37,5 +37,6 @@ attack_interval = 1.0
 color = Color(0.45, 0.2, 0.55, 1)
 skill = SubResource("laser_skill")
 sprite_frames = ExtResource("5_frames")
+sprite_origin = Vector2(100, 114)
 sprite_scale = 1.0
 slam_radius = 15.5
