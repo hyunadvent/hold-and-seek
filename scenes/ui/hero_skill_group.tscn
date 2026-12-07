@@ -8,7 +8,7 @@ bg_color = Color(0.071, 0.063, 0.086, 1)
 
 [node name="HeroSkillGroup" type="HBoxContainer"]
 custom_minimum_size = Vector2(104, 0)
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 alignment = 1
 script = ExtResource("1_group")
 
@@ -39,7 +39,8 @@ theme = ExtResource("2_theme")
 theme_override_constants/separation = 2
 
 [node name="Button" type="Button" parent="Skill"]
-custom_minimum_size = Vector2(60, 22)
+custom_minimum_size = Vector2(62, 20)
+theme_override_constants/h_separation = 2
 layout_mode = 2
 focus_mode = 0
 text = "사용"

@@ -64,6 +64,37 @@ static func draw_bronze_frame(ci: CanvasItem, rect: Rect2) -> void:
 	draw_edges(ci, rect.grow(1.0), BRONZE_2, BRONZE_1)
 
 
+## 영웅 한 명 묶음의 바탕 카드: 모서리를 1px 깎은 둥근 판, 청동 어둠 테두리 + 위쪽 옅은 빛줄. [임시]
+const CARD_FILL: Color = Color("252129")
+const CARD_TOP: Color = Color("332e38")
+
+
+static func draw_card(ci: CanvasItem, r: Rect2) -> void:
+	_draw_cut_rect(ci, r, BRONZE_0)
+	var inner: Rect2 = r.grow(-1.0)
+	_draw_cut_rect(ci, inner, CARD_FILL)
+	ci.draw_rect(Rect2(inner.position + Vector2(1.0, 0.0), Vector2(inner.size.x - 2.0, 1.0)), CARD_TOP)
+
+
+## 네 모서리 1px을 깎은 사각형 (픽셀 둥근 모서리).
+static func _draw_cut_rect(ci: CanvasItem, r: Rect2, color: Color) -> void:
+	ci.draw_rect(Rect2(r.position + Vector2(1.0, 0.0), Vector2(r.size.x - 2.0, r.size.y)), color)
+	ci.draw_rect(Rect2(r.position + Vector2(0.0, 1.0), Vector2(r.size.x, r.size.y - 2.0)), color)
+
+
+## 둥근 모서리 작은 표(자동 토글 등)에 쓰는 납작한 상자. 픽셀이 번지지 않게 anti_aliasing은 끈다.
+static func flat_box(bg: Color, border: Color, radius: int = 2) -> StyleBoxFlat:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = bg
+	box.border_color = border
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(radius)
+	box.anti_aliasing = false
+	box.content_margin_left = 2.0
+	box.content_margin_right = 2.0
+	return box
+
+
 ## 1px 테두리: 위·왼쪽은 light, 아래·오른쪽은 dark (픽셀 칸에 맞게 채운 사각형으로 그린다).
 static func draw_edges(ci: CanvasItem, r: Rect2, light: Color, dark: Color) -> void:
 	ci.draw_rect(Rect2(r.position, Vector2(r.size.x, 1.0)), light)
