@@ -374,9 +374,19 @@ func _draw() -> void:
 	@warning_ignore("integer_division")
 	var left: int = -size / 2
 	var top: int = -size + lunge
+	var flying: bool = _data.movement == MonsterData.Movement.FLYING
 	if _death_anim != &"":
+		# 쓰러지는 동안 발밑 그림자도 옅어진다.
+		var frames: SpriteFrames = _data.sprite_frames
+		var length: float = frames.get_frame_count(_death_anim) / maxf(frames.get_animation_speed(_death_anim), 0.01)
+		BattleFx.draw_shadow(self, Vector2.ZERO, _shadow_half_width(), clampf(1.0 - _death_time / length, 0.0, 1.0))
 		_draw_death()
 		return
+	# 발밑 그림자 (사용자 요청 "실제 전장"). 비행 몬스터는 몸에서 떨어진 땅에 작고 옅게.
+	if flying:
+		BattleFx.draw_shadow(self, Vector2.ZERO, _shadow_half_width() * 0.75, 0.6)
+	else:
+		BattleFx.draw_shadow(self, Vector2(0, lunge), _shadow_half_width())
 	if _data.sprite_frames != null:
 		# 그림이 있는 몬스터 (그림 안에 발밑 그림자가 있다).
 		var fly: int = FLY_HEIGHT if _data.movement == MonsterData.Movement.FLYING else 0
@@ -386,10 +396,8 @@ func _draw() -> void:
 		if _taunt_hero >= 0:
 			TauntMark.draw(self, Vector2(0, top - 2), _taunt_age)
 		return
-	if _data.movement == MonsterData.Movement.FLYING:
-		# 비행 몬스터: 발밑에 그림자를 두고 몸을 띄워 그린다.
-		@warning_ignore("integer_division")
-		draw_rect(Rect2(left + 2, 1, size - 4, 3), COLOR_SHADOW)
+	if flying:
+		# 비행 몬스터: 몸을 띄워 그린다 (그림자는 위에서 발밑에 그렸다).
 		top -= FLY_HEIGHT
 	draw_rect(Rect2(left, top, size, size), _data.color)
 	_draw_boss_hp(top)
@@ -488,6 +496,21 @@ func _draw_defense_sprite(feet: Vector2) -> void:
 		return
 	var s: float = _data.sprite_scale
 	draw_texture_rect(texture, Rect2((feet - _data.sprite_origin * s).round(), texture.get_size() * s), false)
+
+
+## 발밑 그림자 가로 반지름: 그림이 있으면 앞모습 서기 첫 칸의 보이는 폭으로, 없으면 몸 크기로 정한다 (종류마다 한 번 잰다).
+static var _shadow_cache: Dictionary = {}
+func _shadow_half_width() -> float:
+	if not _shadow_cache.has(_data):
+		var half: float = _data.size * BattleFx.SHADOW_WIDTH_RATE
+		var frames: SpriteFrames = _data.sprite_frames
+		if frames != null:
+			var anim: StringName = &"idle_front" if frames.has_animation(&"idle_front") else &"idle"
+			var texture: Texture2D = frames.get_frame_texture(anim, 0) if frames.has_animation(anim) else null
+			if texture != null:
+				half = texture.get_image().get_used_rect().size.x * _data.sprite_scale * 0.42
+		_shadow_cache[_data] = half
+	return float(_shadow_cache[_data])
 
 
 ## 머리 꼭대기 높이 (도발 표식, 보스 체력 막대 자리): 앞모습 서기 첫 칸의 보이는 부분 맨 위 (몬스터 종류마다 한 번 잰다).

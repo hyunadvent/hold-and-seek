@@ -49,6 +49,8 @@ const HERO_BREATH_PERIOD: float = 1.4     # 숨쉬기 한 번 주기(초)
 ## 영웅 스프라이트 1픽셀을 성벽 위에서 화면 몇 픽셀로 그리는지 (몸 약 18px → 36px로, 영웅 높이 32px에 맞춘다).
 ## 성벽 앞(전장)에서는 크기 배율(기본 1/2)을 곱해 1배가 된다.
 const HERO_SPRITE_SCALE: float = 2.0
+## 영웅 발밑 그림자 가로 반지름 (크기 배율 1일 때, [임시]).
+const HERO_SHADOW_HALF_WIDTH: float = 10.0
 
 ## 영웅이 어디에 있는지.
 ## WALL: 성벽 위 (자기 자리, 근접 쫓기, 돌아오기) / TO_LADDER: 성벽 위를 뛰어 사다리로 가는 중
@@ -388,6 +390,11 @@ func _draw_ladders() -> void:
 
 func _draw_heroes() -> void:
 	# 영웅 임시 그림: 높이 32px (타일 2칸). 머리 12x12 + 몸 20x20. 크기 배율만큼 줄여 그린다.
+	# 발밑 그림자 (사용자 요청 "실제 전장"): 사다리를 오르내리는 영웅은 그리지 않는다.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for i: int in _hero_count:
+		if not is_hero_climbing(i):
+			BattleFx.draw_shadow(self, _hero_pos[i].round(), HERO_SHADOW_HALF_WIDTH * _hero_scale[i], 1.0 if _hero_alive[i] else 0.6)
 	for i: int in _hero_count:
 		var feet: Vector2 = _hero_pos[i].round()
 		var s: float = _hero_scale[i]
