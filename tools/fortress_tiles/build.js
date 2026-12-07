@@ -71,6 +71,13 @@ const PALETTE = {
 	2: [0xe2, 0x67, 0x2a, 70],  // 횃불 빛 번짐
 	3: [0xa8, 0x38, 0x1a, 38],  // 횃불 빛 번짐 (가장자리)
 	k: [0x0c, 0x0a, 0x14, 115], // 보루 땅 그림자 (전장 그림자와 같은 색)
+	i: hex('2e2a33'), // 쇠 밝은 곳 (UI 쇠 경사)
+	I: hex('1e1b22'), // 쇠
+	T: hex('4a3620'), // 청동 어두운 곳 (UI 청동 경사)
+	J: hex('7a5a32'), // 청동
+	P: hex('d8b878'), // 청동 빛나는 곳
+	n: hex('6a3b36'), // 바랜 깃발 천 [임시]
+	m: hex('4a2a28'), // 바랜 깃발 그늘 [임시]
 };
 
 const img = Array.from({ length: H }, () => Array(W).fill('.'));
@@ -962,16 +969,253 @@ function weather(g, x0, y0, w, h, seed, amount) {
 		g[y][x] = 'O'; g[y][x + 1] = 'E'; g[y + 1][x] = 'E'; g[y + 1][x + 1] = 'K';
 	}
 }
-weather(img, 0, 0, 16, 12, 11, 0.8);       // 흉벽
-weather(img, 16, 0, 32, 34, 12, 0.35);     // 통로 (영웅이 서는 곳이라 낮게)
-weather(img, 48, 0, 16, 10, 13, 1);        // 안쪽 벽
-weather(img, 0, 92, 48, 58, 14, 0.7);      // 모서리 탑
-weather(img, 128, 92, 28, 40, 15, 0.7);    // 성문 탑
-weather(img, 0, 160, 288, 184, 16, 0.4);   // 성
-weather(img, 288, 160, 288, 184, 17, 0.7); // 무너진 성
-weather(img, 0, 344, 400, 66, 18, 1);      // 낡은 성벽 조각
-weather(img, 176, 40, 40, 26, 19, 0.6);    // 보루
+// ---------- 두 성채 갈라 그리기 (2026-12-07 사용자 요청) ----------
+// 최후의 성채(멀쩡한 SHEET_* 칸) = 반듯한 마름돌, 밝고 가지런한 줄눈, 또렷한 갓돌, 쇠 띠·리벳과 청동 장식, 짙은 깃발, 정돈된 소품.
+// 튜토리얼 성채(*_RUINED 칸) = 더 짙은 이끼·그을음, 무너진 총안, 덧댄 판자와 나무 버팀목, 바랜 깃발.
+// 낡은 칸들은 위에서 옛 멀쩡한 그림을 복사해 만들었으므로, 여기서 멀쩡한 칸을 다시 그려도 낡은 칸은 거친 옛 돌 그대로다.
+// 칸 자리와 크기는 그대로. 새 칸은 시트 빈 곳에 더한다 [모두 임시]:
+//   낡은 흉벽 4·5 (400,344) (416,344) 16x12, 낡은 통로 3 (432,344) 32x34, 낡은 안쪽 벽 3·4 (464,344) (480,344) 16x10,
+//   나무 버팀목 (496,344) 12x22, 판자 더미 (508,344) 16x9, 비계 (524,344) 24x28, 바랜 깃발 2 (552,344) 10x22,
+//   화살 묶음 (192,410) 10x14, 쌓은 상자 (204,410) 24x20, 늘어선 통 (228,410) 30x14, 화로 (258,410) 12x16, 쇠 보강판 (270,410) 10x10.
+{
+	let rs = 7;
+	const rnd = () => { rs = (rs * 1103515245 + 12345) >>> 0; return (rs >>> 8) / 16777216; };
+	const g = (x, y) => (y >= 0 && y < H && x >= 0 && x < W ? img[y][x] : '.');
+	const copy = (sx, sy, w, h, dx, dy) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) img[dy + y][dx + x] = img[sy + y][sx + x]; };
+	const stone = (ch) => 'LKMN'.includes(ch);
+	const wood = (ch) => ch === 'Y' || ch === 'W' || ch === 'V';
+	// 가로 판자 (덧댄 판자): 판자마다 3줄 (밝음, 나무, 어두움), 양 끝에 못(쇠)
+	const planksH = (x0, y0, w, h) => {
+		for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+			const row = y % 3;
+			let ch = row === 0 ? 'Y' : row === 1 ? 'W' : 'V';
+			if (x === 0 || x === w - 1 || y === h - 1) ch = 'O';
+			at(x0 + x, y0 + y, ch);
+		}
+		for (let y = 1; y < h - 1; y += 3) { at(x0 + 1, y0 + y, 'I'); at(x0 + w - 2, y0 + y, 'I'); }
+	};
+	// 굵은 막대 (버팀목): a→b, 폭 2 (왼쪽 밝음), 둘레 테두리
+	const beam = (ax, ay, bx, by) => {
+		const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+		const pts = [];
+		for (let i = 0; i <= n; i++) pts.push([Math.round(ax + (bx - ax) * i / n), Math.round(ay + (by - ay) * i / n)]);
+		for (const [x, y] of pts) for (const [dx, dy] of [[-1, 0], [2, 0], [0, -1], [1, -1], [0, 1], [1, 1]]) if (!wood(g(x + dx, y + dy))) at(x + dx, y + dy, 'O');
+		for (const [x, y] of pts) { at(x, y, 'Y'); at(x + 1, y, 'W'); }
+	};
+
+	// ===== 1. 튜토리얼 성채: 새 낡은 칸 (옛 그림에서 만든 낡은 칸을 바탕으로) =====
+	const R = 344;
+	// 낡은 흉벽 4: 무너진 돌출부 자리에 판자를 덧댔다
+	copy(0, R, 16, 12, 400, R);
+	planksH(401, R + 1, 8, 6);
+	// 낡은 흉벽 5: 돌출부가 반쯤 무너지고 그을음이 짙다
+	copy(32, R, 16, 12, 416, R);
+	for (let y = R + 1; y < R + 10; y++) for (let x = 416; x < 432; x++) if (stone(g(x, y)) && rnd() < 0.35) at(x, y, g(x, y) === 'N' ? 'D' : 'N');
+	// 낡은 통로 3: 깨진 판석 자리를 판자로 덮었다
+	copy(48, R, 32, 34, 432, R);
+	planksH(432 + 6, R + 11, 12, 8);
+	// 낡은 안쪽 벽 3: 비스듬한 버팀목이 벽을 받친다 / 4: 판자를 가로로 덧댔다
+	copy(112, R, 16, 10, 464, R);
+	beam(466, R + 8, 475, R + 1);
+	copy(128, R, 16, 10, 480, R);
+	planksH(482, R + 2, 11, 6);
+	// 나무 버팀목 (496,344) 12x22: 벽에 기대 세운 기둥과 비스듬한 받침, 아래 쐐기돌
+	beam(498, R + 20, 505, R + 1);
+	beam(503, R + 20, 507, R + 10);
+	for (const [x, y, c] of [[497, R + 21, 'O'], [498, R + 21, 'N'], [499, R + 21, 'N'], [500, R + 21, 'O'], [503, R + 21, 'N'], [504, R + 21, 'N'], [505, R + 21, 'O']]) at(x, y, c);
+	// 판자 더미 (508,344) 16x9
+	planksH(509, R + 4, 14, 5);
+	planksH(511, R + 1, 11, 4);
+	// 비계 (524,344) 24x28: 기둥 둘, 가로대 둘, 걸친 발판, 비스듬한 받침, 묶은 줄 [임시]
+	for (const px of [526, 543]) {
+		for (let y = R; y < R + 28; y++) { at(px - 1, y, 'O'); at(px, y, y === R || y === R + 27 ? 'O' : 'Y'); at(px + 1, y, y === R || y === R + 27 ? 'O' : 'V'); at(px + 2, y, 'O'); }
+	}
+	for (const y of [R + 6, R + 18]) for (let x = 524; x < 548; x++) { if (!wood(g(x, y - 1))) at(x, y - 1, 'O'); at(x, y, 'W'); at(x, y + 1, 'V'); at(x, y + 2, 'O'); }
+	planksH(524, R + 9, 24, 4);
+	beam(529, R + 25, 539, R + 14);
+	for (const [x, y] of [[526, R + 6], [543, R + 6], [526, R + 18], [543, R + 18]]) { at(x, y, 's'); at(x + 1, y + 1, 's'); }
+	// 바랜 깃발 2 (552,344): 더 찢기고 구멍 난 천
+	copy(380, R, 10, 22, 552, R);
+	for (let y = R + 9; y < R + 22; y++) for (let x = 553; x < 561; x++) {
+		const cut = R + 9 + ((x * 7) % 5) + (x === 556 ? 6 : 0);
+		if (y > cut) at(x, y, '.');
+		else if (y === cut && g(x, y) !== '.') at(x, y, 'O');
+	}
+	at(556, R + 5, 'O'); at(557, R + 5, 'O'); at(556, R + 6, '.');
+	// 낡은 깃발들: 천을 바랜 색으로 (짙은 피 색 → 바랜 갈색, 금실 → 흙빛)
+	for (const x0 of [380, 552]) for (let y = R; y < R + 22; y++) for (let x = x0; x < x0 + 10; x++) {
+		const ch = g(x, y);
+		if (ch === 'C') at(x, y, 'n'); else if (ch === 'c') at(x, y, 'm'); else if (ch === 'Q') at(x, y, 'u');
+	}
+
+	// ===== 2. 최후의 성채: 멀쩡한 칸을 다시 그린다 =====
+	// 흉벽 (0,0) 16x12: 또렷한 갓돌(밝은 윗면 + 그 밑 그늘 줄), 틈의 낮은 벽에도 갓돌
+	put(0, 0, [
+		'OOOOOOOOOOOOOOOO',
+		'OLLLLLLLLOEEEEEE',
+		'OLKKKKKKNOEEOOOO',
+		'ONNNNNNNNOEELLLK',
+		'OKMMMMMMNOEEKKKN',
+		'OKMMMMMMNOEDNNNN',
+		'OMNNNNNNNOOOOOOO',
+		'OOOOOOOOOODDDDDD',
+		'ODDDDDDDDOEEEEEE',
+		'ODDDDDDDDOOOOOOO',
+		'OOOOOOOOOOEEEEEE',
+		'EEEEEEEEEEEEEEEE',
+	]);
+	// 통로 (16,0) 32x34: 반듯한 큰 마름돌. 줄눈은 밝고 가지런하다 (K), 돌은 위·왼쪽 모서리가 빛나고 아래·오른쪽 안쪽이 그늘.
+	{
+		const rowsH = [9, 8, 9, 8];
+		let y = 0;
+		rowsH.forEach((h, r) => {
+			const shift = r % 2 === 0 ? 0 : 8;
+			for (let k = -1; k < 3; k++) {
+				const sx = k * 16 + shift;
+				const tone = ['M', 'M', 'N', 'M'][(r * 3 + k + 4) % 4];
+				for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < 16; dx++) {
+					const x = sx + dx;
+					if (x < 0 || x >= 32) continue;
+					let ch = tone;
+					if (dy === h - 1 || dx === 15) ch = 'K';                            // 줄눈
+					else if (dy === 0 || dx === 0) ch = tone === 'N' ? 'M' : 'L';       // 빛 받는 모서리
+					else if (dy === h - 2 || dx === 14) ch = tone === 'N' ? 'D' : 'N';  // 그늘진 모서리
+					img[y + dy][16 + x] = ch;
+				}
+			}
+			y += h;
+		});
+	}
+	// 안쪽 벽 (48,0) 16x10: 위 갓돌, 큰 마름돌 두 줄, 밝은 줄눈 (어두운 면이라 줄눈은 M)
+	put(48, 0, [
+		'LLLLLLLLLLLLLLLL',
+		'OOOOOOOOOOOOOOOO',
+		'NNNNNNNMNNNNNNNM',
+		'DDDDDDDMDDDDDDDM',
+		'MMMMMMMMMMMMMMMM',
+		'NNNMNNNNNNNMNNNN',
+		'DDDMDDDDDDDMDDDD',
+		'MMMMMMMMMMMMMMMM',
+		'EEEEEEEEEEEEEEEE',
+		'OOOOOOOOOOOOOOOO',
+	]);
+	// 깃발 (88,0) 10x22: 청동 가로대(끝 장식), 청동 띠 둘, 짙은 붉은 천, 밝은 청동 무늬, 찢기지 않은 제비꼬리 끝
+	put(88, 0, [
+		'OOOOOOOOOO',
+		'PJJJJJJJJT',
+		'OOOOOOOOOO',
+		'.OQQQQQJO.',
+		'.OCCCCCcO.',
+		'.OCCPCCcO.',
+		'.OCPPPCcO.',
+		'.OCCPCCcO.',
+		'.OCCPCCcO.',
+		'.OCCCCCcO.',
+		'.OCCCCCcO.',
+		'.OCPCPCcO.',
+		'.OCCPCCcO.',
+		'.OCCCCCcO.',
+		'.OCCCCCcO.',
+		'.OCCCCCcO.',
+		'.OQQQQQJO.',
+		'.OCCCCCcO.',
+		'.OCCOCCcO.',
+		'.OCO.OccO.',
+		'.OO...OOO.',
+		'..........',
+	]);
+	// 탑 깃발 2장: 무늬를 밝은 청동으로, 깃대 끝에 청동 꼭지
+	for (const x0 of [138, 150]) {
+		for (let y = 0; y < 18; y++) for (let x = x0; x < x0 + 12; x++) if (g(x, y) === 'Q') at(x, y, 'P');
+		at(x0 + 1, 0, 'P');
+	}
+	// 모서리 탑 (0,92): 뚜껑문에 쇠 띠 둘과 청동 리벳, 청동 손잡이
+	{
+		const hx = 24 - 5, hy = 92 + 24 - 3;
+		for (const yy of [hy + 2, hy + 4]) { for (let x = hx + 1; x < hx + 9; x++) at(x, yy, 'I'); at(hx + 2, yy, 'P'); at(hx + 7, yy, 'P'); }
+		at(hx + 4, hy + 1, 'J'); at(hx + 5, hy + 1, 'P');
+	}
+	// 성 (0,160): 문에 쇠 띠 셋과 청동 리벳, 청동 문고리. 둥근 탑 지붕 꼭대기에 청동 꼭지.
+	{
+		const DX = 130, DY = 296, DW = 28;
+		for (let x = DX; x < DX + DW; x++) if (g(x, DY + 23) === 'D') at(x, DY + 23, 'W');
+		for (const yy of [DY + 10, DY + 22, DY + 32]) for (let x = DX; x < DX + DW; x++) if ('WVD'.includes(g(x, yy))) at(x, yy, (x - DX) % 5 === 2 ? 'P' : 'I');
+		at(DX + 20, DY + 26, 'J'); at(DX + 20, DY + 27, 'P'); at(DX + 19, DY + 28, 'J'); at(DX + 21, DY + 28, 'J');
+		for (const cx of [32, 256]) { const ty = 160 + 100; at(cx, ty - 1, 'P'); at(cx - 1, ty, 'J'); at(cx, ty, 'P'); at(cx + 1, ty, 'T'); at(cx, ty + 1, 'T'); }
+	}
+	// 보루 (176,40): 양쪽 돌출부 남쪽 면에 쇠 띠와 청동 리벳
+	for (const x0 of [177, 207]) { for (let x = x0; x < x0 + 8; x++) at(x, 48, 'I'); at(x0 + 1, 48, 'P'); at(x0 + 6, 48, 'P'); }
+
+	// ===== 3. 최후의 성채 안뜰 소품 (410줄) [임시] =====
+	const P0 = 410;
+	// 화살 묶음 (192,410) 10x14: 끈으로 묶어 세운 화살 다발 (깃은 밝은 돌빛, 아래 쇠 받침)
+	put(192, P0, [
+		'.L.L.L.L..',
+		'.LKLKLKL..',
+		'.KLKLKLK..',
+		'.OYOYOYO..',
+		'.OYOYOYO..',
+		'.OsssssO..',
+		'.OYOYOYO..',
+		'.OYOYOYO..',
+		'.OYOYOYO..',
+		'.OsssssO..',
+		'.OYOYOYO..',
+		'..IiIiI...',
+		'..OOOOO...',
+		'..........',
+	]);
+	// 쌓은 상자 (204,410) 24x20: 상자(100,410)를 아래 둘, 위 하나로 가지런히 쌓았다
+	copy(100, 410, 12, 12, 204, P0 + 8);
+	copy(100, 410, 12, 12, 216, P0 + 8);
+	for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const ch = img[410 + y][100 + x]; if (ch !== '.') at(210 + x, P0 + y, ch); }
+	// 늘어선 통 (228,410) 30x14: 물통(28,410) 셋을 나란히, 테는 쇠
+	for (let i = 0; i < 3; i++) for (let y = 0; y < 13; y++) for (let x = 0; x < 10; x++) {
+		const ch = img[410 + y][28 + x];
+		if (ch !== '.') at(228 + i * 10 + x, P0 + y, ch === 'V' && (y === 3 || y === 9) ? 'I' : ch);
+	}
+	// 화로 (258,410) 12x16: 쇠 그릇에 숯불, 세 다리 [임시]
+	put(258, P0, [
+		'....F.......',
+		'...FRF.F....',
+		'..RFRRFRF...',
+		'.rRRFRRRRr..',
+		'OIiiiiiiiIO.',
+		'OIIIIIIIIIO.',
+		'.OIIPIIPIO..',
+		'..OIIIIIO...',
+		'...OIIIO....',
+		'...O.I.O....',
+		'..O..I..O...',
+		'..O..I..O...',
+		'.O...I...O..',
+		'.O...O...O..',
+		'OO..OOO..OO.',
+		'............',
+	]);
+	// 쇠 보강판 (270,410) 10x10: 안쪽 벽에 박는 쇠 띠 판과 청동 리벳 (영웅 자리 사이 등에 띄엄띄엄)
+	put(270, P0, [
+		'OOOOOOOOOO',
+		'OiiiiiiiiO',
+		'OiPIIIIPIO',
+		'OIIIIIIIIO',
+		'OIIJPJIIIO',
+		'OIIIIIIIIO',
+		'OIIIIIIIIO',
+		'OiPIIIIPIO',
+		'OIIIIIIIIO',
+		'OOOOOOOOOO',
+	]);
+}
+
+// 최후의 성채(멀쩡한 칸: 흉벽, 통로, 안쪽 벽, 탑, 성, 보루)는 정비가 잘된 성이라 낡음을 넣지 않는다 (2026-12-07 사용자 요청).
+// 튜토리얼 성채(낡은 칸)는 낡음을 두 번 넣어 이끼·그을음·금을 더 짙게 한다.
+weather(img, 288, 160, 288, 184, 17, 1);   // 무너진 성
+weather(img, 288, 160, 288, 184, 27, 0.8);
+weather(img, 0, 344, 576, 66, 18, 1);      // 낡은 성벽 조각 (새 낡은 칸 포함)
+weather(img, 0, 344, 576, 66, 28, 1);
 weather(img, 216, 40, 80, 26, 20, 1);      // 낡은 보루
+weather(img, 216, 40, 80, 26, 30, 1);
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 writePng(OUT, W, H, (x, y) => PALETTE[img[y][x]]);
@@ -1151,7 +1395,8 @@ if (preview) {
 	}
 	for (const [name, ruined] of [['outline.png', false], ['outline_ruined.png', true]]) {
 		const c = buildOutline(ruined);
-		weather(c, 0, 0, OW, OH, ruined ? 21 : 20, ruined ? 0.9 : 0.5); // 육각형 성벽도 같은 낡음 (낡은 성채는 더)
+		// 육각형 성벽: 최후의 성채는 낡음 없이, 낡은 성채는 두 번 (2026-12-07 사용자 요청)
+		if (ruined) { weather(c, 0, 0, OW, OH, 21, 1); weather(c, 0, 0, OW, OH, 31, 1); }
 		const file = path.join(path.dirname(OUT), name);
 		writePng(file, OW, OH, (x, y) => PALETTE[c[y][x]]);
 		console.log('fortress outline ->', file);
