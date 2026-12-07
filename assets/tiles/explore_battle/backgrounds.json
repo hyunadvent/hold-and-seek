@@ -1,0 +1,527 @@
+{
+	"screen": [
+		640,
+		304
+	],
+	"horizon_y": 96,
+	"field": [
+		118,
+		296
+	],
+	"order": [
+		"sky",
+		"far",
+		"ground",
+		"mid",
+		"front"
+	],
+	"layers": {
+		"sky": {
+			"y": 0,
+			"h": 112
+		},
+		"far": {
+			"y": 16,
+			"h": 88
+		},
+		"ground": {
+			"y": 96,
+			"h": 208
+		},
+		"mid": {
+			"y": 0,
+			"h": 126
+		},
+		"front": {
+			"y": 274,
+			"h": 30
+		}
+	},
+	"regions": {
+		"forest": {
+			"name": "메르카나의 숲",
+			"variants": {
+				"base": {
+					"name": "기본",
+					"sky": "forest_sky.png",
+					"far": "forest_far.png",
+					"ground": "forest_ground.png",
+					"mid": "forest_mid.png",
+					"front": "forest_front.png"
+				},
+				"dense": {
+					"name": "빽빽한 숲 속",
+					"sky": "forest_sky.png",
+					"far": "forest_far.png",
+					"ground": "forest_ground_dense.png",
+					"mid": "forest_mid_dense.png",
+					"front": "forest_front_dense.png"
+				},
+				"water": {
+					"name": "호숫가",
+					"sky": "forest_sky.png",
+					"far": "forest_far.png",
+					"ground": "forest_ground.png",
+					"mid": "forest_mid_water.png",
+					"front": "forest_front.png"
+				},
+				"rock": {
+					"name": "바위 지대",
+					"sky": "forest_sky.png",
+					"far": "forest_far.png",
+					"ground": "forest_ground_rock.png",
+					"mid": "forest_mid_rock.png",
+					"front": "forest_front.png"
+				}
+			}
+		},
+		"capital": {
+			"name": "잃어버린 수도",
+			"variants": {
+				"base": {
+					"name": "기본",
+					"sky": "capital_sky.png",
+					"far": "capital_far.png",
+					"ground": "capital_ground.png",
+					"mid": "capital_mid.png",
+					"front": "capital_front.png"
+				},
+				"dense": {
+					"name": "마른 나무 숲",
+					"sky": "capital_sky.png",
+					"far": "capital_far.png",
+					"ground": "capital_ground.png",
+					"mid": "capital_mid_dense.png",
+					"front": "capital_front_dense.png"
+				},
+				"ruins": {
+					"name": "무너진 건물 사이",
+					"sky": "capital_sky.png",
+					"far": "capital_far.png",
+					"ground": "capital_ground_ruins.png",
+					"mid": "capital_mid_ruins.png",
+					"front": "capital_front.png"
+				},
+				"scorched": {
+					"name": "불탄 땅",
+					"sky": "capital_sky.png",
+					"far": "capital_far.png",
+					"ground": "capital_ground_scorched.png",
+					"mid": "capital_mid_scorched.png",
+					"front": "capital_front.png"
+				},
+				"water": {
+					"name": "물가",
+					"sky": "capital_sky.png",
+					"far": "capital_far.png",
+					"ground": "capital_ground.png",
+					"mid": "capital_mid_water.png",
+					"front": "capital_front.png"
+				},
+				"red_river": {
+					"name": "붉은 강가",
+					"sky": "capital_sky.png",
+					"far": "capital_far.png",
+					"ground": "capital_ground.png",
+					"mid": "capital_mid_red_river.png",
+					"front": "capital_front.png"
+				},
+				"bridge": {
+					"name": "다리 위",
+					"sky": "capital_sky.png",
+					"far": "capital_far.png",
+					"ground": "capital_ground_bridge.png",
+					"mid": "capital_mid_bridge.png",
+					"front": "capital_front_bridge.png"
+				},
+				"rock": {
+					"name": "바위 지대",
+					"sky": "capital_sky.png",
+					"far": "capital_far.png",
+					"ground": "capital_ground_rock.png",
+					"mid": "capital_mid_rock.png",
+					"front": "capital_front.png"
+				}
+			}
+		},
+		"hell": {
+			"name": "헬그림",
+			"variants": {
+				"base": {
+					"name": "기본",
+					"sky": "hell_sky.png",
+					"far": "hell_far.png",
+					"ground": "hell_ground.png",
+					"mid": "hell_mid.png",
+					"front": "hell_front.png"
+				},
+				"dunes": {
+					"name": "모래 언덕",
+					"sky": "hell_sky.png",
+					"far": "hell_far.png",
+					"ground": "hell_ground_dunes.png",
+					"mid": "hell_mid_dunes.png",
+					"front": "hell_front.png"
+				},
+				"red_river": {
+					"name": "붉은 강가",
+					"sky": "hell_sky.png",
+					"far": "hell_far.png",
+					"ground": "hell_ground.png",
+					"mid": "hell_mid_red_river.png",
+					"front": "hell_front.png"
+				},
+				"bridge": {
+					"name": "다리 위",
+					"sky": "hell_sky.png",
+					"far": "hell_far.png",
+					"ground": "hell_ground_bridge.png",
+					"mid": "hell_mid_bridge.png",
+					"front": "hell_front_bridge.png"
+				},
+				"magic": {
+					"name": "마법 건물 근처",
+					"sky": "hell_sky.png",
+					"far": "hell_far.png",
+					"ground": "hell_ground_magic.png",
+					"mid": "hell_mid_magic.png",
+					"front": "hell_front.png"
+				},
+				"rock": {
+					"name": "바위 지대",
+					"sky": "hell_sky.png",
+					"far": "hell_far.png",
+					"ground": "hell_ground_rock.png",
+					"mid": "hell_mid_rock.png",
+					"front": "hell_front.png"
+				}
+			}
+		}
+	},
+	"decor": {
+		"forest": {
+			"file": "forest_decor.png",
+			"origin": "bottom_center",
+			"rects": {
+				"mark_trample": [
+					0,
+					10,
+					20,
+					5
+				],
+				"mark_scorch": [
+					22,
+					9,
+					22,
+					6
+				],
+				"mark_crack": [
+					46,
+					12,
+					15,
+					3
+				],
+				"mark_blood": [
+					63,
+					11,
+					12,
+					4
+				],
+				"stone_a": [
+					77,
+					10,
+					8,
+					5
+				],
+				"stone_b": [
+					87,
+					8,
+					12,
+					7
+				],
+				"stone_c": [
+					101,
+					12,
+					5,
+					3
+				],
+				"bones": [
+					108,
+					11,
+					12,
+					4
+				],
+				"skull": [
+					122,
+					9,
+					7,
+					6
+				],
+				"sword_stuck": [
+					131,
+					0,
+					9,
+					15
+				],
+				"spear_broken": [
+					142,
+					9,
+					20,
+					6
+				],
+				"shield_lying": [
+					164,
+					10,
+					14,
+					5
+				],
+				"arrows_stuck": [
+					180,
+					7,
+					10,
+					8
+				],
+				"helmet": [
+					192,
+					9,
+					9,
+					6
+				],
+				"root": [
+					203,
+					10,
+					16,
+					5
+				],
+				"leaves": [
+					221,
+					12,
+					10,
+					3
+				],
+				"mushroom": [
+					233,
+					9,
+					6,
+					6
+				]
+			}
+		},
+		"capital": {
+			"file": "capital_decor.png",
+			"origin": "bottom_center",
+			"rects": {
+				"mark_trample": [
+					0,
+					10,
+					20,
+					5
+				],
+				"mark_scorch": [
+					22,
+					9,
+					22,
+					6
+				],
+				"mark_crack": [
+					46,
+					12,
+					15,
+					3
+				],
+				"mark_blood": [
+					63,
+					11,
+					12,
+					4
+				],
+				"stone_a": [
+					77,
+					10,
+					8,
+					5
+				],
+				"stone_b": [
+					87,
+					8,
+					12,
+					7
+				],
+				"stone_c": [
+					101,
+					12,
+					5,
+					3
+				],
+				"bones": [
+					108,
+					11,
+					12,
+					4
+				],
+				"skull": [
+					122,
+					9,
+					7,
+					6
+				],
+				"sword_stuck": [
+					131,
+					0,
+					9,
+					15
+				],
+				"spear_broken": [
+					142,
+					9,
+					20,
+					6
+				],
+				"shield_lying": [
+					164,
+					10,
+					14,
+					5
+				],
+				"arrows_stuck": [
+					180,
+					7,
+					10,
+					8
+				],
+				"helmet": [
+					192,
+					9,
+					9,
+					6
+				],
+				"rubble": [
+					203,
+					9,
+					14,
+					6
+				],
+				"pot_broken": [
+					219,
+					9,
+					8,
+					6
+				],
+				"banner_fallen": [
+					229,
+					11,
+					16,
+					4
+				]
+			}
+		},
+		"hell": {
+			"file": "hell_decor.png",
+			"origin": "bottom_center",
+			"rects": {
+				"mark_trample": [
+					0,
+					10,
+					20,
+					5
+				],
+				"mark_scorch": [
+					22,
+					9,
+					22,
+					6
+				],
+				"mark_crack": [
+					46,
+					12,
+					15,
+					3
+				],
+				"mark_blood": [
+					63,
+					11,
+					12,
+					4
+				],
+				"stone_a": [
+					77,
+					10,
+					8,
+					5
+				],
+				"stone_b": [
+					87,
+					8,
+					12,
+					7
+				],
+				"stone_c": [
+					101,
+					12,
+					5,
+					3
+				],
+				"bones": [
+					108,
+					11,
+					12,
+					4
+				],
+				"skull": [
+					122,
+					9,
+					7,
+					6
+				],
+				"sword_stuck": [
+					131,
+					0,
+					9,
+					15
+				],
+				"spear_broken": [
+					142,
+					9,
+					20,
+					6
+				],
+				"shield_lying": [
+					164,
+					10,
+					14,
+					5
+				],
+				"arrows_stuck": [
+					180,
+					7,
+					10,
+					8
+				],
+				"helmet": [
+					192,
+					9,
+					9,
+					6
+				],
+				"shard": [
+					203,
+					6,
+					7,
+					9
+				],
+				"crystal_shard": [
+					212,
+					8,
+					6,
+					7
+				],
+				"ember_rock": [
+					220,
+					10,
+					9,
+					5
+				]
+			}
+		}
+	}
+}
