@@ -70,6 +70,7 @@ const PALETTE = {
 	1: [0xf5, 0xa5, 0x47, 110], // 횃불 빛 번짐 (가운데)
 	2: [0xe2, 0x67, 0x2a, 70],  // 횃불 빛 번짐
 	3: [0xa8, 0x38, 0x1a, 38],  // 횃불 빛 번짐 (가장자리)
+	k: [0x0c, 0x0a, 0x14, 115], // 보루 땅 그림자 (전장 그림자와 같은 색)
 };
 
 const img = Array.from({ length: H }, () => Array(W).fill('.'));
@@ -495,6 +496,75 @@ towerTop(128, 92, 28, 12, false);
 	rubble(30, 178, 3, 8);
 }
 
+// ---------- 보루 (176, 40) 40x26 (2026-12-07 추가) [임시] ----------
+// 북쪽 성벽에서 들판 쪽(위)으로 14px 튀어나온 보루. 칸의 위 14줄이 튀어나온 부분, 아래 12줄은 성벽 흉벽 자리를 덮는다.
+// 성벽과 같은 시점(위에서 비스듬히, 윗면과 남쪽 면만 보인다): 들판 쪽 바깥 면은 보이지 않고
+// 위 가장자리의 흉벽(돌출부 3개), 좌우의 낮은 옆벽, 가운데 판석 바닥으로 튀어나온 모양을 보인다.
+// 빛은 왼쪽 위: 왼쪽 옆벽은 밝고 오른쪽 옆벽은 어둡다. 바닥은 맨 아래 줄에서 통로 판석과 그대로 이어진다.
+// 기준점은 칸 왼쪽 위. 놓는 자리: (보루 왼쪽 x, WALL_TOP - 14). 흉벽(16px 반복) 위에 겹쳐 그린다.
+// 횃불 자리: 가운데 돌출부, 보루 기준점 + (17, -6) (지금 횃불과 같은 높이 관계).
+// 땅 그림자 (296, 40) 44x16: 보루 기준점에 맞춰 보루보다 먼저 그린다 (오른쪽 옆으로 3px 진다).
+const BASTION = [176, 40];
+const BASTION_RUINED = [[216, 40], [256, 40]];
+const BASTION_SHADOW = [296, 40];
+{
+	const [X0, Y0] = BASTION;
+	const P = (x, y) => img[y][x]; // 흉벽 칸 (0, 0) 16x12에서 열 무늬를 가져온다
+	// 위 흉벽: 돌출부 10 + 틈 5 + 돌출부 10 + 틈 5 + 돌출부 10
+	const cols = [];
+	for (let i = 0; i < 10; i++) cols.push(i);
+	for (let i = 10; i < 15; i++) cols.push(i);
+	for (let i = 0; i < 10; i++) cols.push(i);
+	for (let i = 10; i < 15; i++) cols.push(i);
+	for (let i = 0; i < 10; i++) cols.push(i);
+	cols.forEach((sc, x) => { for (let y = 0; y < 12; y++) at(X0 + x, Y0 + y, P(sc, y)); });
+	// 바닥 판석 (12~25줄, 5~34열): 줄 높이 7, 돌 너비 10, 줄마다 5씩 엇갈림
+	for (let r = 0; r < 2; r++) {
+		const shift = r === 0 ? 0 : 5;
+		for (let dy = 0; dy < 7; dy++) for (let x = 5; x < 35; x++) {
+			const k = Math.floor((x - 5 + shift) / 10), dx = (x - 5 + shift) % 10;
+			const tone = ['M', 'K', 'M'][(k + r * 2) % 3];
+			let ch = tone;
+			if (dy === 6 || dx === 9) ch = 'D';
+			else if (dy === 0 || dx === 0) ch = tone === 'K' ? 'L' : 'K';
+			if (dy === 3 && dx === 4 + ((k + r) % 3)) ch = 'N';
+			at(X0 + x, Y0 + 12 + r * 7 + dy, ch);
+		}
+	}
+	// 바닥에 지는 그늘: 위 흉벽 밑(12줄)과 왼쪽 옆벽 오른쪽(5열)
+	for (let x = 5; x < 35; x++) at(X0 + x, Y0 + 12, 'E');
+	for (let y = 12; y < 26; y++) at(X0 + 5, Y0 + y, 'E');
+	// 옆벽 (12~25줄): 왼쪽은 밝은 윗면, 오른쪽은 어두운 윗면 + 빛 받는 안쪽 면 한 줄
+	const WEST = ['O', 'L', 'K', 'M', 'O'];
+	const EAST = ['O', 'K', 'N', 'N', 'D', 'O'];
+	for (let y = 12; y < 26; y++) {
+		WEST.forEach((ch, i) => at(X0 + i, Y0 + y, ch));
+		EAST.forEach((ch, i) => at(X0 + 34 + i, Y0 + y, ch));
+	}
+	// 옆벽 이음매 (돌 한 덩이 7줄)
+	for (const y of [18]) { for (let i = 1; i < 4; i++) at(X0 + i, Y0 + y, 'N'); for (let i = 1; i < 5; i++) at(X0 + 34 + i, Y0 + y, 'E'); }
+	// 위 흉벽 돌출부와 옆벽이 만나는 모서리: 옆벽 윗면이 돌출부 남쪽 면 밑에서 시작한다
+	for (const x of [1, 2, 3]) at(X0 + x, Y0 + 12, WEST[x] === 'L' ? 'K' : 'N');
+	for (const x of [35, 36, 37, 38]) at(X0 + x, Y0 + 12, 'E');
+	// 옆벽 아래 끝: 성벽 흉벽과 같은 높이로 남쪽 면을 보이고 통로에 그늘을 진다 (흉벽 6~11줄과 같은 줄)
+	for (const [a, b] of [[0, 5], [34, 40]]) for (let x = a; x < b; x++) {
+		const edge = x === a || x === b - 1;
+		at(X0 + x, Y0 + 20, 'O');
+		at(X0 + x, Y0 + 21, edge ? 'O' : 'D');
+		at(X0 + x, Y0 + 22, edge ? 'O' : (x % 3 === 0 ? 'E' : 'D'));
+		at(X0 + x, Y0 + 23, edge ? 'O' : 'D');
+		at(X0 + x, Y0 + 24, 'O');
+		at(X0 + x, Y0 + 25, 'E');
+	}
+	// 땅 그림자: 보루 오른쪽 옆 들판 (튀어나온 부분 3~13줄). 바깥 줄은 디더.
+	const [SX, SY] = BASTION_SHADOW;
+	for (let y = 3; y < 14; y++) for (let x = 40; x < 43; x++) {
+		if (x === 42 && (y & 1)) continue;
+		if (y === 3 && x > 40) continue;
+		at(SX + x, SY + y, 'k');
+	}
+}
+
 // ---------- 낡고 부서진 성벽 (튜토리얼 성채) [임시] ----------
 // 멀쩡한 조각을 복사한 뒤 금, 떨어져 나간 돌, 이끼, 무너진 돌출부, 통로의 돌 부스러기를 만든다.
 // 같은 조각이 되풀이돼 보이지 않게 조각마다 2~3장을 만들고, fortress_art.gd가 칸마다 멀쩡한 것과 섞어 고른다.
@@ -640,6 +710,19 @@ towerTop(128, 92, 28, 12, false);
 		else if (y === cut && g(x, y) !== '.') at(x, y, 'O');
 	}
 	at(383, R + 7, 'O'); at(384, R + 7, 'O'); at(383, R + 8, '.'); at(385, R + 10, 'O');
+	// 낡은 보루 2장 (216,40) (256,40): 하나는 동쪽 돌출부가, 하나는 서쪽 돌출부와 옆벽이 무너졌다. 바깥 모양(판정)은 그대로.
+	for (let i = 0; i < 2; i++) {
+		const [X, Y] = BASTION_RUINED[i];
+		copy(BASTION[0], BASTION[1], 40, 26, X, Y);
+		cracks(X, Y, 40, 26, 4, 7);
+		chips(X + 6, Y + 12, 28, 12, 3);
+		moss(X, Y, 40, 26, 0.14);
+		pebbles(X + 7, Y + 13, 26, 11, 4 + i * 2);
+	}
+	breakTop(216 + 29, 40 + 1, 10, 7);
+	breakTop(256 + 1, 40 + 1, 9, 7);
+	breakTop(256 + 16, 40 + 1, 8, 3);
+	breakLeft(256, 40 + 11, 9, 4);
 }
 
 // ---------- 안뜰 물건 (410줄) [임시] ----------
@@ -887,6 +970,8 @@ weather(img, 128, 92, 28, 40, 15, 0.7);    // 성문 탑
 weather(img, 0, 160, 288, 184, 16, 0.4);   // 성
 weather(img, 288, 160, 288, 184, 17, 0.7); // 무너진 성
 weather(img, 0, 344, 400, 66, 18, 1);      // 낡은 성벽 조각
+weather(img, 176, 40, 40, 26, 19, 0.6);    // 보루
+weather(img, 216, 40, 80, 26, 20, 1);      // 낡은 보루
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 writePng(OUT, W, H, (x, y) => PALETTE[img[y][x]]);
