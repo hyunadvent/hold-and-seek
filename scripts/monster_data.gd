@@ -41,6 +41,8 @@ enum Movement { GROUND, FLYING }
 ## 그림 한 칸 안의 발 위치(px)와 그림 1픽셀이 화면 몇 픽셀인지 (영웅 스프라이트와 같은 2배가 기본).
 @export var sprite_origin: Vector2 = Vector2(50, 57)
 @export var sprite_scale: float = 2.0
+## 원거리 몬스터의 쏘기 그림에서 화살을 놓는 칸 (0부터). 0보다 크면 쏘는 순간이 이 칸에 오게 그림을 미리 시작한다 (쏘는 때는 그대로).
+@export var shot_release_frame: int = 0
 
 
 ## 성벽 위에 있는 영웅을 공격할 수 있는지. 근접-지상 몬스터는 성벽 위 영웅에게 닿지 않는다.

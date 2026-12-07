@@ -279,6 +279,13 @@ func _update_ranged(delta: float, field_hero: int) -> void:
 func _tick_ranged_attack(delta: float, target_hero: int) -> void:
 	_attack_timer += delta
 	if _attack_timer < _data.attack_interval:
+		# 쏘는 그림을 미리 시작해 화살을 놓는 칸이 쏘는 순간에 오게 한다 (그림만, 쏘는 때는 그대로).
+		var lead: float = _shot_lead_time()
+		var start_at: float = _data.attack_interval - lead
+		if lead > 0.0 and _attack_timer >= start_at and _attack_timer - delta < start_at:
+			_sprite_attack_action = "attack"
+			_sprite_attack_time = _attack_timer - start_at
+			queue_redraw()
 		if _lunge_left > 0.0:
 			_lunge_left -= delta
 			if _lunge_left <= 0.0:
@@ -286,7 +293,7 @@ func _tick_ranged_attack(delta: float, target_hero: int) -> void:
 		return
 	_attack_timer -= _data.attack_interval
 	_lunge_left = LUNGE_TIME
-	_sprite_attack_time = 0.0
+	_sprite_attack_time = _shot_lead_time()
 	queue_redraw()
 	if target_hero < 0:
 		target_hero = _pick_ranged_target()
@@ -295,6 +302,17 @@ func _tick_ranged_attack(delta: float, target_hero: int) -> void:
 	shot.setup(target_hero, Vector2(position.x, Battlefield.WALL_TOP + 4.0), _data.attack_damage,
 			Units.to_px(_data.projectile_speed), _squad, wall_hit)
 	_effect_parent().add_child(shot)
+
+
+## 쏘기 그림을 쏘는 순간보다 몇 초 먼저 시작하는지 (화살을 놓는 칸 / 그림 속도). 그림이나 칸이 없으면 0.
+func _shot_lead_time() -> float:
+	if _data.shot_release_frame <= 0 or _data.sprite_frames == null:
+		return 0.0
+	var anim: StringName = _sprite_anim_name("attack")
+	if not _data.sprite_frames.has_animation(anim):
+		return 0.0
+	var lead: float = _data.shot_release_frame / _data.sprite_frames.get_animation_speed(anim)
+	return lead if lead < _data.attack_interval else 0.0
 
 
 ## 성벽과 사거리 안의 성벽 위 영웅 중 무작위로 하나 (-1이면 성벽). 도발당했으면 도발한 영웅.
