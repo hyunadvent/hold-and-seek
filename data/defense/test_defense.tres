@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="DefenseConfig" format=3]
 
 [ext_resource type="Script" path="res://scripts/defense_config.gd" id="1_config"]
-[ext_resource type="Resource" path="res://data/monsters/tutorial_monster_a.tres" id="2_monster"]
+[ext_resource type="Resource" path="res://data/monsters/demon_melee.tres" id="2_monster"]
 [ext_resource type="Resource" path="res://data/monsters/speed_table.tres" id="3_speed"]
 [ext_resource type="Resource" path="res://data/heroes/chris.tres" id="3_svxwm"]
 [ext_resource type="Resource" path="res://data/heroes/louis.tres" id="4_3y0fl"]
