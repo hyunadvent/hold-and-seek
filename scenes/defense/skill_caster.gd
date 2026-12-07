@@ -57,6 +57,9 @@ var active: bool = false
 var field: Object = null
 ## 몬스터가 다가오는 방향 (사각 범위 스킬의 길이 방향). 디펜스는 아래, 탐색 전투는 왼쪽.
 var monster_direction: Vector2 = Vector2.DOWN
+## 바닥의 원이 화면에서 보이는 세로 비율 (비스듬히 내려다보는 화면). 원형 스킬의 범위·사거리 판정, 조준 원, 원 연출, 바닥 이펙트 그림이
+## 모두 이 비율의 타원이다. 디펜스가 정한다 (Battlefield.GROUND_SQUASH). 탐색 전투는 1 (정원).
+var ground_squash: float = 1.0
 
 var _slots: Array[Slot] = []
 var _monsters: Array[Monster] = []
@@ -238,8 +241,16 @@ func add_circle_flash(point: Vector2, radius: float, color: Color) -> void:
 
 
 ## 이펙트 그림 (SkillVfx): point에 놓고, 폭발 반지름이 radius(px)가 되게 크기를 맞춘다.
+## 바닥에 깔리는 그림이라 세로를 ground_squash배로 눌러 범위 타원과 맞춘다.
 func add_vfx(point: Vector2, radius: float, vfx: SkillVfx) -> void:
-	add_vfx_at(point, radius / vfx.blast_radius, vfx)
+	add_ground_vfx_at(point, radius / vfx.blast_radius, vfx)
+
+
+## 바닥에 깔리는 이펙트 그림 (폭발, 함성 고리): 세로를 ground_squash배로 누른다.
+func add_ground_vfx_at(point: Vector2, size: float, vfx: SkillVfx, delay: float = 0.0) -> VfxSprite:
+	var sprite: VfxSprite = add_vfx_at(point, size, vfx, 0.0, delay)
+	sprite.scale.y *= ground_squash
+	return sprite
 
 
 ## 이펙트 그림을 point에 크기 배율 size로 놓는다. delay초 뒤에 시작한다.
@@ -313,9 +324,12 @@ func _clamp_to_range(slot: Slot, point: Vector2) -> Vector2:
 	if reach <= 0.0:
 		return point
 	var origin: Vector2 = _squad.get_front_point(slot.hero_index)
-	if origin.distance_to(point) <= reach:
+	if Units.ground_distance(origin, point, ground_squash) <= reach:
 		return point
-	return origin + origin.direction_to(point) * reach
+	# 사거리 타원 위의 점: 바닥 좌표로 펴서 줄인 뒤 다시 누른다.
+	var d: Vector2 = point - origin
+	var flat: Vector2 = Vector2(d.x, d.y / ground_squash).normalized() * reach
+	return origin + Vector2(flat.x, flat.y * ground_squash)
 
 
 func _cast(slot: Slot, point: Vector2, direction: Vector2, target_hero: int) -> void:
@@ -399,7 +413,7 @@ func _auto_cast(slot: Slot) -> void:
 		SkillData.Targeting.POINT:
 			var monster: Monster = _closest_to_wall(origin, slot.skill.get_cast_range_px())
 			if monster != null:
-				_cast(slot, monster.get_center(), Vector2.UP, -1)
+				_cast(slot, monster.position, Vector2.UP, -1)
 		SkillData.Targeting.DIRECTION:
 			var monster: Monster = _closest_to_wall(origin, 0.0)
 			if monster != null:
@@ -412,7 +426,7 @@ func _closest_to_wall(origin: Vector2, reach: float) -> Monster:
 		# 숲에 가려진 몬스터는 자동 사용이 노리지 않는다.
 		if monster.is_in_forest():
 			continue
-		if reach > 0.0 and origin.distance_to(monster.get_center()) > reach:
+		if reach > 0.0 and Units.ground_distance(origin, monster.position, ground_squash) > reach:
 			continue
 		if best == null or monster.position.y > best.position.y:
 			best = monster
@@ -444,11 +458,10 @@ func _draw_flash(flash: Dictionary) -> void:
 	match String(flash["kind"]):
 		"circle":
 			var radius: float = flash["radius"]
-			draw_circle(flash["point"], radius * (0.6 + 0.4 * t), Color(color, alpha * 0.35))
-			draw_arc(flash["point"], radius, 0.0, TAU, 32, Color(color, alpha), 1.0)
+			_draw_ground_disc(flash["point"], radius * (0.6 + 0.4 * t), Color(color, alpha * 0.35))
+			_draw_ground_ring(flash["point"], radius, 0.0, TAU, Color(color, alpha))
 		"ring":
-			draw_arc(flash["point"], float(flash["radius"]) * (0.3 + 0.7 * t), 0.0, TAU, 48,
-					Color(color, alpha), 1.0)
+			_draw_ground_ring(flash["point"], float(flash["radius"]) * (0.3 + 0.7 * t), 0.0, TAU, Color(color, alpha))
 		"line":
 			draw_line(flash["from"], flash["to"], Color(color, alpha), float(flash["width"]))
 		"rect":
@@ -469,7 +482,7 @@ func _draw_aim(slot: Slot) -> void:
 		SkillData.Targeting.POINT:
 			var reach: float = slot.skill.get_cast_range_px()
 			if reach > 0.0:
-				draw_arc(origin, reach, PI, TAU, 48, RANGE_COLOR, 1.0)
+				_draw_ground_ring(origin, reach, PI, TAU, RANGE_COLOR)
 			var point: Vector2 = _clamp_to_range(slot, mouse).round()
 			draw_dashed_line(origin, point, Color(SELECT_COLOR, 0.6), 1.0, 3.0)
 			_draw_point_area(slot, point)
@@ -509,8 +522,28 @@ func _draw_point_area(slot: Slot, point: Vector2) -> void:
 		draw_rect(rect, AIM_COLOR, false, 1.0)
 		return
 	var radius: float = slot.skill.get_aim_radius_px()
-	draw_circle(point, radius, AIM_FILL)
-	draw_arc(point, radius, 0.0, TAU, 32, AIM_COLOR, 1.0)
+	_draw_ground_disc(point, radius, AIM_FILL)
+	_draw_ground_ring(point, radius, 0.0, TAU, AIM_COLOR)
+
+
+## 바닥의 원(반지름 radius)을 세로 ground_squash배 타원으로 칠한다.
+func _draw_ground_disc(center: Vector2, radius: float, color: Color) -> void:
+	var points: PackedVector2Array = _ground_ellipse(center, radius, 0.0, TAU, 40)
+	points.remove_at(points.size() - 1)
+	draw_colored_polygon(points, color)
+
+
+## 바닥의 원 테두리(from~to 각도)를 세로 ground_squash배 타원으로 그린다.
+func _draw_ground_ring(center: Vector2, radius: float, from: float, to: float, color: Color) -> void:
+	draw_polyline(_ground_ellipse(center, radius, from, to, 48), color, 1.0)
+
+
+func _ground_ellipse(center: Vector2, radius: float, from: float, to: float, steps: int) -> PackedVector2Array:
+	var points: PackedVector2Array = []
+	for i: int in steps + 1:
+		var a: float = lerpf(from, to, float(i) / float(steps))
+		points.append(center + Vector2(cos(a) * radius, sin(a) * radius * ground_squash))
+	return points
 
 
 # --- 스크롤 (룰렛으로 얻는 인스턴트 아이템) ----------------------------

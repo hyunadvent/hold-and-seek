@@ -23,6 +23,9 @@ const HERO_SPACING: int = 104
 const SLOT_COUNT: int = 5
 ## 영웅이 걸어갈 수 있는 성벽 좌우 끝 여유(px).
 const HERO_EDGE_MARGIN: float = 10.0
+## 바닥의 원이 화면에서 보이는 세로 비율 [임시]: 비스듬히 내려다보는 화면이라 바닥 그림(그을음 26x15, 발밑 그림자)처럼 세로가 납작하다.
+## 원형 스킬(범위 피해, 도발, 사거리)의 판정과 그림이 이 타원이다 (SkillCaster.ground_squash).
+const GROUND_SQUASH: float = 0.55
 ## 영웅 발 위치의 높이: 성벽 위 통로 / 성벽 바로 앞 전장.
 const WALL_FEET_Y: float = WALL_BOTTOM - 12
 const FIELD_FEET_Y: float = WALL_TOP - 2
@@ -230,7 +233,8 @@ const SCORCH_EMBER_DIM: Color = Color("80221f")
 var _scorches: Array[Dictionary] = []
 
 
-func add_scorch(center: Vector2, radius: float) -> void:
+## squash: 바닥의 원이 화면에서 보이는 세로 비율 (스킬 범위와 같은 타원).
+func add_scorch(center: Vector2, radius: float, squash: float = 1.0) -> void:
 	var r: int = ceili(radius)
 	var side: int = r * 2 + 1
 	var char_image: Image = Image.create(side, side, false, Image.FORMAT_RGBA8)
@@ -241,7 +245,7 @@ func add_scorch(center: Vector2, radius: float) -> void:
 	var origin: Vector2 = center.round() - Vector2(r, r)
 	for y: int in side:
 		for x: int in side:
-			var offset: Vector2 = Vector2(x - r, y - r)
+			var offset: Vector2 = Vector2(x - r, (y - r) / maxf(squash, 0.01))
 			var d: float = offset.length() / maxf(radius, 1.0)
 			if d >= 1.25:
 				continue

@@ -926,6 +926,7 @@ func _build_roulette() -> void:
 		_roulette.set_names(config.roulette.get_reel_names())
 	# 스크롤 효과(성채 수리, 몬스터 되돌리기, 전장 흔들림)가 이 화면에 닿게 한다.
 	_caster.field = self
+	_caster.ground_squash = Battlefield.GROUND_SQUASH
 	# 인스턴트 아이템 칸: 화면 오른쪽에 위에서 아래로 MAX_INSTANT_ITEMS칸.
 	_instant_bar = VBoxContainer.new()
 	_instant_bar.position = Vector2(592, 44)
@@ -1010,8 +1011,8 @@ func shake_screen(px: int, time: float) -> void:
 
 
 ## 땅에 그을린 자국을 남긴다 (메테오 스크롤이 떨어진 자리, 반지름 px).
-func add_scorch(center: Vector2, radius: float) -> void:
-	_battlefield.add_scorch(center, radius)
+func add_scorch(center: Vector2, radius: float, squash: float = 1.0) -> void:
+	_battlefield.add_scorch(center, radius, squash)
 
 
 func _use_scroll(index: int = 0) -> void:

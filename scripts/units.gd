@@ -18,3 +18,10 @@ static func apply_defense(damage: float, defense: float) -> float:
 	if damage <= 0.0:
 		return 0.0
 	return maxf(damage - defense, minf(damage, MIN_DAMAGE))
+
+
+## 바닥 위 두 점의 거리 (비스듬히 내려다보는 화면). 바닥의 원은 화면에서 세로가 squash배인 타원으로 보이므로,
+## 세로 거리를 squash로 나눠 잰다. squash 1이면 보통 거리. 원형 스킬 범위·사거리가 쓴다.
+static func ground_distance(a: Vector2, b: Vector2, squash: float) -> float:
+	var d: Vector2 = b - a
+	return Vector2(d.x, d.y / maxf(squash, 0.01)).length()
