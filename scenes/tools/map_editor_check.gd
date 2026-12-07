@@ -68,12 +68,30 @@ static func run(map: ExploreMapData) -> Array[String]:
 		if not ok:
 			problems += 1
 			lines.append("문제  %s %s 옆 칸에 걸어서 닿지 않습니다" % [_entity_name(entity), _cell_text(entity.cell)])
+		# 2차: 놓거나 속성을 바꾼 물건에 빠진 것
+		if entity.kind == ExploreEntity.Kind.HERO and entity.hero == null:
+			problems += 1
+			lines.append("문제  영웅 칸 %s에 영웅이 정해지지 않았습니다" % _cell_text(entity.cell))
+		if entity.dialogue != "" and not FileAccess.file_exists(entity.dialogue):
+			problems += 1
+			lines.append("문제  %s %s의 대화 파일이 없습니다: %s" % [_entity_name(entity), _cell_text(entity.cell), entity.dialogue])
+		elif entity.dialogue == "" and entity.kind != ExploreEntity.Kind.SOURCE:
+			lines.append("참고  %s %s에 대화 파일이 없습니다 (다가가도 아무 말이 없습니다)" % [_entity_name(entity), _cell_text(entity.cell)])
+		if entity.kind == ExploreEntity.Kind.SOURCE and entity.dialogue == "" and entity.guard_battle == null:
+			lines.append("참고  %s %s는 대화도 지키는 전투도 없어 이름만 알립니다" % [_entity_name(entity), _cell_text(entity.cell)])
 	for i: int in map.placed_item_cells.size():
 		if not reach_any.call(map.placed_item_cells[i]):
 			problems += 1
 			lines.append("문제  놓인 아이템 칸 %s에 걸어서 닿지 않습니다" % _cell_text(map.placed_item_cells[i]))
+	for i: int in map.placed_item_cells.size():
+		if i >= map.placed_items.size() or map.placed_items[i] == null:
+			problems += 1
+			lines.append("문제  놓인 아이템 칸 %s에 아이템이 정해지지 않았습니다" % _cell_text(map.placed_item_cells[i]))
 	for encounter: ExploreEncounter in map.encounters:
 		var area: Rect2i = encounter.area
+		if encounter.battle == null:
+			problems += 1
+			lines.append("문제  숨은 무리 %s에 전투가 정해지지 않았습니다" % _cell_text(area.position))
 		var blocked_count: int = 0
 		var reached: bool = false
 		for y: int in range(area.position.y, area.end.y):

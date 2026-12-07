@@ -1,12 +1,13 @@
 class_name MapEditor
 extends Control
-## 맵 에디터 (사용자 요청, 1차): 탐색 맵(data/explore/prologue_map.tres)을 게임과 같은 그림으로 보면서
-## 지형을 칠하고 맵 물건(영웅·NPC, 근원지, 팻말, 놓인 아이템, 숨은 무리, 후퇴 길 점과 표시 칸)을 옮겨 저장한다.
+## 맵 에디터 (사용자 요청): 탐색 맵(data/explore/prologue_map.tres)을 게임과 같은 그림으로 보면서 고쳐 저장한다.
+## 1차: 지형 칠하기, 맵 물건 옮기기, 겹쳐 보기, 저장 뒤 길 검사.
+## 2차: 칠하기 도구(붓, 채우기, 사각형, 지형 집기), 다시 하기, 물건 놓기·지우기, 물건 속성 바꾸기(오른쪽 판).
 ## 실행: godot --path . res://scenes/tools/map_editor.tscn
-## 조작: 왼쪽 클릭 = 칠하기 / 옮기기, 오른쪽·가운데 끌기 또는 방향키·WASD = 맵 둘러보기, 휠 = 확대·축소,
-## Ctrl+Z = 되돌리기, Ctrl+S = 저장, P = 지형 칠하기, M = 물건 옮기기.
-## 저장하면 지형 그림(PNG)을 다시 쓰고, 맵 .tres에서는 옮긴 물건의 칸 줄만 고쳐 쓴다 (다른 줄은 그대로).
-## 저장한 뒤 길이 막히지 않았는지 검사해 알려 준다.
+## 조작: 왼쪽 클릭 = 칠하기 / 옮기기 / 놓기, 오른쪽·가운데 끌기 또는 방향키·WASD = 둘러보기, 휠 = 확대·축소,
+## Ctrl+Z = 되돌리기, Ctrl+Y·Ctrl+Shift+Z = 다시 하기, Ctrl+S = 저장, P·M·N = 모드, B·F·R·I = 칠하기 도구,
+## Alt+클릭 = 그 칸의 지형 집기, Del = 고른 물건 지우기, Esc = 고르기 취소.
+## 저장하면 지형 그림(PNG)을 다시 쓰고, 맵 .tres는 바뀐 곳만 고쳐 쓴다 (MapEditorSaver). 저장한 뒤 길을 검사해 알려 준다.
 
 const MAP_PATH: String = "res://data/explore/prologue_map.tres"
 ## 2%면 맵 세로 450칸이 화면에 다 들어온다 (아래 상태 줄에 가리지 않고).
@@ -36,25 +37,47 @@ const TERRAIN_NAMES: Dictionary = {
 	ExploreMapData.Terrain.BRIDGE: "다리",
 	ExploreMapData.Terrain.MAGIC: "마법 건물",
 }
+## 놓기 모드에서 놓을 수 있는 것: [이름, 보이는 글].
+const ADD_KINDS: Array = [
+	["sign", "팻말"], ["npc", "NPC"], ["source", "근원지"], ["hero", "영웅"],
+	["encounter", "숨은 무리"], ["item", "놓인 아이템"], ["waypoint", "후퇴 길 점"],
+]
+## 새 숨은 무리의 크기와 전투 ([임시] 기본값. 오른쪽 판에서 바꾼다).
+const NEW_ENCOUNTER_SIZE: Vector2i = Vector2i(6, 4)
+const NEW_ENCOUNTER_BATTLE: String = "res://data/battle/explore_slime_pack.tres"
+## 오른쪽 판이 고를 데이터 파일이 있는 곳.
+const RESOURCE_DIRS: Dictionary = {
+	"hero": "res://data/heroes", "quest": "res://data/quests", "battle": "res://data/battle",
+	"monster": "res://data/monsters", "item": "res://data/items", "dialogue": "res://data/dialogue",
+}
 
-enum Mode { PAINT, MOVE }
+enum Mode { PAINT, MOVE, ADD }
+enum Tool { BRUSH, FILL, RECT, PICK }
 
 var map: ExploreMapData
 var show_blocked: bool = false
 var show_regions: bool = true
 var show_grid: bool = false
 var show_marks: bool = true
+var add_kind: String = "sign"
 
 var _view: ExploreMap
 var _camera: Camera2D
 var _mode: Mode = Mode.PAINT
+var _tool: Tool = Tool.BRUSH
 var _terrain: int = ExploreMapData.Terrain.GROUND
 var _brush: int = 1
 var _zoom_index: int = 10
-## 되돌리기 목록: {"terrain": {칸 번호: 전 지형}} 또는 {"handle": 물건, "old": 전 값}.
+## 되돌리기·다시 하기 목록. 한 줄은 셋 중 하나:
+## {"terrain": {칸 번호: [전 지형, 새 지형]}}, {"handle": 물건, "old": 전 값, "new": 새 값},
+## {"state": [전 상태, 새 상태]} (물건 놓기·지우기·속성 바꾸기. _object_state).
 var _undo: Array[Dictionary] = []
+var _redo: Array[Dictionary] = []
+## 같은 칸에 글자를 이어 치는 것 같은 바꾸기는 되돌리기 한 줄로 합친다.
+var _change_key: String = ""
 var _stroke: Dictionary = {}
 var _painting: bool = false
+var _rect_start: Vector2i = Vector2i(-1, -1)
 var _last_paint_cell: Vector2i = Vector2i(-1, -1)
 var _panning: bool = false
 var _pan_last: Vector2 = Vector2.ZERO
@@ -64,6 +87,8 @@ var _drag_grab: Vector2i = Vector2i.ZERO
 var _selected: Dictionary = {}
 var _hover_cell: Vector2i = Vector2i(-1, -1)
 var _dirty: bool = false
+var _notice: String = ""
+var _lists: Dictionary = {}
 
 ## 지형 색 지도와 막힌 칸 지도 (한 칸 = 1점). 칠하면 그 칸만 고치고 다음 프레임에 그림을 바꾼다.
 var _overview: Sprite2D
@@ -78,7 +103,10 @@ var region_lines: PackedVector2Array = PackedVector2Array()
 var _status: Label
 var _report_panel: PanelContainer
 var _report: Label
+var _props: MapEditorProps
 var _mode_buttons: Array[Button] = []
+var _tool_buttons: Array[Button] = []
+var _terrain_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -176,17 +204,27 @@ func _build_ui() -> void:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 1)
 	scroll.add_child(box)
-	box.add_child(_label("맵 에디터"))
 	var modes: HBoxContainer = HBoxContainer.new()
+	modes.add_theme_constant_override("separation", 2)
 	box.add_child(modes)
-	for entry: Array in [[Mode.PAINT, "칠하기 (P)"], [Mode.MOVE, "옮기기 (M)"]]:
-		var button: Button = _button(String(entry[1]))
+	for entry: Array in [[Mode.PAINT, "칠하기 P"], [Mode.MOVE, "옮기기 M"], [Mode.ADD, "놓기 N"]]:
+		var button: Button = make_button(String(entry[1]))
 		button.toggle_mode = true
 		var mode: Mode = entry[0]
 		button.pressed.connect(func() -> void: _set_mode(mode))
 		modes.add_child(button)
 		_mode_buttons.append(button)
-	box.add_child(_label("지형"))
+	var tools: HBoxContainer = HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 2)
+	box.add_child(tools)
+	for entry: Array in [[Tool.BRUSH, "붓", "붓 (B)"], [Tool.FILL, "채우기", "같은 지형이 이어진 곳 채우기 (F)"], [Tool.RECT, "사각", "끌어서 사각형으로 칠하기 (R)"], [Tool.PICK, "집기", "누른 칸의 지형 집기 (I, Alt+클릭)"]]:
+		var button: Button = make_button(String(entry[1]))
+		button.toggle_mode = true
+		button.tooltip_text = String(entry[2])
+		var tool: Tool = entry[0]
+		button.pressed.connect(func() -> void: _set_tool(tool))
+		tools.add_child(button)
+		_tool_buttons.append(button)
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 2)
@@ -194,35 +232,37 @@ func _build_ui() -> void:
 	box.add_child(grid)
 	var terrain_group: ButtonGroup = ButtonGroup.new()
 	for terrain: int in TERRAIN_NAMES:
-		var button: Button = _button(String(TERRAIN_NAMES[terrain]))
+		var button: Button = make_button(String(TERRAIN_NAMES[terrain]))
 		button.toggle_mode = true
 		button.button_group = terrain_group
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.icon = _swatch(ExploreMapData.TERRAIN_COLORS[terrain])
 		button.button_pressed = terrain == _terrain
-		button.pressed.connect(func() -> void:
-			_terrain = terrain
-			_set_mode(Mode.PAINT))
+		button.pressed.connect(func() -> void: _pick_terrain(terrain))
 		grid.add_child(button)
-	box.add_child(_label("붓 크기"))
+		_terrain_buttons[terrain] = button
 	var brushes: HBoxContainer = HBoxContainer.new()
+	brushes.add_theme_constant_override("separation", 2)
 	box.add_child(brushes)
+	brushes.add_child(make_label("붓"))
 	var brush_group: ButtonGroup = ButtonGroup.new()
 	for size: int in BRUSH_SIZES:
-		var button: Button = _button(str(size))
+		var button: Button = make_button(str(size))
 		button.toggle_mode = true
 		button.button_group = brush_group
 		button.button_pressed = size == _brush
-		button.pressed.connect(func() -> void: _brush = size)
+		button.pressed.connect(func() -> void:
+			_brush = size
+			_set_tool(Tool.BRUSH))
 		brushes.add_child(button)
-	box.add_child(_label("겹쳐 보기"))
+	box.add_child(make_label("겹쳐 보기"))
 	var checks: GridContainer = GridContainer.new()
 	checks.columns = 2
 	checks.add_theme_constant_override("h_separation", 2)
 	checks.add_theme_constant_override("v_separation", 1)
 	box.add_child(checks)
 	for entry: Array in [["막힌 칸", "show_blocked"], ["지역 경계", "show_regions"], ["칸 격자", "show_grid"], ["물건·길", "show_marks"]]:
-		var check: Button = _button(String(entry[0]))
+		var check: Button = make_button(String(entry[0]))
 		check.toggle_mode = true
 		var prop: String = entry[1]
 		check.button_pressed = bool(get(prop))
@@ -231,23 +271,23 @@ func _build_ui() -> void:
 	var actions: HBoxContainer = HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 2)
 	box.add_child(actions)
-	var undo: Button = _button("되돌리기")
-	undo.tooltip_text = "Ctrl+Z"
-	undo.pressed.connect(_undo_last)
-	actions.add_child(undo)
-	var save: Button = _button("저장")
-	save.tooltip_text = "Ctrl+S"
-	save.pressed.connect(_save)
-	actions.add_child(save)
-	box.add_child(_label("휠: 확대 (50% 아래는 색 지도)\n오른쪽 끌기: 이동
-WASD: 이동  Esc: 고르기 취소"))
+	for entry: Array in [["되돌리기", "Ctrl+Z", _undo_last], ["다시", "Ctrl+Y", _redo_last], ["저장", "Ctrl+S", _save]]:
+		var button: Button = make_button(String(entry[0]))
+		button.tooltip_text = String(entry[1])
+		button.pressed.connect(entry[2])
+		actions.add_child(button)
+	box.add_child(make_label("휠: 확대 (50% 아래는 색 지도)\n오른쪽 끌기·WASD: 이동\nAlt+클릭: 지형 집기  Del: 지우기"))
 	# 아래 상태 줄: 가리킨 칸, 지형, 지역, 물건
 	var bar: PanelContainer = PanelContainer.new()
 	bar.position = Vector2(0, 346)
 	bar.size = Vector2(640, 14)
 	add_child(bar)
-	_status = _label("")
+	_status = make_label("")
 	bar.add_child(_status)
+	# 오른쪽 판: 놓을 것 / 고른 물건의 속성
+	_props = MapEditorProps.new()
+	_props.editor = self
+	add_child(_props)
 	# 저장 뒤 검사 결과
 	_report_panel = PanelContainer.new()
 	_report_panel.position = Vector2(PANEL_WIDTH + 8, 8)
@@ -256,24 +296,24 @@ WASD: 이동  Esc: 고르기 취소"))
 	add_child(_report_panel)
 	var report_box: VBoxContainer = VBoxContainer.new()
 	_report_panel.add_child(report_box)
-	_report = _label("")
+	_report = make_label("")
 	_report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_report.custom_minimum_size = Vector2(640 - PANEL_WIDTH - 40, 0)
 	report_box.add_child(_report)
-	var close: Button = _button("닫기")
+	var close: Button = make_button("닫기")
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close.pressed.connect(func() -> void: _report_panel.visible = false)
 	report_box.add_child(close)
 
 
-func _label(text: String) -> Label:
+func make_label(text: String) -> Label:
 	var label: Label = Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 9)
 	return label
 
 
-func _button(text: String) -> Button:
+func make_button(text: String) -> Button:
 	var button: Button = Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
@@ -304,7 +344,40 @@ func _set_mode(mode: Mode) -> void:
 	_mode = mode
 	for i: int in _mode_buttons.size():
 		_mode_buttons[i].set_pressed_no_signal(i == int(mode))
+	_set_tool(_tool, false)
 	_selected = {}
+	_refresh_props()
+
+
+func is_add_mode() -> bool:
+	return _mode == Mode.ADD
+
+
+## 칠하기 도구를 고른다. to_paint면 칠하기 모드로 바꾼다 (다른 모드에서 도구 단추·단축키를 눌렀을 때).
+func _set_tool(tool: Tool, to_paint: bool = true) -> void:
+	_tool = tool
+	if to_paint and _mode != Mode.PAINT:
+		_set_mode(Mode.PAINT)
+		return
+	for i: int in _tool_buttons.size():
+		_tool_buttons[i].set_pressed_no_signal(_mode == Mode.PAINT and i == int(tool))
+
+
+## 칠할 지형을 고른다 (지형 단추, 지형 집기).
+func _pick_terrain(terrain: int) -> void:
+	_terrain = terrain
+	var button: Button = _terrain_buttons.get(terrain)
+	if button != null and not button.button_pressed:
+		button.button_pressed = true
+	if _mode != Mode.PAINT:
+		_set_mode(Mode.PAINT)
+	if _tool == Tool.PICK:
+		_set_tool(Tool.BRUSH)
+
+
+func _refresh_props() -> void:
+	if _props != null:
+		_props.refresh()
 
 
 # ---------- 보기 ----------
@@ -333,19 +406,34 @@ func visible_cells() -> Rect2i:
 	return Rect2i(first, last - first)
 
 
-## 붓 자리(칠하기) 또는 가리킨 칸(옮기기).
+## 붓 자리, 끌고 있는 사각형, 또는 가리킨 칸.
 func hover_rect() -> Rect2i:
-	if not map.has_cell(_hover_cell) or get_local_mouse_position().x < PANEL_WIDTH:
+	if _rect_start.x >= 0:
+		return _rect_between(_rect_start, _hover_cell)
+	if not map.has_cell(_hover_cell) or _over_panel(get_local_mouse_position()):
 		return Rect2i()
-	if _mode == Mode.PAINT:
+	if _mode == Mode.PAINT and _tool == Tool.BRUSH:
 		var half: int = _brush / 2
 		return Rect2i(_hover_cell - Vector2i(half, half), Vector2i(_brush, _brush))
+	if _mode == Mode.ADD and add_kind == "encounter":
+		return Rect2i(_hover_cell, NEW_ENCOUNTER_SIZE)
 	return Rect2i(_hover_cell, Vector2i.ONE)
+
+
+func _rect_between(a: Vector2i, b: Vector2i) -> Rect2i:
+	var low: Vector2i = a.min(b)
+	return Rect2i(low, a.max(b) - low + Vector2i.ONE)
+
+
+func _over_panel(screen: Vector2) -> bool:
+	return screen.x < PANEL_WIDTH or (_props.visible and _props.get_rect().has_point(screen))
 
 
 func _process(delta: float) -> void:
 	var move: Vector2 = Vector2.ZERO
-	if not Input.is_key_pressed(KEY_CTRL):
+	# 글자를 치는 중에는 WASD로 맵을 움직이지 않는다.
+	var typing: bool = get_viewport().gui_get_focus_owner() is LineEdit
+	if not Input.is_key_pressed(KEY_CTRL) and not typing:
 		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
 			move.x -= 1.0
 		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
@@ -369,16 +457,34 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: InputEventKey = event
-		if key.ctrl_pressed and key.keycode == KEY_Z:
+		if key.ctrl_pressed and (key.keycode == KEY_Y or (key.keycode == KEY_Z and key.shift_pressed)):
+			_redo_last()
+		elif key.ctrl_pressed and key.keycode == KEY_Z:
 			_undo_last()
 		elif key.ctrl_pressed and key.keycode == KEY_S:
 			_save()
+		elif key.ctrl_pressed:
+			return
 		elif key.keycode == KEY_P:
 			_set_mode(Mode.PAINT)
 		elif key.keycode == KEY_M:
 			_set_mode(Mode.MOVE)
+		elif key.keycode == KEY_N:
+			_set_mode(Mode.ADD)
+		elif key.keycode == KEY_B:
+			_set_tool(Tool.BRUSH)
+		elif key.keycode == KEY_F:
+			_set_tool(Tool.FILL)
+		elif key.keycode == KEY_R:
+			_set_tool(Tool.RECT)
+		elif key.keycode == KEY_I:
+			_set_tool(Tool.PICK)
+		elif key.keycode == KEY_DELETE or key.keycode == KEY_BACKSPACE:
+			delete_selected()
 		elif key.keycode == KEY_ESCAPE:
 			_selected = {}
+			_rect_start = Vector2i(-1, -1)
+			_refresh_props()
 		return
 	if event is InputEventMouseButton:
 		var button: InputEventMouseButton = event
@@ -391,8 +497,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_panning = button.pressed
 			_pan_last = screen
 		elif button.button_index == MOUSE_BUTTON_LEFT:
-			if button.pressed and screen.x >= PANEL_WIDTH:
-				_press(_cell_at_screen(screen))
+			if button.pressed and not _over_panel(screen):
+				get_viewport().gui_release_focus()
+				_press(_cell_at_screen(screen), button.alt_pressed)
 			elif not button.pressed:
 				_release()
 	elif event is InputEventMouseMotion:
@@ -418,39 +525,90 @@ func _set_zoom(index: int, screen: Vector2) -> void:
 	_camera.position += before - _world_at(screen)
 
 
-# ---------- 칠하기 ----------
+# ---------- 누르기 ----------
 
-func _press(cell: Vector2i) -> void:
-	if _mode == Mode.PAINT:
-		_painting = true
-		_stroke = {}
-		_last_paint_cell = cell
-		_paint_at(cell)
-		return
-	var handle: Dictionary = _handle_at(cell)
-	_selected = handle
-	if handle.is_empty():
-		return
-	_drag = handle
-	_drag_old = _handle_get(handle)
-	var rect: Rect2i = handle_rect(handle)
-	# 한 칸짜리 물건은 가리킨 칸으로 옮긴다 (멀리서 집었을 때 비켜나지 않게).
-	_drag_grab = cell - rect.position if rect.size != Vector2i.ONE else Vector2i.ZERO
+func _press(cell: Vector2i, alt: bool = false) -> void:
+	_notice = ""
+	match _mode:
+		Mode.PAINT:
+			_press_paint(cell, alt)
+		Mode.ADD:
+			_add_at(cell)
+		Mode.MOVE:
+			var handle: Dictionary = _handle_at(cell)
+			_selected = handle
+			_refresh_props()
+			if handle.is_empty():
+				return
+			_drag = handle
+			_drag_old = _handle_get(handle)
+			var rect: Rect2i = handle_rect(handle)
+			# 한 칸짜리 물건은 가리킨 칸으로 옮긴다 (멀리서 집었을 때 비켜나지 않게).
+			_drag_grab = cell - rect.position if rect.size != Vector2i.ONE else Vector2i.ZERO
+	_update_status()
 
 
 func _release() -> void:
 	if _painting:
 		_painting = false
-		if not _stroke.is_empty():
-			_undo.append({"terrain": _stroke})
-			_dirty = true
+		_commit_stroke()
+	if _rect_start.x >= 0:
+		var rect: Rect2i = _rect_between(_rect_start, _hover_cell)
+		_rect_start = Vector2i(-1, -1)
 		_stroke = {}
+		for y: int in range(rect.position.y, rect.end.y):
+			for x: int in range(rect.position.x, rect.end.x):
+				_set_cell(Vector2i(x, y))
+		_commit_stroke()
 	if not _drag.is_empty():
-		if _handle_get(_drag) != _drag_old:
-			_undo.append({"handle": _drag, "old": _drag_old})
-			_dirty = true
+		var now: Variant = _handle_get(_drag)
+		if now != _drag_old:
+			_push_undo({"handle": _drag, "old": _drag_old, "new": now})
 		_drag = {}
+		_refresh_props()
 	_update_status()
+
+
+# ---------- 칠하기 ----------
+
+func _press_paint(cell: Vector2i, alt: bool) -> void:
+	if alt or _tool == Tool.PICK:
+		if map.has_cell(cell):
+			_pick_terrain(map.terrain_at(cell))
+		return
+	match _tool:
+		Tool.FILL:
+			_fill(cell)
+		Tool.RECT:
+			_rect_start = cell
+		_:
+			_painting = true
+			_stroke = {}
+			_last_paint_cell = cell
+			_paint_at(cell)
+
+
+## 칸 하나를 고른 지형으로 바꾸고, 바꾸기 전 지형을 이번 칠하기에 적어 둔다.
+func _set_cell(cell: Vector2i) -> void:
+	if not map.has_cell(cell) or map.terrain_at(cell) == _terrain:
+		return
+	var old: int = map.set_terrain(cell, _terrain)
+	_terrain_changed(cell)
+	var index: int = map.cell_index(cell)
+	if not _stroke.has(index):
+		_stroke[index] = old
+
+
+## 이번 칠하기를 되돌리기 한 줄로 넣는다.
+func _commit_stroke() -> void:
+	if _stroke.is_empty():
+		return
+	var changes: Dictionary = {}
+	for index: int in _stroke:
+		var cell: Vector2i = Vector2i(index % map.width, index / map.width)
+		changes[index] = [int(_stroke[index]), map.terrain_at(cell)]
+	_stroke = {}
+	_push_undo({"terrain": changes})
 
 
 func _paint_line(from: Vector2i, to: Vector2i) -> void:
@@ -465,30 +623,306 @@ func _paint_at(center: Vector2i) -> void:
 	var half: int = _brush / 2
 	for y: int in range(center.y - half, center.y - half + _brush):
 		for x: int in range(center.x - half, center.x - half + _brush):
-			var cell: Vector2i = Vector2i(x, y)
-			if not map.has_cell(cell) or map.terrain_at(cell) == _terrain:
-				continue
-			var old: int = map.set_terrain(cell, _terrain)
-			_terrain_changed(cell)
-			var index: int = map.cell_index(cell)
-			if not _stroke.has(index):
-				_stroke[index] = old
+			_set_cell(Vector2i(x, y))
+
+
+## 누른 칸과 같은 지형이 상하좌우로 이어진 곳을 모두 칠한다.
+func _fill(start: Vector2i) -> void:
+	if not map.has_cell(start):
+		return
+	var target: int = map.terrain_at(start)
+	if target == _terrain:
+		return
+	_stroke = {}
+	var queue: Array[Vector2i] = [start]
+	var seen: Dictionary = {start: true}
+	var head: int = 0
+	while head < queue.size():
+		var cell: Vector2i = queue[head]
+		head += 1
+		_set_cell(cell)
+		for direction: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = cell + direction
+			if not seen.has(next) and map.has_cell(next) and map.terrain_at(next) == target:
+				seen[next] = true
+				queue.append(next)
+	_notice = "%d칸을 채웠습니다" % queue.size()
+	_commit_stroke()
+
+
+# ---------- 되돌리기 ----------
+
+func _push_undo(entry: Dictionary) -> void:
+	_undo.append(entry)
+	_redo.clear()
+	_change_key = ""
+	_dirty = true
 
 
 func _undo_last() -> void:
 	if _undo.is_empty():
 		return
 	var entry: Dictionary = _undo.pop_back()
+	_apply(entry, false)
+	_redo.append(entry)
+
+
+func _redo_last() -> void:
+	if _redo.is_empty():
+		return
+	var entry: Dictionary = _redo.pop_back()
+	_apply(entry, true)
+	_undo.append(entry)
+
+
+func _apply(entry: Dictionary, forward: bool) -> void:
+	_change_key = ""
 	if entry.has("terrain"):
 		var changes: Dictionary = entry["terrain"]
 		for index: int in changes:
 			var cell: Vector2i = Vector2i(index % map.width, index / map.width)
-			map.set_terrain(cell, int(changes[index]))
+			map.set_terrain(cell, int(changes[index][1 if forward else 0]))
 			_terrain_changed(cell)
+	elif entry.has("handle"):
+		_handle_set(entry["handle"], entry["new"] if forward else entry["old"])
 	else:
-		_handle_set(entry["handle"], entry["old"])
+		_restore_state(entry["state"][1 if forward else 0])
+		_selected = {}
+	_dirty = true
+	_refresh_props()
+	_update_status()
+
+
+## 놓기·지우기·속성 바꾸기를 되돌리려고 물건 목록과 물건마다의 속성 값을 적어 둔다.
+func _object_state() -> Dictionary:
+	var props: Dictionary = {}
+	for entity: ExploreEntity in map.entities:
+		props[entity] = _props_of(entity)
+	for encounter: ExploreEncounter in map.encounters:
+		props[encounter] = _props_of(encounter)
+	return {
+		"entities": map.entities.duplicate(), "encounters": map.encounters.duplicate(),
+		"placed_items": map.placed_items.duplicate(), "placed_item_cells": map.placed_item_cells.duplicate(),
+		"retreat_waypoints": map.retreat_waypoints.duplicate(), "props": props,
+	}
+
+
+func _props_of(resource: Resource) -> Dictionary:
+	var values: Dictionary = {}
+	for prop: Dictionary in resource.get_property_list():
+		var usage: int = prop["usage"]
+		if usage & PROPERTY_USAGE_SCRIPT_VARIABLE and usage & PROPERTY_USAGE_STORAGE:
+			values[prop["name"]] = resource.get(prop["name"])
+	return values
+
+
+func _restore_state(state: Dictionary) -> void:
+	map.entities.assign(state["entities"])
+	map.encounters.assign(state["encounters"])
+	map.placed_items.assign(state["placed_items"])
+	map.placed_item_cells.assign(state["placed_item_cells"])
+	map.retreat_waypoints.assign(state["retreat_waypoints"])
+	var props: Dictionary = state["props"]
+	for resource: Resource in props:
+		var values: Dictionary = props[resource]
+		for name: String in values:
+			resource.set(name, values[name])
+
+
+## 물건의 속성을 바꾼다 (오른쪽 판). key가 있으면 같은 key로 이어서 바꾼 것은 되돌리기 한 줄로 합친다.
+func change_prop(resource: Resource, prop: String, value: Variant, key: String = "") -> void:
+	var old: Variant = resource.get(prop)
+	if typeof(old) == typeof(value) and old == value:
+		return
+	var merge_key: String = "%d:%s" % [resource.get_instance_id(), key] if key != "" else ""
+	if merge_key != "" and merge_key == _change_key and not _undo.is_empty() and _undo[-1].has("state"):
+		resource.set(prop, value)
+		_undo[-1]["state"][1] = _object_state()
+	else:
+		var before: Dictionary = _object_state()
+		resource.set(prop, value)
+		_push_undo({"state": [before, _object_state()]})
+		_change_key = merge_key
 	_dirty = true
 	_update_status()
+
+
+## 놓인 아이템 index를 다른 아이템으로 바꾼다.
+func change_item(index: int, item: ItemData) -> void:
+	if index >= map.placed_items.size() or map.placed_items[index] == item:
+		return
+	var before: Dictionary = _object_state()
+	map.placed_items[index] = item
+	_push_undo({"state": [before, _object_state()]})
+	_update_status()
+
+
+# ---------- 놓기·지우기 ----------
+
+func _add_at(cell: Vector2i) -> void:
+	if not map.has_cell(cell):
+		return
+	var before: Dictionary = _object_state()
+	var made: Variant = null
+	match add_kind:
+		"sign", "npc", "source", "hero":
+			var entity: ExploreEntity = ExploreEntity.new()
+			entity.cell = cell
+			match add_kind:
+				"sign":
+					entity.kind = ExploreEntity.Kind.SIGN
+					entity.npc_name = "팻말"
+				"npc":
+					entity.kind = ExploreEntity.Kind.NPC
+					entity.npc_name = "[임시] NPC"
+				"source":
+					entity.kind = ExploreEntity.Kind.SOURCE
+					entity.npc_name = "[임시] 근원지"
+				"hero":
+					entity.kind = ExploreEntity.Kind.HERO
+					var heroes: Array = resource_list("hero")
+					entity.hero = heroes[0] if not heroes.is_empty() else null
+			entity.resource_scene_unique_id = _new_id("Entity_new")
+			map.entities.append(entity)
+			made = entity
+		"encounter":
+			var encounter: ExploreEncounter = ExploreEncounter.new()
+			encounter.area = Rect2i(cell, NEW_ENCOUNTER_SIZE)
+			encounter.battle = load(NEW_ENCOUNTER_BATTLE) if ResourceLoader.exists(NEW_ENCOUNTER_BATTLE) else null
+			encounter.resource_scene_unique_id = _new_id("Encounter_new")
+			map.encounters.append(encounter)
+			made = encounter
+		"item":
+			var items: Array = resource_list("item")
+			if items.is_empty():
+				return
+			map.placed_items.append(items[0])
+			map.placed_item_cells.append(cell)
+			made = map.placed_item_cells.size() - 1
+		"waypoint":
+			var at: int = _waypoint_insert_index(cell)
+			map.retreat_waypoints.insert(at, cell)
+			made = at
+	_push_undo({"state": [before, _object_state()]})
+	# 놓은 것을 고르고 옮기기 모드로 (속성을 바로 바꾸게)
+	_mode = Mode.MOVE
+	for i: int in _mode_buttons.size():
+		_mode_buttons[i].set_pressed_no_signal(i == int(_mode))
+	_set_tool(_tool, false)
+	_selected = _find_handle(add_kind, made)
+	_refresh_props()
+
+
+## 새 후퇴 길 점이 들어갈 자리: 그 칸에서 가장 가까운 선분의 두 점 사이 (첫 점 앞, 끝 점 뒤에는 넣지 않는다).
+func _waypoint_insert_index(cell: Vector2i) -> int:
+	var points: Array[Vector2i] = map.retreat_waypoints
+	if points.size() < 2:
+		return points.size()
+	var best: int = 1
+	var best_distance: float = INF
+	for i: int in points.size() - 1:
+		var closest: Vector2 = Geometry2D.get_closest_point_to_segment(Vector2(cell), Vector2(points[i]), Vector2(points[i + 1]))
+		var distance: float = closest.distance_to(Vector2(cell))
+		if distance < best_distance:
+			best_distance = distance
+			best = i + 1
+	return best
+
+
+func _new_id(prefix: String) -> String:
+	var used: Dictionary = {}
+	for entity: ExploreEntity in map.entities:
+		used[entity.resource_scene_unique_id] = true
+	for encounter: ExploreEncounter in map.encounters:
+		used[encounter.resource_scene_unique_id] = true
+	var n: int = 1
+	while used.has("%s_%d" % [prefix, n]):
+		n += 1
+	return "%s_%d" % [prefix, n]
+
+
+func _find_handle(kind: String, made: Variant) -> Dictionary:
+	for handle: Dictionary in handles():
+		if handle.has("ref") and made is Object and handle["ref"] == made:
+			return handle
+		if kind == "item" and handle["kind"] == "item" and int(handle["index"]) == int(made):
+			return handle
+		if kind == "waypoint" and handle["kind"] == "waypoint" and int(handle["index"]) == int(made):
+			return handle
+	return {}
+
+
+## 지울 수 있는 물건인지: 영웅·NPC·근원지·팻말, 숨은 무리, 놓인 아이템, 첫·끝 점이 아닌 후퇴 길 점.
+func can_delete(handle: Dictionary) -> bool:
+	match String(handle.get("kind", "")):
+		"entity", "encounter", "item":
+			return true
+		"waypoint":
+			var index: int = handle["index"]
+			return index > 0 and index < map.retreat_waypoints.size() - 1
+	return false
+
+
+func delete_selected() -> void:
+	if _selected.is_empty():
+		return
+	if not can_delete(_selected):
+		_notice = "이 물건은 지울 수 없습니다"
+		_update_status()
+		return
+	var before: Dictionary = _object_state()
+	match String(_selected["kind"]):
+		"entity":
+			map.entities.erase(_selected["ref"])
+		"encounter":
+			map.encounters.erase(_selected["ref"])
+		"item":
+			var index: int = _selected["index"]
+			map.placed_item_cells.remove_at(index)
+			if index < map.placed_items.size():
+				map.placed_items.remove_at(index)
+		"waypoint":
+			map.retreat_waypoints.remove_at(int(_selected["index"]))
+	_push_undo({"state": [before, _object_state()]})
+	_notice = "지웠습니다: " + String(_selected["label"])
+	_selected = {}
+	_refresh_props()
+	_update_status()
+
+
+## 오른쪽 판이 고를 데이터 파일 목록 (처음 한 번 읽는다). dialogue는 경로 글, 나머지는 Resource.
+func resource_list(kind: String) -> Array:
+	if _lists.has(kind):
+		return _lists[kind]
+	var list: Array = []
+	var dir: String = RESOURCE_DIRS[kind]
+	var files: PackedStringArray = DirAccess.get_files_at(dir)
+	files.sort()
+	for file: String in files:
+		var path: String = dir.path_join(file)
+		if kind == "dialogue":
+			if file.ends_with(".json"):
+				list.append(path)
+			continue
+		if not file.ends_with(".tres"):
+			continue
+		var resource: Resource = load(path)
+		var ok: bool = false
+		match kind:
+			"hero":
+				ok = resource is HeroData
+			"quest":
+				ok = resource is QuestData
+			"battle":
+				ok = resource is BattleData
+			"monster":
+				ok = resource is MonsterData
+			"item":
+				ok = resource is ItemData
+		if ok:
+			list.append(resource)
+	_lists[kind] = list
+	return list
 
 
 # ---------- 맵 물건 ----------
@@ -523,7 +957,7 @@ func _entity_label(entity: ExploreEntity) -> String:
 		ExploreEntity.Kind.SOURCE:
 			return "근원지: %s" % entity.npc_name
 		ExploreEntity.Kind.SIGN:
-			return "팻말: %s" % entity.dialogue.get_file()
+			return "팻말: %s" % (entity.dialogue.get_file() if entity.dialogue != "" else "(대화 없음)")
 	return "NPC: %s" % entity.npc_name
 
 
@@ -614,8 +1048,8 @@ func _update_status() -> void:
 		var handle: Dictionary = _handle_at(_hover_cell)
 		if not handle.is_empty():
 			parts.append(String(handle["label"]))
-	if not _selected.is_empty():
-		parts.append("고른 것: " + String(_selected["label"]))
+	if _notice != "":
+		parts.append(_notice)
 	parts.append("확대 %d%%" % roundi(zoom() * 100.0))
 	if _dirty:
 		parts.append("* 저장 안 함")
@@ -630,7 +1064,7 @@ func _save() -> void:
 	var png_path: String = map.terrain_image.resource_path
 	if image.save_png(ProjectSettings.globalize_path(png_path)) != OK:
 		problems.append("지형 그림을 저장하지 못했습니다: " + png_path)
-	var err: String = _save_map_text()
+	var err: String = MapEditorSaver.save(map, MAP_PATH)
 	if err != "":
 		problems.append(err)
 	if problems.is_empty():
@@ -644,74 +1078,3 @@ func _save() -> void:
 	_report_panel.reset_size()
 	_report_panel.visible = true
 	_update_status()
-
-
-## 맵 .tres에서 옮긴 물건의 칸 줄만 고쳐 쓴다 (ResourceSaver로 다시 쓰면 파일 전체가 바뀌어서).
-## 문제가 있으면 그 내용을 돌려준다.
-func _save_map_text() -> String:
-	var original: String = FileAccess.get_file_as_string(MAP_PATH)
-	var crlf: bool = original.contains("\r\n")  # 원래 줄 끝을 지킨다
-	var text: String = original.replace("\r\n", "\n")
-	if text.is_empty():
-		return "맵 파일을 읽지 못했습니다: " + MAP_PATH
-	for entity: ExploreEntity in map.entities:
-		text = _set_sub_line(text, entity.resource_scene_unique_id, "cell", _v2i(entity.cell))
-	for encounter: ExploreEncounter in map.encounters:
-		var area: Rect2i = encounter.area
-		text = _set_sub_line(text, encounter.resource_scene_unique_id, "area",
-				"Rect2i(%d, %d, %d, %d)" % [area.position.x, area.position.y, area.size.x, area.size.y])
-	for prop: String in ["tutorial_start", "travel_stop", "retreat_stop", "first_wall_back"]:
-		text = _set_main_line(text, prop, _v2i(map.get(prop)))
-	text = _set_main_line(text, "retreat_waypoints", _v2i_array(map.retreat_waypoints))
-	text = _set_main_line(text, "retreat_dropoffs", _v2i_array(map.retreat_dropoffs))
-	text = _set_main_line(text, "placed_item_cells", _v2i_array(map.placed_item_cells))
-	var file: FileAccess = FileAccess.open(MAP_PATH, FileAccess.WRITE)
-	if file == null:
-		return "맵 파일을 쓰지 못했습니다: " + MAP_PATH
-	file.store_string(text.replace("\n", "\r\n") if crlf else text)
-	file.close()
-	return ""
-
-
-func _v2i(value: Vector2i) -> String:
-	return "Vector2i(%d, %d)" % [value.x, value.y]
-
-
-func _v2i_array(values: Array[Vector2i]) -> String:
-	var parts: PackedStringArray = PackedStringArray()
-	for value: Vector2i in values:
-		parts.append(_v2i(value))
-	return "Array[Vector2i]([%s])" % ", ".join(parts)
-
-
-## [sub_resource ... id="<id>"] 안의 "<key> = ..." 줄을 바꾼다 (없으면 script 줄 다음에 넣는다).
-func _set_sub_line(text: String, id: String, key: String, value: String) -> String:
-	if id == "":
-		push_warning("맵 에디터: 이름 없는 물건은 저장하지 못합니다")
-		return text
-	var start: int = text.find('[sub_resource type="Resource" id="%s"]' % id)
-	if start < 0:
-		return text
-	var end: int = text.find("\n[", start + 1)
-	if end < 0:
-		end = text.length()
-	return text.substr(0, start) + _set_line(text.substr(start, end - start), key, value) + text.substr(end)
-
-
-## [resource] 부분의 "<key> = ..." 줄을 바꾼다 (없으면 끝에 넣는다).
-func _set_main_line(text: String, key: String, value: String) -> String:
-	var start: int = text.find("\n[resource]\n")
-	if start < 0:
-		return text
-	return text.substr(0, start) + _set_line(text.substr(start), key, value)
-
-
-func _set_line(block: String, key: String, value: String) -> String:
-	var regex: RegEx = RegEx.create_from_string("(?m)^%s = .*$" % key)
-	var found: RegExMatch = regex.search(block)
-	if found != null:
-		return block.substr(0, found.get_start()) + "%s = %s" % [key, value] + block.substr(found.get_end())
-	var script_line: RegExMatch = RegEx.create_from_string("(?m)^script = .*$").search(block)
-	if script_line != null:
-		return block.substr(0, script_line.get_end()) + "\n%s = %s" % [key, value] + block.substr(script_line.get_end())
-	return block.rstrip("\n") + "\n%s = %s\n" % [key, value]
