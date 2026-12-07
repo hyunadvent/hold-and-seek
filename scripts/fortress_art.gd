@@ -167,7 +167,6 @@ static func is_in_forest(point: Vector2) -> bool:
 ## 길(FOREST_PATHS) 위에는 나무를 세우지 않는다 (나무 그림 폭의 30%만큼 더 비운다).
 static func draw_forest(canvas: CanvasItem) -> void:
 	var width: int = Battlefield.SCREEN_WIDTH
-	canvas.draw_rect(Rect2(0, Battlefield.FOREST_TOP, width, Battlefield.FIELD_TOP - Battlefield.FOREST_TOP), ForestTiles.GRASS)
 	var row: int = 0
 	for feet_y: int in range(Battlefield.FOREST_TOP + 3, Battlefield.FIELD_TOP + 28, FOREST_ROW_STEP):
 		var shift: int = _hash(row, 5, 3) % FOREST_TREE_STEP
@@ -190,24 +189,9 @@ static func draw_forest(canvas: CanvasItem) -> void:
 		row += 1
 
 
-## 들판: 숲 타일 그림의 풀밭 (풀 포기와 작은 꽃).
+## 들판 (디펜스만 쓴다): 짓밟힌 풀과 흙의 전장 바닥 (BattleGround가 구워 둔 그림). 화면 맨 위부터 성벽까지 깐다 (숲 바닥도 이것).
 static func draw_field(canvas: CanvasItem) -> void:
-	var width: int = Battlefield.SCREEN_WIDTH
-	var top: int = Battlefield.FIELD_TOP
-	var tile: int = Battlefield.TILE
-	canvas.draw_rect(Rect2(0, top, width, Battlefield.WALL_TOP - top), ForestTiles.GRASS)
-	for y: int in range(top, Battlefield.WALL_TOP, tile):
-		for x: int in range(0, width, tile):
-			var h: int = _hash(x, y, 7)
-			for i: int in 1 + h % 2:
-				var dot: int = _hash(x, y, 11 + i)
-				var tuft: Vector2 = Vector2(x + dot % 12 + 1, y + (dot >> 5) % 10 + 3)
-				var color: Color = ForestTiles.GRASS_DARK if i == 0 else ForestTiles.GRASS_LIGHT
-				canvas.draw_rect(Rect2(tuft, Vector2(1, 2)), color)
-				canvas.draw_rect(Rect2(tuft + Vector2(2, -1), Vector2(1, 3)), color)
-			if h % 23 == 0:
-				var spot: Vector2 = Vector2(x + (h >> 3) % 10 + 2, y + (h >> 6) % 10 + 3)
-				canvas.draw_rect(Rect2(spot, Vector2(2, 2)), ForestTiles.FLOWERS[(h >> 2) % ForestTiles.FLOWERS.size()])
+	canvas.draw_texture(BattleGround.get_texture(), Vector2(0, BattleGround.TOP))
 
 
 ## 성채 전체: 긴 육각형 성벽·탑·안뜰 그림(OUTLINE) → 가운데의 성 → 안뜰 물건 → 북쪽 성벽(디펜스에서 영웅이 서는 곳)과 북쪽 두 탑.
