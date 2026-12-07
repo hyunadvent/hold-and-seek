@@ -16,6 +16,8 @@ const MONSTERS = {
   orc: { local: true, dir: `${P1}/Orc/Orc with shadows`, base: 'Orc', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 6, 12, false] } },
   soldier: { local: true, dir: `${P1}/Soldier/Orc face with shadows`, base: 'Soldier', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack03', 9, 14, false] } }, // 활 쏘기. 얼굴을 오크로 바꾼 그림 (orc_archer.js로 먼저 만든다)
   demon: { local: true, dir: `${P2}/Demon_A/Demon_A with shadows`, dirs: `${P2}/Demon_A/Demon_A directions`, base: 'Demon_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 7, 12, false], death: ['Death', 4, 10, false] } }, // death_front는 부서지는 7칸 (directions.js)
+  // 성채 보스: 묶음 그림이 아니라 directions.js가 assets/monsters/fortress_boss/에 바로 만든다 (방향 없는 그림 = 오른쪽).
+  fortress_boss: { dir: 'res://assets/monsters/fortress_boss', dirs: 'res://assets/monsters/fortress_boss', base: 'Fortress_Boss', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 7, 12, false], death: ['Death', 7, 10, false] } },
   blood_monster: { local: true, dir: `${P2}/Blood Monster_A/Blood Monster_A with shadows`, dirs: `${P2}/Blood Monster_A/Blood Monster_A directions`, base: 'Blood Monster_A', anims: { idle: ['Idle', 6, 8, true], walk: ['Walk', 8, 10, true], attack: ['Attack01', 8, 12, false], death: ['Death', 4, 10, false] } }, // death_front는 부서지는 7칸 (directions.js)
 };
 const OUT = path.join(ROOT, 'assets', 'monsters');

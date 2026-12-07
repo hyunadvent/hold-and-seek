@@ -425,25 +425,205 @@ function breakFrames(o) {
   return [0, 1, 2, 3, 4, 5, 6].map(frame);
 }
 
+// ---------- 성채 보스 (튜토리얼 성채 보스 스테이지) ----------
+// 사용자가 그린 오른쪽 모습과 앞모습(2026-12-07, 받은 그림 fortress_boss_right_draft.png, fortress_boss_front_draft.png)에서 도트를 뽑았다.
+// 검은 돌 몸에 주황 금이 간 골렘. 어깨와 주먹이 몸에서 떨어져 떠 있다. 이름 fortress_boss는 [임시].
+// 앞모습 머리의 주황 눈 두 개는 사용자 요청으로 덧그렸다 (오른쪽 모습의 눈과 같은 모양: 위 o, 아래 O).
+// 묶음 그림이 아니라서 오른쪽·왼쪽·앞 모두 여기서 만든다 (왼쪽은 오른쪽을 뒤집는다). 그린 크기 그대로 둔다 (높이 30칸 남짓).
+// 동작은 그림을 부위로 나눠 움직인다 (그림자는 그대로):
+//  - 서기: 몸이 1칸 오르내리고, 떠 있는 주먹이 한 박자 늦게 따라 오르내린다.
+//  - 걷기: 두 다리를 번갈아 들고, 주먹이 다리와 엇갈려 흔들린다.
+//  - 공격: 앞모습은 두 주먹을 들어 올렸다가(1~2칸) 땅을 내리친다(3~5칸, 주황 불똥과 먼지).
+//          옆모습은 앞쪽 주먹을 뒤로 당겼다가 앞으로 내지른다(3~5칸, 주먹 앞에 불똥).
+//  - 쓰러짐: 블러드 몬스터·데몬과 같이 부서진다 (breakFrames). 웅덩이 대신 돌가루가 쌓이고 주황 불씨가 남는다.
+const BOSS_PAL = {
+  a: [0, 0, 0, 255], d: [36, 28, 33, 255], b: [50, 39, 46, 255], m: [68, 55, 61, 255], l: [91, 75, 83, 255], p: [88, 63, 76, 255], // 윤곽, 돌 (어두운 → 밝은), 보랏빛
+  r: [167, 46, 40, 255], o: [190, 81, 47, 255], O: [201, 125, 63, 255], y: [221, 144, 74, 255],                                     // 주황 금·눈·손톱 (어두운 → 밝은)
+  v: [83, 69, 69, 255],                                                                                                              // 그림자
+};
+const BOSS_FRONT = [
+  '.................ava.................', // 0
+  '.................apaa................', // 1
+  '.................avaa................', // 2
+  '................aapma................', // 3
+  '...............abbvmaa...............', // 4
+  '.......aaa....aabbmvmba....aaa.......', // 5
+  '......avmba..aaldbbpmbba...amla......', // 6
+  '.....avvmba..arldbmmmbma...amppaa....', // 7
+  '....avvvmba.abrbodmmopmra..ampppa....', // 8
+  '....amvvmda.abrdOmdaOvbra.abbvpma....', // 9
+  '....abmmmda.aporbmmmpbropaabdvmba....', // 10
+  '....abmmdbaamvvorbbbbrOppaabbdmba....', // 11
+  '....ammdabaabmmmooooOompmaabbbvma....', // 12
+  '....aabbbdaabmmbbmmpppbbba.abbbaa....', // 13
+  '......aaaa.aabbbvmmmppbda.araaaa.....', // 14
+  '.......ara..aaabvmmmbbda..aboa.......', // 15
+  '.......aba...addbmmmbba...abma.......', // 16
+  '.......ama....aabbmmbba...aama.......', // 17
+  '.....aaada....abaabmba.....aaaaa.....', // 18
+  '....admmaa....abbbaaaa.....aabmma....', // 19
+  '...abdmpba...a.abbbma..aa..abmmpba...', // 20
+  '...abpppba..ava.abbma.ala..abmppba...', // 21
+  '...apppvva.amva..aaa..avpa.ammppva...', // 22
+  '..aoaoboaa.ampa.......abpa.aaomoaoa..', // 23
+  '..aOaOaoa..abma.......abma..aoaOaOa..', // 24
+  '...a.a.a..avbmpavvvvvambmla..a.a.a...', // 25
+  '.........vabbmpavvvvvabbmpav.........', // 26
+  '........vvvvvvvvvvvvvvvvvvvvv........', // 27
+  '.........vvvvvvvvvvvvvvvvvvv.........', // 28
+  '...........vvvvvvvvvvvvvvv...........', // 29
+];
+const BOSS_RIGHT = [
+  '....................aa.............', // 0
+  '....................aa.............', // 1
+  '...................ama.............', // 2
+  '...................ala.............', // 3
+  '................aaamla.............', // 4
+  '..............aaabblla.............', // 5
+  '..aa........bdmbbmmlma.............', // 6
+  '..amp.......ardpbbmmba...aaa.......', // 7
+  '.amvlvaa...alrdpmmbdma...amla......', // 8
+  '.amvllla...alodpmldoba...amllaa....', // 9
+  '.abplvba..ablrbbmpdOba...amllla....', // 10
+  '.abbmmba..abbrOdmmlbma..abbllma....', // 11
+  '.abbdmba..dllloObmldma..abdpmba....', // 12
+  '.abbdmma.amllmmooaaaara.abbdmba....', // 13
+  '..dbbdaa.abmmmbmmoooopa.abbbpma....', // 14
+  '...aaaa..abmmbbmmlllbba..abbbaa....', // 15
+  '..arr....aabbbpmmmllbaa.araaaa.....', // 16
+  '..abb.....aadbpmmmbbaa..aboa.......', // 17
+  '..abm......addbmmmbba...abma.......', // 18
+  '...aaaaa....adbbmmbba...aama.......', // 19
+  '...abbmba...abadbmba.....aaaaa.....', // 20
+  '...abbmvba..abbbaaaa.....aabmma....', // 21
+  '...abmmvba.a.abbbma..aa..abmmlba...', // 22
+  '...ammmllaala.abbma.ala..abmllba...', // 23
+  '...aarbrarala..aaa..alla.ammllla...', // 24
+  '...aararaoala.......abla.aaomoaoa..', // 25
+  '.......a.abma.......abma..aoaOaOa..', // 26
+  '........avbmlavvvvvambmla..a.a.a...', // 27
+  '.......bambmlavvvvvabbmlav.........', // 28
+  '......vvvvvvvvvvvvvvvvvvvvv........', // 29
+  '.......vvvvvvvvvvvvvvvvvvv.........', // 30
+  '..........vvvvvvvvvvvvvv...........', // 31
+];
+const BOSS_FX = 32, BOSS_FY = 28; // 앞모습 격자 첫 칸 (가운데 x 50, 다리 아래 y 57 언저리)
+const BOSS_RX = 33, BOSS_RY = 29; // 오른쪽 모습 격자 첫 칸
+// 부위 나누기
+function bossFrontPart(r, c) {
+  if (c <= 9) return r <= 13 ? 'shA' : 'fiA';  // 화면 왼쪽 어깨, 주먹
+  if (c >= 27) return r <= 13 ? 'shB' : 'fiB'; // 화면 오른쪽 어깨, 주먹
+  if (r >= 20 && c <= 15) return 'legA';
+  if (r >= 20 && c >= 21) return 'legB';
+  return 'body';
+}
+function bossRightPart(r, c) {
+  if (c <= 8) return r <= 15 ? 'shA' : 'fiA';  // 뒤쪽(화면 왼쪽) 어깨, 주먹
+  if (c >= 24) return r <= 15 ? 'shB' : 'fiB'; // 앞쪽(화면 오른쪽) 어깨, 주먹
+  if (r >= 22 && c <= 13) return 'legA';
+  if (r >= 22 && c >= 19) return 'legB';
+  return 'body';
+}
+const shadowOf = (art) => { const cells = []; art.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'v') cells.push([x, y]); })); return cells; };
+// off: 부위 → 내려가는 칸 수, 또는 [오른쪽 칸 수, 내려가는 칸 수]. fx: [x, y, 글자] 덧그림 (격자 좌표)
+function partFrame(art, X0, Y0, partOf, order, off, fx) {
+  const g = blank();
+  const put = (x, y, ch) => { const X = X0 + x, Y = Y0 + y; if (X >= 0 && Y >= 0 && X < C && Y < C) g[Y][X] = ch; };
+  for (const [x, y] of shadowOf(art)) put(x, y, 'v');
+  for (const part of order) {
+    const o = off[part] || 0, dx = Array.isArray(o) ? o[0] : 0, dy = Array.isArray(o) ? o[1] : o;
+    art.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.' && ch !== 'v' && partOf(y, x) === part) put(x + dx, y + dy, ch); }));
+  }
+  if (fx) for (const [x, y, ch] of fx) put(x, y, ch);
+  return g;
+}
+const ORDER = ['legA', 'legB', 'shA', 'fiA', 'body', 'shB', 'fiB'];
+// 땅 내리치기 불똥 (주먹 아래 둘레). 큰 것 / 작은 것 / 먼지
+function slamFx(cx, y, k) {
+  const pts = [];
+  if (k === 0) for (const [dx, dy, ch] of [[-4, 0, 'y'], [-3, -1, 'O'], [-5, -2, 'o'], [4, 0, 'y'], [3, -1, 'O'], [5, -2, 'o'], [0, -3, 'y'], [-2, -4, 'O'], [2, -4, 'o'], [-6, 1, 'l'], [6, 1, 'l']]) pts.push([cx + dx, y + dy, ch]);
+  if (k === 1) for (const [dx, dy, ch] of [[-5, -1, 'o'], [5, -1, 'o'], [-1, -5, 'O'], [2, -6, 'o'], [-7, 0, 'l'], [7, 0, 'l'], [-6, 1, 'm'], [6, 1, 'm']]) pts.push([cx + dx, y + dy, ch]);
+  if (k === 2) for (const [dx, dy, ch] of [[-8, 0, 'm'], [8, 0, 'm'], [-7, 1, 'l'], [7, 1, 'l'], [0, -7, 'r']]) pts.push([cx + dx, y + dy, ch]);
+  return pts;
+}
+function bossFrontFrames() {
+  const F = (off, fx) => partFrame(BOSS_FRONT, BOSS_FX, BOSS_FY, bossFrontPart, ORDER, off, fx);
+  const up = (d, fist) => ({ body: d, shA: d, shB: d, fiA: fist, fiB: fist });
+  const idle = [[0, 0], [0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([d, f]) => F(up(d, f)));
+  const walk = [[0, ''], [-1, 'A'], [0, ''], [1, ''], [0, ''], [-1, 'B'], [0, ''], [1, '']].map(([d, s]) => F({
+    ...up(d, d), legA: s === 'A' ? -1 : 0, legB: s === 'B' ? -1 : 0, fiA: s === 'B' ? d - 1 : d, fiB: s === 'A' ? d - 1 : d,
+  }));
+  const both = (fx) => [...slamFx(6, 25, fx), ...slamFx(30, 25, fx)];
+  const attack = [
+    F(up(0, 0)),
+    F(up(-1, -3)),
+    F(up(-1, -6)),
+    F(up(1, 2), both(0)),
+    F(up(1, 1), both(1)),
+    F(up(0, 0), both(2)),
+    F(up(0, 0)),
+  ];
+  const death = breakFrames({
+    art: BOSS_FRONT, shadow: shadowOf(BOSS_FRONT), X: BOSS_FX, Y: BOSS_FY, ground: 26, cx: 18, cy: 13, lift: 0.25,
+    seeds: [[18, 3], [15, 9], [22, 9], [18, 15], [7, 9], [30, 9], [6, 21], [31, 21], [12, 23], [24, 23], [18, 20]],
+    shine: 'a', puddle: ['b', 'd'], keep: 'roOy', bits: ['m', 'o'], bitsY: [6, 16], center: [18],
+  });
+  return { Idle: idle, Walk: walk, Attack01: attack, Death: death };
+}
+function bossRightFrames() {
+  const F = (off, fx) => partFrame(BOSS_RIGHT, BOSS_RX, BOSS_RY, bossRightPart, ORDER, off, fx);
+  const up = (d, fist) => ({ body: d, shA: d, shB: d, fiA: fist, fiB: fist });
+  const idle = [[0, 0], [0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([d, f]) => F(up(d, f)));
+  const walk = [[0, ''], [-1, 'A'], [0, ''], [1, ''], [0, ''], [-1, 'B'], [0, ''], [1, '']].map(([d, s]) => F({
+    ...up(d, d), legA: s === 'A' ? -1 : 0, legB: s === 'B' ? -1 : 0,
+    fiA: [s === 'A' ? 1 : s === 'B' ? -1 : 0, d], fiB: [s === 'A' ? -1 : s === 'B' ? 1 : 0, d],
+  }));
+  // 앞쪽 주먹 내지르기: 주먹 앞(오른쪽 끝 x 33 언저리, y 24)에 불똥
+  const hit = (dx, k) => {
+    const x = 33 + dx, y = 24;
+    if (k === 0) return [[x + 1, y, 'y'], [x + 2, y - 1, 'O'], [x + 2, y + 1, 'O'], [x + 3, y - 2, 'o'], [x + 3, y + 2, 'o'], [x + 3, y, 'y']];
+    if (k === 1) return [[x + 3, y - 2, 'o'], [x + 3, y + 2, 'o'], [x + 4, y, 'O']];
+    return [[x + 5, y, 'r']];
+  };
+  const attack = [
+    F(up(0, 0)),
+    F({ ...up(0, 0), fiB: [-2, -1], shB: [-1, 0] }),
+    F({ ...up(0, 0), fiB: [-3, -1], shB: [-1, 0] }),
+    F({ ...up(0, 0), fiB: [5, 0], shB: [1, 0], body: [1, 0] }, hit(5, 0)),
+    F({ ...up(0, 0), fiB: [5, 0], shB: [1, 0] }, hit(5, 1)),
+    F({ ...up(0, 0), fiB: [2, 0] }, hit(2, 2)),
+    F(up(0, 0)),
+  ];
+  const death = breakFrames({
+    art: BOSS_RIGHT, shadow: shadowOf(BOSS_RIGHT), X: BOSS_RX, Y: BOSS_RY, ground: 28, cx: 17, cy: 14, lift: 0.25,
+    seeds: [[20, 2], [15, 9], [20, 10], [16, 16], [4, 10], [28, 10], [6, 22], [28, 22], [11, 25], [21, 25], [16, 21]],
+    shine: 'a', puddle: ['b', 'd'], keep: 'roOy', bits: ['m', 'o'], bitsY: [6, 16], center: [16],
+  });
+  return { Idle: idle, Walk: walk, Attack01: attack, Death: death };
+}
+
 // ---------- 만들기 ----------
 const MONSTERS = {
   'Demon_A': { pal: DEMON_PAL, front: demonFrames, side: [2.1, 50, 59, 50, 58] }, // 옆모습: 발 아래 윤곽(y 58)의 아래 끝을 y 58에 두고 2.1배 → 높이 46칸 (앞모습과 같다)
+  // 묶음 그림이 아닌 몬스터: right로 오른쪽 모습도 만들고, out 폴더(assets/monsters/<이름>/)에 바로 쓴다. 방향 없는 그림(탐색 전투용)은 오른쪽과 같다.
+  'Fortress_Boss': { pal: BOSS_PAL, front: bossFrontFrames, right: bossRightFrames, out: path.join(__dirname, '..', '..', 'assets', 'monsters', 'fortress_boss') },
   'Blood Monster_A': { pal: BLOOD_PAL, front: bloodFrames, side: [5 / 3, 50, 57, 50, 58] }, // 옆모습: 그림자 윗줄(y 57)을 y 58에 두고 5/3배 → 발 y 57, 높이 30칸 (앞모습과 같다)
 };
 for (const [m, spec] of Object.entries(MONSTERS)) {
   const src = path.join(PACK, m, `${m} with shadows`);
-  const out = path.join(PACK, m, `${m} directions`);
+  const out = spec.out || path.join(PACK, m, `${m} directions`);
   fs.mkdirSync(out, { recursive: true });
   const front = spec.front();
+  const own = spec.right && spec.right();
   for (const anim of ['Idle', 'Walk', 'Attack01', 'Death']) {
-    const im = readPng(path.join(src, `${m}_${anim}.png`));
-    let right = cellsOf(im);
+    let right = own ? own[anim].map((g) => toRgba(g, spec.pal)) : cellsOf(readPng(path.join(src, `${m}_${anim}.png`)));
     if (spec.side) right = right.map((c) => upscaleCell(c, ...spec.side));
     const save = (dir, cells) => { const s = sheetOf(cells); writePng(path.join(out, `${m}_${anim}_${dir}.png`), s.w, s.h, s.rgba); };
     save('right', right);
+    if (own) { const sh = sheetOf(right); writePng(path.join(out, `${m}_${anim}.png`), sh.w, sh.h, sh.rgba); }
     save('left', right.map(mirrorCell));
     // 쓰러짐 앞모습은 칸 수가 옆모습과 다르다 (부서지는 7칸, 옆모습 4칸)
-    if (anim !== 'Death' && front[anim].length !== right.length) throw new Error(`${m} ${anim} 앞모습 칸 수 ${front[anim].length} != ${right.length}`);
+    if (anim !== 'Death' && !own && front[anim].length !== right.length) throw new Error(`${m} ${anim} 앞모습 칸 수 ${front[anim].length} != ${right.length}`);
     save('front', front[anim].map((g) => toRgba(g, spec.pal)));
     console.log(m, anim, right.length + '칸');
   }
