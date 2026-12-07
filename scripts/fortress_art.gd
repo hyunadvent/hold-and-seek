@@ -165,8 +165,48 @@ static func is_in_forest(point: Vector2) -> bool:
 ## 줄마다 가로로 엇갈리고 나무마다 조금씩 비켜 서서 줄지어 심은 것처럼 보이지 않게 한다.
 ## 아래 가장자리(forest_edge_y)는 구불구불하고, 가장자리 가까이는 듬성듬성하며, 그 앞 들판에 나무가 드문드문 나와 선다.
 ## 길(FOREST_PATHS) 위에는 나무를 세우지 않는다 (나무 그림 폭의 30%만큼 더 비운다).
+## 깊이 (사용자 요청 "실제 전장", docs/art/defense_battlefield.md 4-2의 2번, 값은 [임시]):
+##  - 숲 바닥은 어둡게 덮고, 가장자리 아래 들판에 그늘 띠를 둔다 (나무보다 먼저).
+##  - 나무는 가장자리에서 안쪽으로 들어갈수록 어둡고 푸르스름하게 그린다 (공기 원근).
+##  - 맨 위에 옅은 안개를 덮는다 (나무 다음).
+const FOREST_DEPTH_RANGE: float = 40.0
+## 가장 앞(가장자리) 나무도 조금 낮춘다.
+const FOREST_NEAR_TINT: Color = Color(0.84, 0.86, 0.84)
+const FOREST_FAR_TINT: Color = Color(0.42, 0.48, 0.62)
+const FOREST_FLOOR: Color = Color(0.047, 0.039, 0.078, 0.5)
+const FOREST_EDGE_SHADE: Color = Color(0.047, 0.039, 0.078, 0.38)
+const FOREST_EDGE_SHADE_HEIGHT: float = 14.0
+const FOREST_FOG: Color = Color(0.62, 0.66, 0.74, 0.34)
+const FOREST_FOG_HEIGHT: float = 36.0
+static var _forest_floor: PackedVector2Array = PackedVector2Array()
+static var _forest_band: PackedVector2Array = PackedVector2Array()
+static var _forest_band_colors: PackedColorArray = PackedColorArray()
+
+
+static func _build_forest_shapes() -> void:
+	var width: int = Battlefield.SCREEN_WIDTH
+	var edge: PackedVector2Array = PackedVector2Array()
+	for x: int in range(0, width + 1, 4):
+		edge.append(Vector2(x, forest_edge_y(x)))
+	_forest_floor = PackedVector2Array([Vector2(width, 0), Vector2(0, 0)])
+	_forest_floor.append_array(edge)
+	_forest_band.clear()
+	_forest_band_colors.clear()
+	# 가장자리 선(진하게)과 그 아래 선(투명)을 잇는 띠.
+	for p: Vector2 in edge:
+		_forest_band.append(p + Vector2(0, -2))
+		_forest_band_colors.append(FOREST_EDGE_SHADE)
+	for i: int in range(edge.size() - 1, -1, -1):
+		_forest_band.append(edge[i] + Vector2(0, FOREST_EDGE_SHADE_HEIGHT))
+		_forest_band_colors.append(Color(FOREST_EDGE_SHADE, 0.0))
+
+
 static func draw_forest(canvas: CanvasItem) -> void:
 	var width: int = Battlefield.SCREEN_WIDTH
+	if _forest_floor.is_empty():
+		_build_forest_shapes()
+	canvas.draw_colored_polygon(_forest_floor, FOREST_FLOOR)
+	canvas.draw_polygon(_forest_band, _forest_band_colors)
 	var row: int = 0
 	for feet_y: int in range(Battlefield.FOREST_TOP + 3, Battlefield.FIELD_TOP + 28, FOREST_ROW_STEP):
 		var shift: int = _hash(row, 5, 3) % FOREST_TREE_STEP
@@ -184,9 +224,18 @@ static func draw_forest(canvas: CanvasItem) -> void:
 				tree = ForestTiles.PINE_SMALL if (h >> 3) % 2 == 0 else ForestTiles.TREE_OAK
 			elif foot.y > edge - 6.0 and (h >> 13) % 100 < 20:
 				continue
+			var depth: float = clampf((edge - foot.y) / FOREST_DEPTH_RANGE, 0.0, 1.0)
 			canvas.draw_texture_rect_region(ForestTiles.SHEET,
-					Rect2(foot - Vector2(tree.size.x * 0.5, tree.size.y).round(), tree.size), tree)
+					Rect2(foot - Vector2(tree.size.x * 0.5, tree.size.y).round(), tree.size), tree,
+					FOREST_NEAR_TINT.lerp(FOREST_FAR_TINT, depth))
 		row += 1
+	# 맨 위 옅은 안개 (위로 갈수록 짙다).
+	var fog_top: Color = FOREST_FOG
+	var fog_bottom: Color = Color(FOREST_FOG, 0.0)
+	var fog_y: float = Battlefield.FOREST_TOP
+	canvas.draw_rect(Rect2(0, 0, width, fog_y), fog_top)
+	canvas.draw_polygon(PackedVector2Array([Vector2(0, fog_y), Vector2(width, fog_y), Vector2(width, fog_y + FOREST_FOG_HEIGHT), Vector2(0, fog_y + FOREST_FOG_HEIGHT)]),
+			PackedColorArray([fog_top, fog_top, fog_bottom, fog_bottom]))
 
 
 ## 들판 (디펜스만 쓴다): 짓밟힌 풀과 흙의 전장 바닥 (BattleGround가 구워 둔 그림). 화면 맨 위부터 성벽까지 깐다 (숲 바닥도 이것).
