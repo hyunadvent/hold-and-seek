@@ -893,9 +893,12 @@ func _build_roulette() -> void:
 	title.text = "인스턴트"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 7)
+	title.add_theme_color_override("font_color", UiStyle.PARCHMENT_DIM)
 	_instant_bar.add_child(title)
 	for i: int in _max_instant_items():
 		var button: Button = Button.new()
+		# 빈 칸(누를 수 없음)은 어두운 홈, 아이템이 든 칸은 테두리가 빛난다 (테마의 InstantSlot).
+		button.theme_type_variation = &"InstantSlot"
 		button.focus_mode = Control.FOCUS_NONE
 		button.custom_minimum_size = Vector2(44, 28)
 		button.add_theme_font_size_override("font_size", 8)
