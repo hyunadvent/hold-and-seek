@@ -546,8 +546,37 @@ function slamFx(cx, y, k) {
   if (k === 2) for (const [dx, dy, ch] of [[-8, 0, 'm'], [8, 0, 'm'], [-7, 1, 'l'], [7, 1, 'l'], [0, -7, 'r']]) pts.push([cx + dx, y + dy, ch]);
   return pts;
 }
+// 근접 공격 '양손 내려치기' (Attack02, 사용자 요청 2026-12-07): 두 주먹을 머리 위로 모아 들었다가 땅을 내려친다.
+// 보스 둘레의 영웅·성벽이 피해를 입는 공격이다 (피해는 디펜스 코드가 맡는다). 내려치는 칸은 4번(0부터)이다.
+//  0 섬 / 1~2 두 주먹을 들어 머리 위로 모은다 / 3 힘을 모아 떤다 / 4 내려침 (불똥) / 5~6 땅을 타고 퍼지는 주황 충격파 / 7 먼지 / 8 섬
+// 충격파 고리는 보스 발밑 둘레의 타원이다 (가로 반지름 14 → 22 → 28칸). 그림의 고리 크기는 피해 반경과 맞추지 않았다 [임시].
+const SLAM_ORDER = ['legA', 'legB', 'shA', 'body', 'shB', 'fiA', 'fiB'];
+function shockRing(cx, cy, rx, ry, chs, gap) {
+  const pts = [];
+  for (let t = 0; t < 360; t += gap) {
+    const a = t * Math.PI / 180, x = Math.round(cx + Math.cos(a) * rx), y = Math.round(cy + Math.sin(a) * ry);
+    pts.push([x, y, chs[(t / gap) % chs.length]]);
+  }
+  return pts;
+}
+function bossSlam(F0, up, inA, inB, landA, landB, cx, gy, top) {
+  const F = (off, fx) => F0(off, fx, SLAM_ORDER); // 두 주먹을 몸 앞에 그린다
+  // inA/inB: 들어 올릴 때 주먹이 가운데로 모이는 칸 수, landA/landB: 내려칠 때 주먹이 놓이는 [dx, dy]
+  return [
+    F(up(0, 0)),
+    F({ ...up(-1, 0), fiA: [Math.round(inA / 2), Math.round(top / 2)], fiB: [Math.round(inB / 2), Math.round(top / 2)], shA: [0, -1], shB: [0, -1] }),
+    F({ ...up(-1, 0), fiA: [inA, top], fiB: [inB, top], shA: [0, -2], shB: [0, -2] }),
+    F({ ...up(-2, 0), fiA: [inA, top - 1], fiB: [inB, top - 1], shA: [0, -2], shB: [0, -2] }),
+    F({ ...up(1, 0), fiA: landA, fiB: landB }, [...slamFx(cx - 6, gy, 0), ...slamFx(cx + 6, gy, 0)]),
+    F({ ...up(1, 0), fiA: landA, fiB: landB }, [...shockRing(cx, gy, 14, 3, ['y', 'O', 'o'], 12), ...slamFx(cx, gy, 1)]),
+    F({ ...up(0, 0), fiA: [landA[0], landA[1] - 1], fiB: [landB[0], landB[1] - 1] }, shockRing(cx, gy + 1, 22, 4, ['O', 'o', 'r'], 10)),
+    F(up(0, 0), [...shockRing(cx, gy + 1, 28, 5, ['r', '.', 'm', '.'], 9), ...slamFx(cx, gy, 2)]),
+    F(up(0, 0)),
+  ];
+}
+
 function bossFrontFrames() {
-  const F = (off, fx) => partFrame(BOSS_FRONT, BOSS_FX, BOSS_FY, bossFrontPart, ORDER, off, fx);
+  const F = (off, fx, order = ORDER) => partFrame(BOSS_FRONT, BOSS_FX, BOSS_FY, bossFrontPart, order, off, fx);
   const up = (d, fist) => ({ body: d, shA: d, shB: d, fiA: fist, fiB: fist });
   const idle = [[0, 0], [0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([d, f]) => F(up(d, f)));
   const walk = [[0, ''], [-1, 'A'], [0, ''], [1, ''], [0, ''], [-1, 'B'], [0, ''], [1, '']].map(([d, s]) => F({
@@ -568,10 +597,11 @@ function bossFrontFrames() {
     seeds: [[18, 3], [15, 9], [22, 9], [18, 15], [7, 9], [30, 9], [6, 21], [31, 21], [12, 23], [24, 23], [18, 20]],
     shine: 'a', puddle: ['b', 'd'], keep: 'roOy', bits: ['m', 'o'], bitsY: [6, 16], center: [18],
   });
-  return { Idle: idle, Walk: walk, Attack01: attack, Death: death };
+  const slam = bossSlam(F, up, 6, -6, [5, 2], [-5, 2], 18, 26, -21);
+  return { Idle: idle, Walk: walk, Attack01: attack, Attack02: slam, Death: death };
 }
 function bossRightFrames() {
-  const F = (off, fx) => partFrame(BOSS_RIGHT, BOSS_RX, BOSS_RY, bossRightPart, ORDER, off, fx);
+  const F = (off, fx, order = ORDER) => partFrame(BOSS_RIGHT, BOSS_RX, BOSS_RY, bossRightPart, order, off, fx);
   const up = (d, fist) => ({ body: d, shA: d, shB: d, fiA: fist, fiB: fist });
   const idle = [[0, 0], [0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([d, f]) => F(up(d, f)));
   const walk = [[0, ''], [-1, 'A'], [0, ''], [1, ''], [0, ''], [-1, 'B'], [0, ''], [1, '']].map(([d, s]) => F({
@@ -599,7 +629,8 @@ function bossRightFrames() {
     seeds: [[20, 2], [15, 9], [20, 10], [16, 16], [4, 10], [28, 10], [6, 22], [28, 22], [11, 25], [21, 25], [16, 21]],
     shine: 'a', puddle: ['b', 'd'], keep: 'roOy', bits: ['m', 'o'], bitsY: [6, 16], center: [16],
   });
-  return { Idle: idle, Walk: walk, Attack01: attack, Death: death };
+  const slam = bossSlam(F, up, 6, -5, [8, 2], [3, 2], 19, 28, -20);
+  return { Idle: idle, Walk: walk, Attack01: attack, Attack02: slam, Death: death };
 }
 
 // ---------- 만들기 ----------
@@ -615,7 +646,7 @@ for (const [m, spec] of Object.entries(MONSTERS)) {
   fs.mkdirSync(out, { recursive: true });
   const front = spec.front();
   const own = spec.right && spec.right();
-  for (const anim of ['Idle', 'Walk', 'Attack01', 'Death']) {
+  for (const anim of ['Idle', 'Walk', 'Attack01', 'Death', ...(own && own.Attack02 ? ['Attack02'] : [])]) {
     let right = own ? own[anim].map((g) => toRgba(g, spec.pal)) : cellsOf(readPng(path.join(src, `${m}_${anim}.png`)));
     if (spec.side) right = right.map((c) => upscaleCell(c, ...spec.side));
     const save = (dir, cells) => { const s = sheetOf(cells); writePng(path.join(out, `${m}_${anim}_${dir}.png`), s.w, s.h, s.rgba); };
