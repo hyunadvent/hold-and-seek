@@ -170,10 +170,38 @@ function buildGround() {
 // ---------- 덩이 (patches.png) ----------
 // 풀 바탕 위에 겹쳐 그리는, 가장자리가 들쭉날쭉한 흙·진흙·짓밟힌 풀 덩이. 바깥은 투명하다.
 // 타일만 쓰면 종류가 16칸마다 바뀌어 바둑판처럼 보이므로, 바탕은 풀 타일로 깔고 이 덩이를 겹쳐 흙길과 진흙을 만든다.
-// 칸: 64x40 한 칸씩 가로로. 줄 0 흙 덩이 4개, 줄 1 진흙 덩이 4개, 줄 2 짓밟힌 풀 덩이 4개. 덩이 크기는 칸마다 다르다 (칸 안 가운데).
+// 칸: 64x40 한 칸씩 가로로. 줄 0 흙 덩이 4개, 줄 1 진흙 덩이 4개, 줄 2 짓밟힌 풀 덩이 4개, 줄 3 불탄 땅 덩이 4개. 덩이 크기는 칸마다 다르다 (칸 안 가운데).
+// 불탄 땅 덩이는 가운데만 숯과 재이고, 바깥으로 갈수록 그을린 풀이 점점 성기게 빠져(디더) 풀 바탕으로 흐려진다 (2026-12-07 디펜스 세션 요청).
 const PW = 64, PH = 40;
 const PATCH_SIZES = [[60, 36], [46, 30], [36, 24], [26, 18]];
+// 불탄 땅 덩이: d < CORE 는 탄 땅, 그 바깥 ~ 1 은 그을린 풀(디더로 성기게, 바깥일수록 반투명).
+function burntPatch(v) {
+  const seed = 1300 + v * 31, r = rng(seed);
+  const [w, h] = PATCH_SIZES[v];
+  const cx = PW / 2, cy = PH / 2, CORE = 0.3;
+  const n = tileNoise(seed, 4), n2 = tileNoise(seed + 3, 8);
+  const n3 = tileNoise(seed + 5, 8), n4 = tileNoise(seed + 9, 16); // 가운데 무늬 (덩이 크기로 펴서 타일 되풀이가 보이지 않게)
+  const o = Array.from({ length: PW * PH }, () => null);
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    const dx = (x + 0.5 - cx) / (w / 2), dy = (y + 0.5 - cy) / (h / 2);
+    const d = dx * dx + dy * dy + (n(x * T / PW, y * T / PH) - 0.5) * 0.5 + (n2(x * T / PW, y * T / PH) - 0.5) * 0.3;
+    if (d >= 1) continue;
+    if (d < CORE) {
+      const m = n3(x * T / PW, y * T / PH) * 0.6 + n4(x * T / PW, y * T / PH) * 0.4 + (CORE - d) * 0.5 + (dither(x, y) - 0.5) * 0.1;
+      o[y * PW + x] = m > 0.68 ? SOOT : m > 0.5 ? DIRT[0] : DIRT[1];
+      continue;
+    }
+    const t = (d - CORE) / (1 - CORE); // 0 안쪽 ~ 1 바깥
+    if (dither(x, y) < t) continue; // 바깥일수록 빠진다
+    const c = t < 0.3 ? DIRT[0] : t < 0.6 ? DIRT[1] : GRASS[0];
+    o[y * PW + x] = [c[0], c[1], c[2], Math.round(255 * (1 - t * 0.6))];
+  }
+  // 바깥 그을린 풀 위 재 점
+  for (let k = 0; k < 8; k++) { const x = Math.floor(cx + (r() - 0.5) * w * 0.9), y = Math.floor(cy + (r() - 0.5) * h * 0.9); if (o[y * PW + x]) o[y * PW + x] = r() < 0.5 ? ASH[1] : ASH[2]; }
+  return o;
+}
 function patch(kind, v) {
+  if (kind === 3) return burntPatch(v);
   const seed = 900 + kind * 100 + v * 31, r = rng(seed);
   const [w, h] = PATCH_SIZES[v];
   const cx = PW / 2, cy = PH / 2;
@@ -198,8 +226,8 @@ function patch(kind, v) {
   return o;
 }
 function buildPatches() {
-  const W = PW * 4, H = PH * 3, o = new Uint8Array(W * H * 4);
-  for (let k = 0; k < 3; k++) for (let v = 0; v < 4; v++) { const p = patch(k, v); for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) { const c = p[y * PW + x]; if (c) o.set(c, ((k * PH + y) * W + v * PW + x) * 4); } }
+  const W = PW * 4, H = PH * 4, o = new Uint8Array(W * H * 4);
+  for (let k = 0; k < 4; k++) for (let v = 0; v < 4; v++) { const p = patch(k, v); for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) { const c = p[y * PW + x]; if (c) o.set(c, ((k * PH + y) * W + v * PW + x) * 4); } }
   return { w: W, h: H, rgba: o };
 }
 
