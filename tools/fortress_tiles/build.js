@@ -977,6 +977,7 @@ function weather(g, x0, y0, w, h, seed, amount) {
 //   낡은 흉벽 4·5 (400,344) (416,344) 16x12, 낡은 통로 3 (432,344) 32x34, 낡은 안쪽 벽 3·4 (464,344) (480,344) 16x10,
 //   나무 버팀목 (496,344) 12x22, 판자 더미 (508,344) 16x9, 비계 (524,344) 24x28, 바랜 깃발 2 (552,344) 10x22,
 //   화살 묶음 (192,410) 10x14, 쌓은 상자 (204,410) 24x20, 늘어선 통 (228,410) 30x14, 화로 (258,410) 12x16, 쇠 보강판 (270,410) 10x10.
+//   통로 버팀목 (344,0) 16x36, 꺼진 횃불 (362,0) 6x12, 화로 3장 (370,0) (382,0) (394,0) 12x16, 창걸이 (406,0) 16x22, 방패 줄 (422,0) 26x14, 보루 깃발 (450,0) 12x22.
 {
 	let rs = 7;
 	const rnd = () => { rs = (rs * 1103515245 + 12345) >>> 0; return (rs >>> 8) / 16777216; };
@@ -1205,6 +1206,113 @@ function weather(g, x0, y0, w, h, seed, amount) {
 		'OiPIIIIPIO',
 		'OIIIIIIIIO',
 		'OOOOOOOOOO',
+	]);
+	// ===== 4. 디펜스 세션 요청 그림 (2026-12-07) [모두 임시] =====
+	// 통로 버팀목 (344,0) 16x36: 통로 바닥(아래 끝)에서 흉벽 쪽(위)으로 기댄 나무 둘과 흉벽에 댄 널. 튜토리얼 성채.
+	planksH(344, 0, 16, 7);
+	beam(346, 34, 348, 6);
+	beam(356, 34, 353, 6);
+	beam(347, 22, 355, 18);
+	for (const [x, y, c] of [[345, 35, 'O'], [346, 35, 'N'], [347, 35, 'N'], [348, 35, 'O'], [355, 35, 'O'], [356, 35, 'N'], [357, 35, 'N'], [358, 35, 'O']]) at(x, y, c);
+	// 꺼진 횃불 (362,0) 6x12: 횃불(76,0)과 같은 자루, 불꽃 대신 검게 탄 머리와 남은 불씨 하나
+	put(362, 0, [
+		'......',
+		'......',
+		'..O...',
+		'.OXO..',
+		'OXXrO.',
+		'.OVO..',
+		'.OVO..',
+		'.OVO..',
+		'.OVO..',
+		'.OVO..',
+		'..O...',
+		'......',
+	]);
+	// 화로 3장 (370,0) (382,0) (394,0) 12x16: 쇠 그릇과 세 다리는 같고 불꽃만 다르다. 다리 아래 가운데 = 칸의 (5, 14).
+	const BRAZIER_BASE = [
+		'OIiiiiiiiIO.',
+		'OIIIIIIIIIO.',
+		'.OIIPIIPIO..',
+		'..OIIIIIO...',
+		'...OIIIO....',
+		'...O.I.O....',
+		'..O..I..O...',
+		'..O..I..O...',
+		'.O...I...O..',
+		'.O...O...O..',
+		'OO..OOO..OO.',
+		'............',
+	];
+	const BRAZIER_FLAMES = [
+		['....F.......', '...FRF.F....', '..RFRRFRF...', '.rRRFRRRRr..'],
+		['.....F......', '..F.FRF.....', '..RFRFRRF...', '.rRRRFRRRr..'],
+		['...F...F....', '..FRF.FR....', '..RRFRFRF...', '.rRFRRRRRr..'],
+	];
+	BRAZIER_FLAMES.forEach((fl, i) => put(370 + i * 12, 0, [...fl, ...BRAZIER_BASE]));
+	// 창걸이 (406,0) 16x22: 기둥 둘과 가로대 둘, 쇠 촉 창 셋을 세워 걸었다. 최후의 성채 통로.
+	put(406, 0, [
+		'..O....O....O...',
+		'.OiO..OiO..OiO..',
+		'.OIO..OIO..OIO..',
+		'..O....O....O...',
+		'OOYOOOOYOOOOYOOO',
+		'OWWWWWWWWWWWWWWO',
+		'OVOVOOOVOOOOVOVO',
+		'OWOYO..YO..OYOWO',
+		'OWOYO..YO..OYOWO',
+		'OWOYO..YO..OYOWO',
+		'OWOYO..YO..OYOWO',
+		'OWOYO..YO..OYOWO',
+		'OWOYO..YO..OYOWO',
+		'OWOYO..YO..OYOWO',
+		'OWOYO..YO..OYOWO',
+		'OOOYOOOYOOOOYOOO',
+		'OWWWWWWWWWWWWWWO',
+		'OVVVVVVVVVVVVVVO',
+		'OWOOOOOOOOOOOOWO',
+		'OWO..........OWO',
+		'OVO..........OVO',
+		'OOO..........OOO',
+	]);
+	// 방패 줄 (422,0) 26x14: 가로대에 둥근 방패 셋 (청동 테, 붉은 바탕, 쇠 돌기)
+	{
+		for (let x = 422; x < 448; x++) { at(x, 1, 'O'); at(x, 2, 'W'); at(x, 3, 'O'); }
+		for (let i = 0; i < 3; i++) {
+			const cx = 426 + i * 9, cy = 7;
+			for (let y = -5; y <= 5; y++) for (let x = -4; x <= 4; x++) {
+				const d = Math.hypot(x * 1.05, y * 0.85);
+				if (d > 4.6) continue;
+				let ch = d > 3.7 ? 'O' : d > 2.8 ? (x + y < 0 ? 'P' : 'J') : (x + y < -1 ? 'C' : 'c');
+				if (d < 1.1) ch = x + y < 0 ? 'i' : 'I';
+				at(cx + x, cy + y, ch);
+			}
+		}
+	}
+	// 보루 깃발 (450,0) 12x22: 청동 꼭지를 단 깃대와 짙은 붉은 깃발 (청동 띠와 무늬). 깃대 아래 끝 = 칸의 (1, 21).
+	put(450, 0, [
+		'PJ..........',
+		'OO..........',
+		'OVOOOOOOOOO.',
+		'OVQQQQQQQJO.',
+		'OVCCCCCCCcO.',
+		'OVCCCPCCCcO.',
+		'OVCCPPPCCcO.',
+		'OVCCCPCCCcO.',
+		'OVCCCPCCCcO.',
+		'OVCCCCCCCcO.',
+		'OVQQQQQQQJO.',
+		'OVCCCCCCcO..',
+		'OVCCCCCcO...',
+		'OVOOOOOO....',
+		'OV..........',
+		'OV..........',
+		'OV..........',
+		'OV..........',
+		'OV..........',
+		'OV..........',
+		'OV..........',
+		'OO..........',
 	]);
 }
 
