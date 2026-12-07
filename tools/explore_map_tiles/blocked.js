@@ -89,7 +89,8 @@ function ruinRow() {
       if (p.above || p.left) return PAL.dryDirt[1];
       const h = hash(p.b.u, p.b.v, 215 + p.variant);
       if (h < 0.08) return PAL.stone[3]; if (h < 0.12) return PAL.ash[1];
-      return n2(p.b.u, p.b.v) > 0.55 ? PAL.dryDirt[2] : PAL.dryDirt[3];
+      // 칸마다 되풀이되는 노이즈는 줄무늬로 보여서 쓰지 않는다: 평평한 흙에 변형마다 다른 2x2 얼룩
+      return hash(p.b.u >> 1, p.b.v >> 1, 217 + p.variant * 13) < 0.14 ? PAL.dryDirt[2] : PAL.dryDirt[3];
     },
     outline: PAL.outline.capital,
     shadow: [2, 2, SHADOW],
@@ -171,7 +172,12 @@ function magicRow() {
       let c = s > 0.8 ? M[4] : s > -0.4 ? M[3] : M[2];
       if (v % 3 === 2 && Math.abs(s) > 0.4) c = s > 0 ? M[3] : M[1]; // 비탈의 슬레이트 줄
       // 지붕 가운데: 마름모 슬레이트 무늬 (세상 좌표, 칸마다 이어진다)
-      if (p.b.d > 6) { c = p.b.v % 4 === 3 ? M[2] : ((p.b.u + (p.b.v >> 2) * 3) % 7 === 0 ? M[2] : M[3]); }
+      if (p.b.d > 6) {
+        // 지붕 가운데: 엇갈려 얹은 슬레이트 (8x4, 홀수 줄은 4px 비킴. 32px마다 이어진다)
+        const row = p.b.v >> 2, uu = (p.b.u + (row % 2) * 4) % 8;
+        c = p.b.v % 4 === 3 || uu === 0 ? M[2] : p.b.v % 4 === 0 ? M[4] : M[3];
+        if (p.b.v % 4 !== 3 && uu !== 0 && hash((p.b.u + (row % 2) * 4) >> 3, row, 233 + p.variant) < 0.12) c = M[2]; // 빛바랜 슬레이트
+      }
       return c;
     },
     face(p) {
