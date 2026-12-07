@@ -623,14 +623,19 @@ func _handle_move_input(event: InputEvent) -> void:
 	_set_move_selected(-1)
 
 
-## 고른 영웅이 성벽 앞에 있으면 누르고 있는 방향키 쪽으로 걷는다.
+## 고른 영웅이 성벽 앞에 있으면 누르고 있는 방향키(또는 WASD) 쪽으로 걷는다.
 func _step_selected_hero(delta: float) -> void:
 	if _move_selected < 0 or _caster.is_aiming():
 		return
 	var dir: Vector2 = Vector2(
-		float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)),
-		float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
+		float(_held(KEY_RIGHT, KEY_D)) - float(_held(KEY_LEFT, KEY_A)),
+		float(_held(KEY_DOWN, KEY_S)) - float(_held(KEY_UP, KEY_W)))
 	_battlefield.step_hero_field(_move_selected, dir, delta)
+
+
+## 방향키나 그 자리의 WASD 중 하나라도 눌려 있는지 (자판 배열과 상관없이 같은 자리 키).
+func _held(arrow: Key, letter: Key) -> bool:
+	return Input.is_physical_key_pressed(arrow) or Input.is_physical_key_pressed(letter)
 
 
 func _set_move_selected(hero_index: int) -> void:
