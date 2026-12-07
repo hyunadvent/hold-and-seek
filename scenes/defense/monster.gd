@@ -572,6 +572,17 @@ func _slam_hit(radius: float) -> void:
 	if _slam_plank != null:
 		_obstacles.damage_plank(_slam_plank, _data.attack_damage)
 		_slam_plank = null
+	# 둘레의 다른 몬스터도 맞는다 (사용자 요청). 발밑이 반경 안에 있는 몬스터. 숲에 가려진 몬스터는 take_damage가 막는다.
+	# [임시] 피해는 기본 공격 피해에 보스 속성을 쓴다 (맞는 몬스터의 방어력·속성 배율 적용).
+	var parent: Node = get_parent()
+	if parent == null:
+		return
+	for node: Node in parent.get_children():
+		var other: Monster = node as Monster
+		if other == null or other == self or other._data == null or other._death_anim != &"":
+			continue
+		if feet.distance_to(other.position) <= radius:
+			other.take_damage(_data.attack_damage, _data.element, false)
 
 
 func _update_boss_skill(delta: float) -> void:
