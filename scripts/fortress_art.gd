@@ -390,30 +390,21 @@ static func torch_top_y(i: int) -> float:
 	return wall_front_y(TORCH_X[i] + 3) - 6
 
 
-## [임시] 보루: 그림이 오기 전까지 성벽 타일(흉벽, 판석 통로)로 그린다. 앞 끝은 흉벽, 그 뒤 바닥은 통로 판석,
-## 양옆은 흉벽 조각을 세로로 늘인 벽이다. 원래 흉벽 자리(WALL_TOP ~ 통로)는 보루 바닥으로 덮인다.
-static func _draw_bastions(canvas: CanvasItem, ruined: bool, top: int, walk_top: int) -> void:
+## 보루 그림 (도트 작업 세션, 성채 sheet): 칸 왼쪽 위를 (보루 왼쪽 x, WALL_TOP - BASTION_DEPTH)에 둔다.
+## 0~11줄은 앞 끝 흉벽, 12~25줄은 바닥(원래 흉벽 자리를 덮고 맨 아래 줄이 통로와 이어진다). 땅 그림자는 같은 기준점에 먼저 (오른쪽 옆 3px).
+## 낡은 성채는 낡은 보루 2장을 멀쩡한 것과 섞는다 (_pick, RUINED_RATE). 바깥 모양이 같아 판정은 그대로다.
+const SHEET_BASTION: Rect2i = Rect2i(176, 40, 40, 26)
+const SHEET_BASTION_RUINED: Array[Rect2i] = [Rect2i(216, 40, 40, 26), Rect2i(256, 40, 40, 26)]
+const SHEET_BASTION_SHADOW: Rect2i = Rect2i(296, 40, 44, 16)
+
+
+## 보루: 그림자 → 보루 (횃불은 그 뒤 _draw_north_wall이 그린다).
+static func _draw_bastions(canvas: CanvasItem, ruined: bool, top: int, _walk_top: int) -> void:
 	@warning_ignore("integer_division")
 	var half: int = BASTION_WIDTH / 2
 	var front: int = top - BASTION_DEPTH
-	var floor_top: int = front + PARAPET_HEIGHT
-	const SIDE: int = 4
 	for cx: int in BASTION_X:
-		var left: int = cx - half
-		var right: int = cx + half
-		# 바닥 (통로 판석, 위쪽 줄부터 필요한 만큼)
-		for x: int in range(left, right, SHEET_WALKWAY.size.x):
-			var walkway: Rect2i = _pick(SHEET_WALKWAY, SHEET_WALKWAY_RUINED, ruined, x, floor_top, 45)
-			var part: Rect2i = Rect2i(walkway.position, Vector2i(mini(walkway.size.x, right - x), walk_top - floor_top))
-			canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, floor_top), part.size), part)
-		# 앞 끝 흉벽
-		for x: int in range(left, right, SHEET_PARAPET.size.x):
-			var parapet: Rect2i = _pick(SHEET_PARAPET, SHEET_PARAPET_RUINED, ruined, x, front, 46)
-			var part: Rect2i = Rect2i(parapet.position, Vector2i(mini(parapet.size.x, right - x), parapet.size.y))
-			canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, front), part.size), part)
-		# 양옆 벽 (흉벽 조각 왼쪽 SIDE px를 세로로 늘인다)
-		var side: Rect2i = Rect2i(SHEET_PARAPET.position, Vector2i(SIDE, SHEET_PARAPET.size.y))
-		for x: int in [left, right - SIDE]:
-			canvas.draw_texture_rect_region(SHEET, Rect2(x, floor_top, SIDE, walk_top - floor_top), side)
-		canvas.draw_rect(Rect2(left - 1, front, 1, walk_top - front), COLOR_LADDER_OUTLINE)
-		canvas.draw_rect(Rect2(right, front, 1, walk_top - front), COLOR_LADDER_OUTLINE)
+		var origin: Vector2 = Vector2(cx - half, front)
+		canvas.draw_texture_rect_region(SHEET, Rect2(origin, SHEET_BASTION_SHADOW.size), SHEET_BASTION_SHADOW)
+		var bastion: Rect2i = _pick(SHEET_BASTION, SHEET_BASTION_RUINED, ruined, cx, front, 45)
+		canvas.draw_texture_rect_region(SHEET, Rect2(origin, bastion.size), bastion)
