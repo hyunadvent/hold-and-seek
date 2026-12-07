@@ -418,5 +418,16 @@
 				"fps": 5
 			}
 		}
+	},
+	"fog.png": {
+		"tile": 32,
+		"columns": 16,
+		"kind": "dual_grid",
+		"rows": [
+			{
+				"id": "fog",
+				"name": "안개"
+			}
+		]
 	}
 }
