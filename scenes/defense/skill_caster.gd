@@ -246,7 +246,7 @@ func add_vfx(point: Vector2, radius: float, vfx: SkillVfx) -> void:
 	add_ground_vfx_at(point, radius / vfx.blast_radius, vfx)
 
 
-## 바닥에 깔리는 이펙트 그림 (폭발): 세로를 ground_squash배로 누른다.
+## 바닥에 깔리는 이펙트 그림 (폭발, 함성 고리): 세로를 ground_squash배로 누른다.
 func add_ground_vfx_at(point: Vector2, size: float, vfx: SkillVfx, delay: float = 0.0) -> VfxSprite:
 	var sprite: VfxSprite = add_vfx_at(point, size, vfx, 0.0, delay)
 	sprite.scale.y *= ground_squash
