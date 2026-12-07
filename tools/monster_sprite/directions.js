@@ -530,11 +530,12 @@ function partFrame(art, X0, Y0, partOf, order, off, fx) {
   const g = blank();
   const put = (x, y, ch) => { const X = X0 + x, Y = Y0 + y; if (X >= 0 && Y >= 0 && X < C && Y < C) g[Y][X] = ch; };
   for (const [x, y] of shadowOf(art)) put(x, y, 'v');
+  if (fx) for (const [x, y, ch, under] of fx) if (under) put(x, y, ch); // 땅에 깔리는 것(충격파 고리)은 몸 밑에
   for (const part of order) {
     const o = off[part] || 0, dx = Array.isArray(o) ? o[0] : 0, dy = Array.isArray(o) ? o[1] : o;
     art.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.' && ch !== 'v' && partOf(y, x) === part) put(x + dx, y + dy, ch); }));
   }
-  if (fx) for (const [x, y, ch] of fx) put(x, y, ch);
+  if (fx) for (const [x, y, ch, under] of fx) if (!under) put(x, y, ch);
   return g;
 }
 const ORDER = ['legA', 'legB', 'shA', 'fiA', 'body', 'shB', 'fiB'];
@@ -549,17 +550,18 @@ function slamFx(cx, y, k) {
 // 근접 공격 '양손 내려치기' (Attack02, 사용자 요청 2026-12-07): 두 주먹을 머리 위로 모아 들었다가 땅을 내려친다.
 // 보스 둘레의 영웅·성벽이 피해를 입는 공격이다 (피해는 디펜스 코드가 맡는다). 내려치는 칸은 4번(0부터)이다.
 //  0 섬 / 1~2 두 주먹을 들어 머리 위로 모은다 / 3 힘을 모아 떤다 / 4 내려침 (불똥) / 5~6 땅을 타고 퍼지는 주황 충격파 / 7 먼지 / 8 섬
-// 충격파 고리는 보스 발밑 둘레의 타원이다 (가로 반지름 14 → 22 → 28칸). 그림의 고리 크기는 피해 반경과 맞추지 않았다 [임시].
+// 충격파 고리는 보스 발밑(칸 y 57)을 가운데로 한 원이다 (반지름 14 → 22 → 28칸). 땅에 깔리므로 몸 밑에 그린다.
+// 마지막 고리(28칸)가 피해 반경이다: 디펜스는 sprite_scale 2.0으로 그려 약 56px, BossData.slam_radius [임시]. 반경을 바꾸면 여기 28도 함께 바꾼다.
 const SLAM_ORDER = ['legA', 'legB', 'shA', 'body', 'shB', 'fiA', 'fiB'];
 function shockRing(cx, cy, rx, ry, chs, gap) {
   const pts = [];
   for (let t = 0; t < 360; t += gap) {
     const a = t * Math.PI / 180, x = Math.round(cx + Math.cos(a) * rx), y = Math.round(cy + Math.sin(a) * ry);
-    pts.push([x, y, chs[(t / gap) % chs.length]]);
+    pts.push([x, y, chs[Math.round(t / gap) % chs.length], true]);
   }
   return pts;
 }
-function bossSlam(F0, up, inA, inB, landA, landB, cx, gy, top) {
+function bossSlam(F0, up, inA, inB, landA, landB, cx, gy, top, ry) { // ry: 발밑(칸 y 57)의 격자 줄
   const F = (off, fx) => F0(off, fx, SLAM_ORDER); // 두 주먹을 몸 앞에 그린다
   // inA/inB: 들어 올릴 때 주먹이 가운데로 모이는 칸 수, landA/landB: 내려칠 때 주먹이 놓이는 [dx, dy]
   return [
@@ -568,9 +570,9 @@ function bossSlam(F0, up, inA, inB, landA, landB, cx, gy, top) {
     F({ ...up(-1, 0), fiA: [inA, top], fiB: [inB, top], shA: [0, -2], shB: [0, -2] }),
     F({ ...up(-2, 0), fiA: [inA, top - 1], fiB: [inB, top - 1], shA: [0, -2], shB: [0, -2] }),
     F({ ...up(1, 0), fiA: landA, fiB: landB }, [...slamFx(cx - 6, gy, 0), ...slamFx(cx + 6, gy, 0)]),
-    F({ ...up(1, 0), fiA: landA, fiB: landB }, [...shockRing(cx, gy, 14, 3, ['y', 'O', 'o'], 12), ...slamFx(cx, gy, 1)]),
-    F({ ...up(0, 0), fiA: [landA[0], landA[1] - 1], fiB: [landB[0], landB[1] - 1] }, shockRing(cx, gy + 1, 22, 4, ['O', 'o', 'r'], 10)),
-    F(up(0, 0), [...shockRing(cx, gy + 1, 28, 5, ['r', '.', 'm', '.'], 9), ...slamFx(cx, gy, 2)]),
+    F({ ...up(1, 0), fiA: landA, fiB: landB }, [...shockRing(cx, ry, 14, 14, ['y', 'O', 'o'], 8), ...slamFx(cx, gy, 1)]),
+    F({ ...up(0, 0), fiA: [landA[0], landA[1] - 1], fiB: [landB[0], landB[1] - 1] }, shockRing(cx, ry, 22, 22, ['O', 'o', 'y'], 5)),
+    F(up(0, 0), [...shockRing(cx, ry, 28, 28, ['o', 'r', 'O', 'r'], 4), ...slamFx(cx, gy, 2)]),
     F(up(0, 0)),
   ];
 }
@@ -597,7 +599,7 @@ function bossFrontFrames() {
     seeds: [[18, 3], [15, 9], [22, 9], [18, 15], [7, 9], [30, 9], [6, 21], [31, 21], [12, 23], [24, 23], [18, 20]],
     shine: 'a', puddle: ['b', 'd'], keep: 'roOy', bits: ['m', 'o'], bitsY: [6, 16], center: [18],
   });
-  const slam = bossSlam(F, up, 6, -6, [5, 2], [-5, 2], 18, 26, -21);
+  const slam = bossSlam(F, up, 6, -6, [5, 2], [-5, 2], 18, 26, -21, 57 - BOSS_FY);
   return { Idle: idle, Walk: walk, Attack01: attack, Attack02: slam, Death: death };
 }
 function bossRightFrames() {
@@ -629,7 +631,7 @@ function bossRightFrames() {
     seeds: [[20, 2], [15, 9], [20, 10], [16, 16], [4, 10], [28, 10], [6, 22], [28, 22], [11, 25], [21, 25], [16, 21]],
     shine: 'a', puddle: ['b', 'd'], keep: 'roOy', bits: ['m', 'o'], bitsY: [6, 16], center: [16],
   });
-  const slam = bossSlam(F, up, 6, -5, [8, 2], [3, 2], 19, 28, -20);
+  const slam = bossSlam(F, up, 6, -5, [8, 2], [3, 2], 19, 28, -20, 57 - BOSS_RY);
   return { Idle: idle, Walk: walk, Attack01: attack, Attack02: slam, Death: death };
 }
 
