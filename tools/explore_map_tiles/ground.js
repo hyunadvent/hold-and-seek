@@ -286,6 +286,8 @@ function rows() {
       },
     })]);
   }
+  // 샛길 줄 셋 (trail.js)
+  out.push(...require('./trail').rows());
   return out;
 }
 
