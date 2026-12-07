@@ -5,7 +5,8 @@ class_name ExploreTiles
 ##   (왼쪽 위 1 + 오른쪽 위 2 + 왼쪽 아래 4 + 오른쪽 아래 8). 열 0~15 = 모양, 16~19 = 가득 찬 칸(15)의 변형. 줄 = 층 하나.
 ## - 막힌 지형: blocked.png (높이가 있는 이중 격자). 열 = 모양 + 16 x 변형(0~2). 윗면·앞면·테두리·그림자가 타일 안에 있다.
 ## - 칸 위 물체: objects.png (자리 = tiles.json rects, 아래 가운데 기준).
-## 그림 줄이 아직 없는 층(물, 붉은 강: 다음 단계 그림)은 문서 3장 색으로 같은 모양의 임시 그림을 여기서 만든다 [임시]
+## - 붉은 강: river.png (이중 격자 16종 x 흐름 그림 줄: 0~3 동서, 4~7 남북). 다리: bridge.png (칸마다 한 장).
+## 그림 줄이 아직 없는 층(숲 밖 호수)은 문서 3장 색으로 같은 모양의 임시 그림을 여기서 만든다 [임시]
 ## (임시 시트: 가로 16장, 세로 변형 줄).
 
 const TILE: int = 32
@@ -33,7 +34,7 @@ const LAYERS: Array = [
 	["paved", "edges.png", ["paved_hell", "paved_capital", "paved_capital"]],
 	["dune", "edges.png", "dune"],
 	["water", "edges.png", "water"],
-	["red_river", "edges.png", "red_river"],
+	["red_river", "river.png", "flow_east_0"],
 	["ruin", "blocked.png", "ruin"],
 	["wall_ruin", "blocked.png", "wall_ruin"],
 	["rock", "blocked.png", ["rock_hell", "rock_capital", "rock_forest"]],
@@ -56,7 +57,7 @@ const PLACEHOLDERS: Dictionary = {
 }
 const FOG_COLOR: Color = Color("12141c")
 
-## 층 x 지역마다 (자리 = 층 번호 x REGIONS + 지역): 그림, 줄 y, 종류 (20 = edges.png, 48 = blocked.png, 16 = 임시 그림), 변형 줄 수 (임시 그림).
+## 층 x 지역마다 (자리 = 층 번호 x REGIONS + 지역): 그림, 줄 y, 종류 (20 = edges.png, 48 = blocked.png, 17 = river.png 흐름 그림, 16 = 임시 그림), 변형 줄 수 (임시 그림).
 static var _textures: Array[Texture2D] = []
 static var _row_y: PackedInt32Array = PackedInt32Array()
 static var _kinds: PackedInt32Array = PackedInt32Array()
@@ -65,6 +66,10 @@ static var _ground_texture: Texture2D = null
 ## ground.png 줄 id → [줄 y, 변형 수]
 static var _ground_rows: Dictionary = {}
 static var _objects: Texture2D = null
+static var _bridge: Texture2D = null
+## river.png 흐름 그림 장 수와 초당 장 수.
+static var _river_frames: int = 1
+static var _river_fps: float = 6.0
 static var _object_rects: Dictionary = {}
 static var _fog: Texture2D = null
 
@@ -111,6 +116,8 @@ static func layer_rect(order: int, region: int, mask: int, h: int) -> Rect2:
 			return Rect2(column * TILE, _row_y[at], TILE, TILE)
 		48:
 			return Rect2((mask + 16 * (h % 3)) * TILE, _row_y[at], TILE, TILE)
+		17:
+			return Rect2(mask * TILE, _row_y[at], TILE, TILE)
 	return Rect2(mask * TILE, (h % maxi(_variants[at], 1)) * TILE, TILE, TILE)
 
 
@@ -121,6 +128,29 @@ static func ground_tile(id: String, fallback_order: int, h: int) -> Array:
 		var row: Array = _ground_rows[id]
 		return [_ground_texture, Rect2((h % int(row[1])) * TILE, int(row[0]), TILE, TILE)]
 	return [layer_texture(fallback_order, 1), layer_rect(fallback_order, 1, 15, h)]
+
+
+## 흐름 그림 층인지 (river.png: 그릴 때 흐름 방향과 장을 고른다).
+static func is_flow_layer(order: int) -> bool:
+	_load()
+	return _kinds[order * REGIONS + 1] == 17
+
+
+## 흐름 그림 장 수와 초당 장 수.
+static func river_frames() -> int:
+	_load()
+	return _river_frames
+
+
+static func river_fps() -> float:
+	_load()
+	return _river_fps
+
+
+## bridge.png (없으면 null). 줄 0 세로 다리, 줄 1 가로 다리, 열 = 끝 자리 x 4 + 너비 자리 (README).
+static func bridge_texture() -> Texture2D:
+	_load()
+	return _bridge
 
 
 ## objects.png의 그림 (없으면 null).
@@ -172,6 +202,11 @@ static func _load() -> void:
 		for id: String in rects:
 			var r: Array = rects[id]
 			_object_rects[id] = Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))
+	if sheets.has("river.png"):
+		_river_frames = int((info_by_sheet["river.png"] as Dictionary).get("frames", 1))
+		_river_fps = float((info_by_sheet["river.png"] as Dictionary).get("fps", 6))
+	if info_by_sheet.has("bridge.png") and ResourceLoader.exists(SHEET_DIR + "bridge.png"):
+		_bridge = load(SHEET_DIR + "bridge.png")
 	var placeholders: Dictionary = {}
 	for layer: Array in LAYERS:
 		var name: String = layer[0]
@@ -181,7 +216,7 @@ static func _load() -> void:
 			if sheets.has(sheet_name) and (rows[sheet_name] as Dictionary).has(id):
 				_textures.append(sheets[sheet_name])
 				_row_y.append(int(rows[sheet_name][id]) * TILE)
-				_kinds.append(48 if sheet_name == "blocked.png" else 20)
+				_kinds.append(48 if sheet_name == "blocked.png" else (17 if sheet_name == "river.png" else 20))
 				_variants.append(1)
 				continue
 			var key: String = id if PLACEHOLDERS.has(id) else (name if PLACEHOLDERS.has(name) else "")

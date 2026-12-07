@@ -179,6 +179,8 @@ var _art_rock: bool = false
 var _art_ruin: bool = false
 var _art_wall_ruin: bool = false
 var _art_magic: bool = false
+## 붉은 강 흐름 그림의 _tile_textures 번호 (없으면 -1).
+var _flow_texture: int = -1
 var _tile_textures: Array[Texture2D] = []
 ## 칸 묶음마다 그릴 땅 목록 [칸 땅, 경계 층] (_draw_surfaces).
 var _surface_chunks: Dictionary = {}
@@ -529,6 +531,8 @@ func _draw_surfaces(first: Vector2i, last: Vector2i) -> void:
 				_surface_chunks[chunk] = _build_surface_chunk(chunk)
 			chunks.append(_surface_chunks[chunk])
 	# 칸 땅을 모두 깐 뒤 경계 층을 얹는다 (묶음 경계에서 옆 묶음의 칸 땅이 경계 층을 덮지 않게).
+	# 붉은 강 흐름 그림의 지금 장 (README: 4장을 6장/초로 되풀이)
+	var flow_y: float = float(int(_time * ExploreTiles.river_fps()) % ExploreTiles.river_frames()) * 32.0
 	var low: Vector2 = Vector2(first - Vector2i.ONE) * float(_map.cell_size)
 	var high: Vector2 = Vector2(last + Vector2i(2, 2)) * float(_map.cell_size)
 	for part: int in 2:
@@ -543,6 +547,8 @@ func _draw_surfaces(first: Vector2i, last: Vector2i) -> void:
 				var texture_index: int = int(list[i + 2])
 				if texture_index < 0:
 					draw_rect(Rect2(x, y, 32, 32), FOREST_GRASS)
+				elif texture_index == _flow_texture:
+					draw_texture_rect_region(_tile_textures[texture_index], Rect2(x, y, 32, 32), Rect2(list[i + 3], list[i + 4] + flow_y, 32, 32))
 				else:
 					draw_texture_rect_region(_tile_textures[texture_index], Rect2(x, y, 32, 32), Rect2(list[i + 3], list[i + 4], 32, 32))
 
@@ -649,14 +655,35 @@ func _build_surface_chunk(chunk: Vector2i) -> Array:
 				if union & (1 << order):
 					var mask: int = 0
 					var region: int = -1
+					var first_k: int = -1
 					for k: int in 4:
 						if corner_bits[k] & (1 << order):
 							mask |= 1 << k
 							if region < 0:
 								region = corner[k]
+								first_k = k
+					var before: int = edges.size()
 					_append_edge(edges, order, maxi(region, 0), mask, h, at)
+					if ExploreTiles.is_flow_layer(order) and edges.size() > before:
+						# 흐름 방향: 강인 첫 칸의 왼쪽과 오른쪽이 모두 강이거나 위나 아래가 강이 아니면 동서, 아니면 남북 (README)
+						var flow_cell: Vector2i = Vector2i(vx + first_k % 2, vy + first_k / 2)
+						if not _flows_east(flow_cell):
+							edges[before + 4] += ExploreTiles.river_frames() * 32.0
+						_flow_texture = int(edges[before + 2])
 				order += 1
 	return [base, edges]
+
+
+## 붉은 강(다리 칸 포함)이 그 칸에서 동서로 흐르는지 (README "river.png").
+func _flows_east(cell: Vector2i) -> bool:
+	if _is_river(cell + Vector2i.LEFT) and _is_river(cell + Vector2i.RIGHT):
+		return true
+	return not (_is_river(cell + Vector2i.UP) and _is_river(cell + Vector2i.DOWN))
+
+
+func _is_river(cell: Vector2i) -> bool:
+	var terrain: int = _map.terrain_at(cell)
+	return terrain == ExploreMapData.Terrain.RED_RIVER or terrain == ExploreMapData.Terrain.BRIDGE
 
 
 ## 층 타일 하나. region은 그 층인 첫 칸의 지역 (README: 두 지역에 걸치면 첫 칸의 줄).
@@ -724,6 +751,8 @@ func _draw_cell_object(cell: Vector2i) -> void:
 	var h: int = _cell_hash(x, y)
 	match terrain:
 		ExploreMapData.Terrain.RED_RIVER, ExploreMapData.Terrain.LAKE:
+			if terrain == ExploreMapData.Terrain.RED_RIVER and _flow_texture >= 0:
+				return
 			var kinds: Array = [ExploreMapData.Terrain.RED_RIVER, ExploreMapData.Terrain.BRIDGE] if terrain == ExploreMapData.Terrain.RED_RIVER else [terrain]
 			if _same_around(cell, kinds):
 				var light: Color = COLOR_RED_RIVER_LIGHT if terrain == ExploreMapData.Terrain.RED_RIVER else COLOR_WATER_LIGHT
@@ -880,6 +909,18 @@ func _draw_bone(spot: Vector2) -> void:
 
 ## 다리: 강 방향에 맞춘 나무 널판 (오른쪽 아래로 그림자).
 func _draw_bridge(cell: Vector2i, p: Vector2) -> void:
+	var sheet: Texture2D = ExploreTiles.bridge_texture()
+	if sheet != null:
+		# 칸마다 한 장 (README "bridge.png"): 줄 = 방향, 열 = 끝 자리 x 4 + 너비 자리
+		var vertical: bool = _is_bridge_vertical(cell)
+		var along: Vector2i = Vector2i.DOWN if vertical else Vector2i.RIGHT
+		var across: Vector2i = Vector2i.RIGHT if vertical else Vector2i.DOWN
+		var end: int = 0 if not _is_bridge(cell - along) else (2 if not _is_bridge(cell + along) else 1)
+		var a: bool = _is_bridge(cell - across)
+		var b: bool = _is_bridge(cell + across)
+		var side: int = 1 if a and b else (2 if a else (0 if b else 3))
+		draw_texture_rect_region(sheet, Rect2(p, Vector2(32, 32)), Rect2((end * 4 + side) * 32, (0 if vertical else 1) * 32, 32, 32))
+		return
 	if _is_bridge_vertical(cell):
 		_draw_shadow(Rect2(p + Vector2(6, 2), Vector2(26, 30)))
 		draw_rect(Rect2(p + Vector2(3, 0), Vector2(26, 32)), COLOR_BRIDGE_DARK)
@@ -1082,11 +1123,22 @@ func _draw_sheet(region: Rect2i, foot: Vector2) -> void:
 	draw_texture_rect_region(FOREST_SHEET, Rect2(top_left, region.size), Rect2(region))
 
 
-## 다리가 세로(위아래로 건넘)인지: 위나 아래에 다리나 땅이 이어지면 세로다.
+## 다리가 세로(위아래로 건넘)인지: 같은 세로 줄로 이어진 다리 칸 중 하나라도 왼쪽이나 오른쪽이 강이면 세로다
+## (칸 하나로만 보면 강가의 다리 칸은 옆이 땅이라 가로로 잘못 골라진다. README "bridge.png").
 func _is_bridge_vertical(cell: Vector2i) -> bool:
-	var left: int = _map.terrain_at(cell + Vector2i.LEFT)
-	var right: int = _map.terrain_at(cell + Vector2i.RIGHT)
-	return left == ExploreMapData.Terrain.RED_RIVER or right == ExploreMapData.Terrain.RED_RIVER
+	for step: Vector2i in [Vector2i.UP, Vector2i.DOWN]:
+		var at: Vector2i = cell if step == Vector2i.UP else cell + step
+		while _is_bridge(at):
+			var left: int = _map.terrain_at(at + Vector2i.LEFT)
+			var right: int = _map.terrain_at(at + Vector2i.RIGHT)
+			if left == ExploreMapData.Terrain.RED_RIVER or right == ExploreMapData.Terrain.RED_RIVER:
+				return true
+			at += step
+	return false
+
+
+func _is_bridge(cell: Vector2i) -> bool:
+	return _map.terrain_at(cell) == ExploreMapData.Terrain.BRIDGE
 
 
 ## 숲 칸 (메르카나의 숲 밖): 나무 두세 그루, 칸마다 자리가 조금씩 다르다. 오른쪽 아래로 그림자 [임시] 도형.
