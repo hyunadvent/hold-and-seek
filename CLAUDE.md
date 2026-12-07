@@ -130,6 +130,9 @@ godot --headless --path . --quit-after 120
 - 접근 거리가 짧은 점은 몬스터가 내려오는 속도로 조정한다.
   몬스터 이동 속도와 유닛 크기는 `data/`에서 조정할 수 있게 한다.
 - 몬스터 크기는 종류마다 다르다.
+- 몬스터 그림 (사용자 요청: 튜토리얼 몬스터를 블러드 몬스터 그림으로): `MonsterData.sprite_frames`가 있으면 네모 대신 그 그림을 그린다 (`Monster._draw_defense_sprite`).
+  성벽 쪽으로 오므로 앞모습(`idle_front`, `walk_front`, `attack_front`)이고, 옆으로 더 많이 움직이면 그쪽 모습(_left/_right). 때리면 공격 동작을 한 번 한다.
+  발 기준점 `sprite_origin`, 크기 `sprite_scale`. 지금은 튜토리얼 몬스터(`tutorial_monster_a.tres`, 첫 디펜스와 보스전)만 블러드 몬스터 그림이다 ([임시] 크기 0.8).
 - 몬스터 이동 속도는 종류마다 다르며 4단계다: 매우 빠름, 빠름, 보통, 느림.
   매우 빠름은 24px/초, 보통은 그 50%(12px/초)다. 빠름과 느림의 값은 아직 정하지 않았다.
   단계별 속도는 `data/monsters/speed_table.tres`에서 고친다.

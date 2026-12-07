@@ -38,6 +38,12 @@ var forest_cover: bool = false
 var _in_forest: bool = false
 ## 보이는 정도 0~1, 음수는 아직 정하지 않음.
 var _forest_alpha: float = -1.0
+## 그림이 있는 몬스터의 동작 (디펜스만. _update_sprite_anim).
+var _sprite_time: float = 0.0
+var _sprite_attack_time: float = INF
+var _sprite_walking: bool = false
+var _sprite_dir: String = "_front"
+var _sprite_last_pos: Vector2 = Vector2.ZERO
 
 var _data: MonsterData
 var _move_speed: float = 0.0
@@ -139,6 +145,7 @@ func _process(delta: float) -> void:
 	if _data == null:
 		return
 	_update_forest_cover(delta)
+	_update_sprite_anim(delta)
 	_update_boss_skill(delta)
 	if _taunt_hero >= 0:
 		_taunt_age += delta
@@ -187,6 +194,7 @@ func _process(delta: float) -> void:
 	if _attack_timer >= _data.attack_interval:
 		_attack_timer -= _data.attack_interval
 		_lunge_left = LUNGE_TIME
+		_sprite_attack_time = 0.0
 		if _taunt_hero >= 0 and _data.can_attack_hero_on_wall():
 			attacked_hero.emit(_taunt_hero, _data.attack_damage)
 		else:
@@ -233,6 +241,7 @@ func _tick_ranged_attack(delta: float, target_hero: int) -> void:
 		return
 	_attack_timer -= _data.attack_interval
 	_lunge_left = LUNGE_TIME
+	_sprite_attack_time = 0.0
 	queue_redraw()
 	if target_hero < 0:
 		target_hero = _pick_ranged_target()
@@ -269,6 +278,7 @@ func _engage_field_hero(delta: float, hero_index: int) -> void:
 	if _attack_timer >= _data.attack_interval:
 		_attack_timer -= _data.attack_interval
 		_lunge_left = LUNGE_TIME
+		_sprite_attack_time = 0.0
 		attacked_hero.emit(hero_index, _data.attack_damage)
 		queue_redraw()
 	elif _lunge_left > 0.0:
@@ -336,6 +346,15 @@ func _draw() -> void:
 	@warning_ignore("integer_division")
 	var left: int = -size / 2
 	var top: int = -size + lunge
+	if _data.sprite_frames != null:
+		# 그림이 있는 몬스터 (그림 안에 발밑 그림자가 있다).
+		var fly: int = FLY_HEIGHT if _data.movement == MonsterData.Movement.FLYING else 0
+		_draw_defense_sprite(Vector2(0, lunge - fly))
+		top = _sprite_head_y(lunge - fly)
+		_draw_boss_hp(top)
+		if _taunt_hero >= 0:
+			TauntMark.draw(self, Vector2(0, top - 2), _taunt_age)
+		return
 	if _data.movement == MonsterData.Movement.FLYING:
 		# 비행 몬스터: 발밑에 그림자를 두고 몸을 띄워 그린다.
 		@warning_ignore("integer_division")
@@ -353,7 +372,69 @@ func _draw() -> void:
 		TauntMark.draw(self, Vector2(0, top - 2), _taunt_age)
 
 
+## 디펜스 몬스터 그림 (MonsterData.sprite_frames, 사용자 요청: 튜토리얼 몬스터를 블러드 몬스터 그림으로).
+## 몬스터는 성벽(아래) 쪽으로 오므로 앞모습(_front)을 쓰고, 옆으로 더 많이 움직이면(판을 따라 돌 때 등) 그쪽 모습(_left/_right).
+## 공격한 뒤 공격 동작을 한 번, 움직이면 걷기, 멈춰 있으면 서기. 방향 그림이 없으면 이름 없는 것(idle/walk/attack)을 쓴다.
+## 이름이 탐색 전투 몬스터(BattleMonster)의 것과 겹치지 않게 _sprite_를 붙였다.
+func _update_sprite_anim(delta: float) -> void:
+	if _data.sprite_frames == null:
+		return
+	_sprite_time += delta
+	_sprite_attack_time += delta
+	var step: Vector2 = position - _sprite_last_pos
+	_sprite_last_pos = position
+	_sprite_walking = step.length_squared() > 0.0001
+	if _sprite_walking:
+		if absf(step.x) > absf(step.y) * 1.5:
+			_sprite_dir = "_right" if step.x > 0.0 else "_left"
+		else:
+			_sprite_dir = "_front"
+	queue_redraw()
+
+
+func _sprite_anim_name(action: String) -> StringName:
+	var frames: SpriteFrames = _data.sprite_frames
+	var named: StringName = StringName(action + _sprite_dir)
+	if frames.has_animation(named):
+		return named
+	named = StringName(action + "_front")
+	return named if frames.has_animation(named) else StringName(action)
+
+
+func _draw_defense_sprite(feet: Vector2) -> void:
+	var frames: SpriteFrames = _data.sprite_frames
+	var anim: StringName = _sprite_anim_name("attack")
+	var time: float = _sprite_time
+	if frames.has_animation(anim) and _sprite_attack_time < frames.get_frame_count(anim) / frames.get_animation_speed(anim):
+		time = _sprite_attack_time
+	else:
+		anim = _sprite_anim_name("walk" if _sprite_walking else "idle")
+	if not frames.has_animation(anim):
+		return
+	var count: int = frames.get_frame_count(anim)
+	var index: int = int(floorf(time * frames.get_animation_speed(anim)))
+	index = posmod(index, count) if frames.get_animation_loop(anim) else mini(index, count - 1)
+	var texture: Texture2D = frames.get_frame_texture(anim, index)
+	if texture == null:
+		return
+	var s: float = _data.sprite_scale
+	draw_texture_rect(texture, Rect2((feet - _data.sprite_origin * s).round(), texture.get_size() * s), false)
+
+
+## 머리 꼭대기 높이 (도발 표식, 보스 체력 막대 자리): 앞모습 서기 첫 칸의 보이는 부분 맨 위 (몬스터 종류마다 한 번 잰다).
+static var _sprite_head_cache: Dictionary = {}
+func _sprite_head_y(feet_y: int) -> int:
+	if not _sprite_head_cache.has(_data):
+		var frames: SpriteFrames = _data.sprite_frames
+		var anim: StringName = &"idle_front" if frames.has_animation(&"idle_front") else &"idle"
+		var texture: Texture2D = frames.get_frame_texture(anim, 0) if frames.has_animation(anim) else null
+		var used_top: int = texture.get_image().get_used_rect().position.y if texture != null else int(_data.sprite_origin.y) - _data.size
+		_sprite_head_cache[_data] = (used_top - _data.sprite_origin.y) * _data.sprite_scale
+	return feet_y + int(_sprite_head_cache[_data])
+
+
 func _ready() -> void:
+	_sprite_last_pos = position
 	# 나온 첫 화면부터 숲에 가려지게 한다 (첫 _process보다 먼저 그려진다).
 	if _data != null:
 		_update_forest_cover(0.0)
@@ -438,6 +519,7 @@ func _attack_plank(delta: float, plank: ObstacleLayer.Plank) -> void:
 	if _attack_timer >= _data.attack_interval:
 		_attack_timer -= _data.attack_interval
 		_lunge_left = LUNGE_TIME
+		_sprite_attack_time = 0.0
 		_obstacles.damage_plank(plank, _data.attack_damage)
 		queue_redraw()
 	elif _lunge_left > 0.0:
