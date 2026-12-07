@@ -58,6 +58,8 @@ var _item_drops: ItemDropLayer
 var _monster_layer: Node2D
 ## 룰렛 표시와 스크롤 버튼 (게임 화면 밖 UI).
 var _roulette: RoulettePanel
+## 시험용 스크롤(`--scrolls=all`)을 이미 주었는지 (웨이브마다 또 주지 않게).
+var _test_scrolls_given: bool = false
 var _instant_bar: VBoxContainer
 var _instant_buttons: Array[Button] = []
 ## 영웅 배치 단계에서 자리를 고르면 뜨는 영웅 목록, 몬스터 정보와 장애물 고르기 창.
@@ -697,7 +699,18 @@ func _start_wave() -> void:
 	_obstacles.hide_ghost()
 	_caster.active = true
 	_squad.active = true
+	_give_test_scrolls()
 	_refresh_scroll_button()
+
+
+## 시험용: 실행할 때 `-- --scrolls=all`을 붙이면 룰렛 스크롤을 종류별로 하나씩 든 채로 웨이브를 시작한다.
+func _give_test_scrolls() -> void:
+	if _test_scrolls_given or config.roulette == null or not OS.get_cmdline_user_args().has("--scrolls=all"):
+		return
+	_test_scrolls_given = true
+	for scroll: SkillData in config.roulette.scrolls:
+		if _caster.get_scrolls().size() < _max_instant_items():
+			_caster.add_scroll(scroll)
 
 
 ## 몬스터 하나를 숲 위쪽에서 내보낸다.
@@ -907,10 +920,33 @@ func _build_roulette() -> void:
 		# 빈 칸(누를 수 없음)은 어두운 홈, 아이템이 든 칸은 테두리가 빛난다 (테마의 InstantSlot).
 		button.theme_type_variation = &"InstantSlot"
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(44, 28)
-		button.add_theme_font_size_override("font_size", 8)
+		button.custom_minimum_size = Vector2(44, 30)
+		# 아이콘은 위 가운데(16px 그대로), 이름은 그 아래 작은 글자 ("시간 되감기"도 잘리지 않게).
+		button.add_theme_font_size_override("font_size", 7)
+		button.add_theme_constant_override("h_separation", 0)
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.clip_text = true
+		if i == 0:
+			# 첫 칸의 단축키 Q는 왼쪽 위 모서리에.
+			var key: Label = Label.new()
+			key.text = "Q"
+			key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			key.position = Vector2(3.0, 0.0)
+			key.add_theme_font_size_override("font_size", 7)
+			key.add_theme_color_override("font_color", UiStyle.BRONZE_3)
+			button.add_child(key)
 		button.pressed.connect(_use_scroll.bind(i))
 		_instant_bar.add_child(button)
+		# 안쪽 여백만 줄인다 (테두리 그림은 그대로): 아이콘 16과 이름 한 줄이 30 높이에 들어간다.
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			var box: StyleBox = button.get_theme_stylebox(state).duplicate()
+			box.content_margin_top = 2.0
+			box.content_margin_bottom = 1.0
+			box.content_margin_left = 1.0
+			box.content_margin_right = 1.0
+			button.add_theme_stylebox_override(state, box)
 		_instant_buttons.append(button)
 	_instant_bar.hide()
 
@@ -967,8 +1003,7 @@ func _refresh_scroll_button() -> void:
 		var button: Button = _instant_buttons[i]
 		if i < scrolls.size():
 			var skill: SkillData = scrolls[i].skill
-			button.text = skill.display_name if i > 0 else "%s
-Q" % skill.display_name
+			button.text = skill.display_name
 			button.icon = skill.icon
 			button.disabled = false
 			button.tooltip_text = skill.description
