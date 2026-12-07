@@ -188,6 +188,10 @@ var _art_water: bool = false
 var _water_bit: int = 0
 ## 붉은 강 흐름 그림의 _tile_textures 번호 (없으면 -1).
 var _flow_texture: int = -1
+## 샛길 층 비트, 숲 샛길 그림(trail_forest)이 있는지, 모래 층 비트 (_build_layer_table).
+var _trail_bit: int = 0
+var _art_trail_forest: bool = false
+var _sand_bit: int = 0
 ## 더하기 섞기로 그리는 빛 ([그릴 자리, 그림 자리]). ExploreMap의 _draw가 모으고, 자식 _glow_layer가 그 위에 그린다.
 var _glows: Array[Array] = []
 var _glow_layer: Node2D = null
@@ -503,9 +507,23 @@ func _layer_bits(cell: Vector2i) -> int:
 		_build_layer_table()
 	if _map.is_water(cell):
 		return _water_bit
+	var terrain: int = _map.terrain_at(cell)
 	if _forest_handled(cell):
-		return 0
-	return _layer_table[_map.terrain_at(cell) * 2 + (1 if _display_region(cell) == 0 else 0)]
+		# 숲 샛길은 숲 풀밭 위에 trail_forest 줄로 (그림이 있을 때. 없으면 숲 코드가 그린다)
+		return _trail_bit if terrain == ExploreMapData.Terrain.TRAIL and _art_trail_forest else 0
+	var hell: bool = _display_region(cell) == 0
+	var bits: int = _layer_table[terrain * 2 + (1 if hell else 0)]
+	if hell and terrain == ExploreMapData.Terrain.TRAIL:
+		# 헬그림 샛길은 모래 층 위에 깐다 (붉은 땅이 드러나지 않게). 둘레 8칸 중 넷 이상이 붉은 땅(땅·불탄 땅)인 칸만 빼고.
+		var red: int = 0
+		for dy: int in range(-1, 2):
+			for dx: int in range(-1, 2):
+				var near: int = _map.terrain_at(cell + Vector2i(dx, dy))
+				if near == ExploreMapData.Terrain.GROUND or near == ExploreMapData.Terrain.SCORCHED:
+					red += 1
+		if red < 4:
+			bits |= _sand_bit
+	return bits
 
 
 ## 지형 → 층 비트 표 ([지형 x 2 + 헬그림이면 1]). README "고르는 규칙": 모래 언덕은 모래 위에 언덕 층, 마법 건물은 돌길 위에 선다.
@@ -538,6 +556,10 @@ func _build_layer_table() -> void:
 				bits |= 1 << order
 		_layer_table[terrain * 2] = bits
 		_layer_table[terrain * 2 + 1] = bits
+	var trail_order: int = ExploreTiles.order_of("trail")
+	_trail_bit = 1 << trail_order
+	_art_trail_forest = ExploreTiles.has_region_art(trail_order, REGION_FOREST)
+	_sand_bit = 1 << ExploreTiles.order_of("sand")
 	_art_rock = ExploreTiles.has_art(ExploreTiles.order_of("rock"))
 	_art_ruin = ExploreTiles.has_art(ExploreTiles.order_of("ruin"))
 	_art_wall_ruin = ExploreTiles.has_art(ExploreTiles.order_of("wall_ruin"))
@@ -741,9 +763,10 @@ func _ground_tile_for(cell: Vector2i, region: int, h: int) -> Array:
 
 
 ## 맵 에디터가 칸의 지형을 바꿨다: 그 칸에 닿는 꼭짓점 묶음을 다시 계산하게 한다.
+## 칸 둘레(샛길이 옆 칸 모래를 보므로 한 칸 더)의 묶음을 다시 계산하게 한다.
 func invalidate_cell(cell: Vector2i) -> void:
-	for dy: int in [-1, 0]:
-		for dx: int in [-1, 0]:
+	for dy: int in [-2, -1, 0, 1]:
+		for dx: int in [-2, -1, 0, 1]:
 			var v: Vector2i = cell + Vector2i(dx, dy)
 			_surface_chunks.erase(Vector2i(floori(v.x / float(SURFACE_CHUNK)), floori(v.y / float(SURFACE_CHUNK))))
 
@@ -1105,7 +1128,12 @@ func _draw_forest_ground(cell: Vector2i, rect: Rect2, terrain: int, h: int) -> v
 				draw_rect(Rect2(p + Vector2(dot % 22 + 5, (dot >> 5) % 22 + 5), Vector2(2, 1)), FOREST_DIRT_DARK)
 			_draw_round_corners(cell, p, "road", [road], ROAD_EDGE, ROAD_EDGE_COLORS, 10)
 		ExploreMapData.Terrain.TRAIL:
-			_draw_forest_trail(cell, rect, h)
+			if _layer_table.is_empty():
+				_build_layer_table()
+			if _art_trail_forest:
+				draw_rect(rect, FOREST_GRASS)
+			else:
+				_draw_forest_trail(cell, rect, h)
 		_:
 			# 풀밭. 숲 칸도 바닥은 같은 풀밭이고 나무(배경이 투명한 타일 그림)만 위에 얹는다:
 			# 바닥 색이 다르면 칸 경계가 1자로 드러나기 때문이다.

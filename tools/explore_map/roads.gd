@@ -430,11 +430,18 @@ func _tower(c: Vector2i) -> Vector2i:
 ## 숨은 빈터: 둘레를 나무로 가리고(수도에서는 마른 나무 숲을 두른다) 가운데를 비워 그 안에 무엇을 둔다. 걸어서 닿는 칸을 돌려준다.
 func _hidden_place(c: Vector2i, r: float, kind: String) -> Vector2i:
 	var salt: int = c.x * 7 + c.y
-	# 가리는 나무 고리
-	for n: Vector2i in blob_cells(c, r + 4.0, r + 3.5, salt + 1):
-		if [T.GROUND, T.SCORCHED, T.DEBRIS].has(at(n)) and fixed_block[n.y * w + n.x] == 0 and hash01(n.x, n.y, salt) < 0.85:
-			put(n, T.FOREST)
-	paint_blob(c, r, r * 0.85, T.GROUND, [T.FOREST, T.SCORCHED, T.DEBRIS, T.GROUND], salt + 2, 0.25)
+	if map.region_at(c) == 0:
+		# 헬그림: 땅을 칠하면 붉은 땅이 드러나므로 모래는 그대로 두고, 둘레 모래를 모래 언덕으로 높여 가린다 (죽은 나무 칸만 모래로 튼다).
+		for n: Vector2i in blob_cells(c, r + 3.5, r + 3.0, salt + 1):
+			if at(n) == T.SAND and Vector2(n - c).length() > r + 0.5 and fixed_block[n.y * w + n.x] == 0 and hash01(n.x, n.y, salt) < 0.75:
+				put(n, T.DUNE)
+		paint_blob(c, r, r * 0.85, T.SAND, [T.FOREST, T.DEBRIS, T.DUNE], salt + 2, 0.25)
+	else:
+		# 가리는 나무 고리
+		for n: Vector2i in blob_cells(c, r + 4.0, r + 3.5, salt + 1):
+			if [T.GROUND, T.SCORCHED, T.DEBRIS].has(at(n)) and fixed_block[n.y * w + n.x] == 0 and hash01(n.x, n.y, salt) < 0.85:
+				put(n, T.FOREST)
+		paint_blob(c, r, r * 0.85, T.GROUND, [T.FOREST, T.SCORCHED, T.DEBRIS, T.GROUND], salt + 2, 0.25)
 	match kind:
 		"shrine":
 			put(c, T.RUIN)

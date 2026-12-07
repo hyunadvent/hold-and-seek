@@ -32,7 +32,7 @@ const LAYERS: Array = [
 	["sand", "edges.png", "sand"],
 	["debris_ground", "edges.png", "debris_ground"],
 	["scorched", "edges.png", "scorched"],
-	["trail", "edges.png", ["trail_hell", "trail_capital", "trail_capital"]],
+	["trail", "edges.png", ["trail_hell", "trail_capital", "trail_forest"]],
 	["road", "edges.png", "road_capital"],
 	["paved", "edges.png", ["paved_hell", "paved_capital", "paved_capital"]],
 	["dune", "edges.png", "dune"],
@@ -109,6 +109,12 @@ static func has_layer(order: int) -> bool:
 static func has_art(order: int) -> bool:
 	_load()
 	return _kinds[order * REGIONS + 1] != 16 and _textures[order * REGIONS + 1] != null
+
+
+## 그 층의 그 지역 줄이 받은 그림인지.
+static func has_region_art(order: int, region: int) -> bool:
+	_load()
+	return _kinds[order * REGIONS + region] != 16 and _textures[order * REGIONS + region] != null
 
 
 static func layer_texture(order: int, region: int) -> Texture2D:
