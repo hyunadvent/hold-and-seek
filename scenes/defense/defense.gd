@@ -612,7 +612,7 @@ func _handle_move_input(event: InputEvent) -> void:
 		# 다른 영웅을 누르면 그 영웅으로 바꾸고, 같은 영웅을 누르면 취소한다.
 		_set_move_selected(-1 if hero == _move_selected else hero)
 		return
-	if _battlefield.is_hero_in_field(_move_selected) and point.y < Battlefield.WALL_TOP:
+	if _battlefield.is_hero_in_field(_move_selected) and point.y < FortressArt.wall_front_y(point.x):
 		_battlefield.order_hero_walk(_move_selected, point)
 	_set_move_selected(-1)
 

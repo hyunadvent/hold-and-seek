@@ -369,7 +369,7 @@ func _update_melee_chase() -> void:
 		var home_x: float = _battlefield().get_hero_x(i)
 		var target: Monster = null
 		for monster: Monster in _monsters:
-			if monster.position.y < Battlefield.WALL_TOP - 0.5:
+			if monster.position.y < monster.get_wall_stop_y() - 0.5:
 				continue
 			if target == null or absf(monster.position.x - home_x) < absf(target.position.x - home_x):
 				target = monster

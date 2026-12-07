@@ -216,10 +216,11 @@ func _process(delta: float) -> void:
 		_engage_field_hero(delta, field_hero)
 		return
 
-	if position.y < _stop_y:
+	if position.y < _wall_stop_y(position.x):
 		var goal: Vector2 = Vector2(NAN, NAN)
 		if _taunt_hero >= 0:
-			goal = Vector2(_squad.get_front_point(_taunt_hero).x, _stop_y - get_radius())
+			var front_x: float = _squad.get_front_point(_taunt_hero).x
+			goal = Vector2(front_x, _wall_stop_y(front_x) - get_radius())
 		_move(delta, goal)
 		return
 
@@ -229,7 +230,7 @@ func _process(delta: float) -> void:
 		var dx: float = _squad.get_front_point(_taunt_hero).x - position.x
 		var reach: float = HERO_HALF_WIDTH + get_radius()
 		if absf(dx) > reach:
-			position.x += signf(dx) * minf(_move_speed * delta, absf(dx) - reach)
+			_walk_along_wall(signf(dx) * minf(_move_speed * delta, absf(dx) - reach), _move_speed * delta)
 			return
 
 	_attack_timer += delta
@@ -265,10 +266,11 @@ func _update_ranged(delta: float, field_hero: int) -> void:
 		_tick_ranged_attack(delta, field_hero)
 		return
 	# 성벽 위 영웅까지 닿는 곳까지 와서 멈춘다 (성벽은 그보다 가까워서 함께 닿는다).
-	if position.y < _stop_y and HERO_LINE_Y - center.y > reach:
+	if position.y < _wall_stop_y(position.x) and HERO_LINE_Y - center.y > reach:
 		var goal: Vector2 = Vector2(NAN, NAN)
 		if _taunt_hero >= 0:
-			goal = Vector2(_squad.get_front_point(_taunt_hero).x, _stop_y - get_radius())
+			var front_x: float = _squad.get_front_point(_taunt_hero).x
+			goal = Vector2(front_x, _wall_stop_y(front_x) - get_radius())
 		_move(delta, goal)
 		return
 	_at_wall = true
@@ -369,8 +371,7 @@ func _move(delta: float, goal: Vector2) -> void:
 	if _data.movement != MonsterData.Movement.FLYING:
 		plank = _obstacles.find_blocking(center + heading * step, radius)
 	if plank == null:
-		position = center + heading * step + Vector2(0.0, radius)
-		position.y = minf(position.y, _stop_y)
+		position = _clamp_to_wall(center + heading * step + Vector2(0.0, radius))
 		_slide_direction = 0
 		return
 
@@ -399,8 +400,36 @@ func _move(delta: float, goal: Vector2) -> void:
 		# 화면 끝에 막히면 반대쪽으로 돌아간다.
 		_slide_direction = -_slide_direction
 		return
-	position = next_center + Vector2(0.0, radius)
-	position.y = minf(position.y, _stop_y)
+	position = _clamp_to_wall(next_center + Vector2(0.0, radius))
+
+
+## x에 섰을 때 발이 멈추는 성벽 앞면 y (보루 앞이면 보루 앞면, FortressArt.wall_front_y_span).
+## 몸 그림 너비로 재서, 보루 옆에 선 몬스터 그림이 보루 돌 위에 겹치지 않는다.
+func _wall_stop_y(x: float) -> float:
+	var half: float = maxf(get_radius(), _shadow_half_width())
+	return _stop_y + FortressArt.wall_front_y_span(x - half, x + half) - Battlefield.WALL_TOP
+
+
+## 움직인 뒤 자리를 성벽 앞면 위로 맞춘다. 보루 옆(보루 앞면보다 아래)에 있다가 보루 쪽으로 옆걸음하면
+## 보루 속으로 들어가지 않게 가로로는 멈추고 세로만 움직인다.
+func _clamp_to_wall(next: Vector2) -> Vector2:
+	var stop: float = _wall_stop_y(next.x)
+	if next.y <= stop:
+		return next
+	if position.y > stop + 0.5:
+		return Vector2(position.x, minf(next.y, _wall_stop_y(position.x)))
+	return Vector2(next.x, stop)
+
+
+## 성벽에 붙은 채 옆으로 dx만큼 간다. 앞에 보루가 있으면 먼저 보루 앞면까지 물러난 뒤 옆으로 간다.
+func _walk_along_wall(dx: float, step: float) -> void:
+	var next_stop: float = _wall_stop_y(position.x + dx)
+	if next_stop < position.y - 0.01:
+		position.y = maxf(next_stop, position.y - step)
+		return
+	position.x += dx
+	# 보루를 지나면 다시 성벽 앞면까지 내려간다.
+	position.y = minf(position.y + step, _wall_stop_y(position.x))
 
 
 func _draw() -> void:
@@ -667,8 +696,8 @@ func _slam_hit(radius: float) -> void:
 		var nearest: Vector2 = Vector2(clampf(feet.x, body.position.x, body.end.x), clampf(feet.y, body.position.y, body.end.y))
 		if feet.distance_to(nearest) <= radius:
 			attacked_hero.emit(i, _data.attack_damage)
-	# 몬스터가 성벽에 붙어 서는 곳(_stop_y)이 성벽 앞면이다.
-	if _stop_y - feet.y <= radius:
+	# 성벽 앞면 (보루가 반경 안에 걸치면 보루 앞면). 몬스터가 성벽에 붙어 서는 곳과 같다.
+	if _stop_y + FortressArt.wall_front_y_span(feet.x - radius, feet.x + radius) - Battlefield.WALL_TOP - feet.y <= radius:
 		attacked.emit(_data.attack_damage)
 	if _slam_plank != null:
 		_obstacles.damage_plank(_slam_plank, _data.attack_damage)
@@ -763,3 +792,8 @@ func _attack_plank(delta: float, plank: ObstacleLayer.Plank) -> void:
 ## 근접 몬스터는 성벽에 붙었을 때, 원거리 몬스터는 사거리에 들어와 멈춰서 성벽 쪽을 쏠 때.
 func is_attacking_wall() -> bool:
 	return _at_wall
+
+
+## 지금 자리에서 발이 멈추는 성벽 앞면 y (보루 앞이면 보루 앞면). 이 y에 닿아 있으면 성벽에 붙은 것이다.
+func get_wall_stop_y() -> float:
+	return _wall_stop_y(position.x)

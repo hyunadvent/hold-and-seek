@@ -50,6 +50,27 @@ const INNER_EXTRA: int = 22
 const COLOR_INNER_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.22)
 ## [임시] 횃불을 꽂는 흉벽 돌출부의 가로 위치 (영웅 자리 사이).
 const TORCH_X: Array[int] = [162, 274, 354, 466]
+## 북쪽 성벽에서 들판 쪽으로 튀어나온 보루 (사용자 요청: 몬스터 판정도 보루 모양을 따라간다). [임시] 크기와 자리.
+## 가운데 x는 횃불 돌출부 가운데(TORCH_X + 3, 횃불은 보루 앞 끝에 꽂는다). 사다리(52, 588)와 영웅 자리 칸(112~528, 104 간격)과는 겹치지 않는다.
+const BASTION_X: Array[int] = [165, 277, 357, 469]
+const BASTION_WIDTH: int = 40
+const BASTION_DEPTH: int = 14
+
+
+## x에서 성벽 앞면(들판 쪽 끝)의 y. 보루 앞이면 WALL_TOP - BASTION_DEPTH, 아니면 WALL_TOP.
+static func wall_front_y(x: float) -> float:
+	for cx: int in BASTION_X:
+		if absf(x - cx) <= BASTION_WIDTH * 0.5:
+			return Battlefield.WALL_TOP - BASTION_DEPTH
+	return Battlefield.WALL_TOP
+
+
+## x0~x1 너비의 몸이 닿는 성벽 앞면 중 가장 들판 쪽(가장 작은 y). 몸이 보루에 조금이라도 걸치면 보루 앞면이다.
+static func wall_front_y_span(x0: float, x1: float) -> float:
+	for cx: int in BASTION_X:
+		if x1 >= cx - BASTION_WIDTH * 0.5 and x0 <= cx + BASTION_WIDTH * 0.5:
+			return Battlefield.WALL_TOP - BASTION_DEPTH
+	return Battlefield.WALL_TOP
 ## 긴 육각형 성채 (사용자 요청: 직사각형이 어색하다, 긴 육각형처럼 실제 같은 모양으로). 디펜스 화면 좌표.
 ## 북쪽 성벽(WALL_TOP 248 ~ WALL_BOTTOM 304, 영웅이 서는 곳)은 곧고, 나머지는 비스듬한 성벽 여섯 토막이 꼭짓점 탑을 잇는다:
 ## 서북 탑 → 서쪽 탑 → 서남 탑 → 남쪽 성벽(가운데 성문) → 동남 탑 → 동쪽 탑 → 동북 탑. 깊이는 북쪽 성벽 위끝부터 탐색 맵 8칸쯤(남쪽 성벽 바깥 면 656).
@@ -328,6 +349,7 @@ static func _draw_north_wall(canvas: CanvasItem, time: float, ruined: bool) -> v
 	for x: int in range(0, width, SHEET_INNER.size.x):
 		var inner: Rect2i = _pick(SHEET_INNER, SHEET_INNER_RUINED, ruined, x, inner_top, 43)
 		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, inner_top), inner.size), inner)
+	_draw_bastions(canvas, ruined, top, walk_top)
 	# 안쪽 벽 아래 (사용자 요청: 통로 바로 밑에 안뜰이 보여 벽이 얇아 보였다): 벽돌 면을 INNER_EXTRA px 더 내려
 	# 벽 높이가 보이게 한다. 벽돌이 엇갈리게 반 장 비켜 놓고, 아래에 안뜰로 지는 그림자를 둔다.
 	var extra_top: int = inner_top + SHEET_INNER.size.y
@@ -347,7 +369,8 @@ static func _draw_north_wall(canvas: CanvasItem, time: float, ruined: bool) -> v
 	for i: int in TORCH_X.size():
 		# 불꽃 두 장을 번갈아 (횃불마다 조금씩 어긋나게)
 		var frame: Rect2i = SHEET_TORCH[int(time * 5.0 + i * 0.7) % 2]
-		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(TORCH_X[i], top - 6), frame.size), frame)
+		# 횃불은 보루 앞 끝 흉벽에 꽂는다.
+		canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(TORCH_X[i], torch_top_y(i)), frame.size), frame)
 
 
 ## 사다리: 위에서 보면 성벽 위로 나온 꼭지 둘만 둥글게 보인다 (사용자 요청). (x, y)는 두 꼭지의 가운데.
@@ -360,3 +383,37 @@ static func draw_ladder_tips(canvas: CanvasItem, x: float, y: float, highlight: 
 		canvas.draw_circle(tip, 2.5, COLOR_LADDER_OUTLINE)
 		canvas.draw_circle(tip, 1.5, COLOR_LADDER_WOOD)
 		canvas.draw_rect(Rect2(tip + Vector2(-1, -1), Vector2(1, 1)), COLOR_LADDER_LIGHT)
+
+
+## 횃불 그림의 위끝 y (보루 앞 끝 흉벽에 꽂는다). BattleAtmosphere의 빛 번짐·불씨도 이 높이를 따른다.
+static func torch_top_y(i: int) -> float:
+	return wall_front_y(TORCH_X[i] + 3) - 6
+
+
+## [임시] 보루: 그림이 오기 전까지 성벽 타일(흉벽, 판석 통로)로 그린다. 앞 끝은 흉벽, 그 뒤 바닥은 통로 판석,
+## 양옆은 흉벽 조각을 세로로 늘인 벽이다. 원래 흉벽 자리(WALL_TOP ~ 통로)는 보루 바닥으로 덮인다.
+static func _draw_bastions(canvas: CanvasItem, ruined: bool, top: int, walk_top: int) -> void:
+	@warning_ignore("integer_division")
+	var half: int = BASTION_WIDTH / 2
+	var front: int = top - BASTION_DEPTH
+	var floor_top: int = front + PARAPET_HEIGHT
+	const SIDE: int = 4
+	for cx: int in BASTION_X:
+		var left: int = cx - half
+		var right: int = cx + half
+		# 바닥 (통로 판석, 위쪽 줄부터 필요한 만큼)
+		for x: int in range(left, right, SHEET_WALKWAY.size.x):
+			var walkway: Rect2i = _pick(SHEET_WALKWAY, SHEET_WALKWAY_RUINED, ruined, x, floor_top, 45)
+			var part: Rect2i = Rect2i(walkway.position, Vector2i(mini(walkway.size.x, right - x), walk_top - floor_top))
+			canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, floor_top), part.size), part)
+		# 앞 끝 흉벽
+		for x: int in range(left, right, SHEET_PARAPET.size.x):
+			var parapet: Rect2i = _pick(SHEET_PARAPET, SHEET_PARAPET_RUINED, ruined, x, front, 46)
+			var part: Rect2i = Rect2i(parapet.position, Vector2i(mini(parapet.size.x, right - x), parapet.size.y))
+			canvas.draw_texture_rect_region(SHEET, Rect2(Vector2(x, front), part.size), part)
+		# 양옆 벽 (흉벽 조각 왼쪽 SIDE px를 세로로 늘인다)
+		var side: Rect2i = Rect2i(SHEET_PARAPET.position, Vector2i(SIDE, SHEET_PARAPET.size.y))
+		for x: int in [left, right - SIDE]:
+			canvas.draw_texture_rect_region(SHEET, Rect2(x, floor_top, SIDE, walk_top - floor_top), side)
+		canvas.draw_rect(Rect2(left - 1, front, 1, walk_top - front), COLOR_LADDER_OUTLINE)
+		canvas.draw_rect(Rect2(right, front, 1, walk_top - front), COLOR_LADDER_OUTLINE)

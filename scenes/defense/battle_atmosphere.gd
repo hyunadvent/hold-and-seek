@@ -52,7 +52,7 @@ func _ready() -> void:
 
 
 static func torch_point(t: int) -> Vector2:
-	return Vector2(FortressArt.TORCH_X[t] + 3, Battlefield.WALL_TOP - 4)
+	return Vector2(FortressArt.TORCH_X[t] + 3, FortressArt.torch_top_y(t) + 2)
 
 
 func _spawn_ember(t: int, age: float = 0.0) -> void:
@@ -127,7 +127,7 @@ func _draw_glow() -> void:
 	for t: int in FortressArt.TORCH_X.size():
 		# 깜빡임 [임시]: 알파를 0.7~1.0 사이로 흔든다.
 		var flicker: float = 0.85 + 0.15 * sin(_time * 9.0 + t * 1.7) * sin(_time * 5.3 + t)
-		var flame: Vector2 = Vector2(FortressArt.TORCH_X[t] + 2, Battlefield.WALL_TOP - 6 + 1)
+		var flame: Vector2 = Vector2(FortressArt.TORCH_X[t] + 2, FortressArt.torch_top_y(t) + 1)
 		_glow.draw_texture_rect_region(FortressArt.SHEET, Rect2(flame - GLOW_ANCHOR, GLOW_RECT.size), GLOW_RECT, Color(1, 1, 1, flicker))
 		# 그림 바깥으로 아주 옅게 번지는 둥근 빛 (더하기 섞기).
 		_glow.draw_circle(flame, GLOW_RADIUS * flicker, Color(GLOW_COLOR, GLOW_COLOR.a * 0.4))

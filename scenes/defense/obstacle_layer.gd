@@ -196,7 +196,7 @@ func _can_place(plank: Plank) -> bool:
 			return false
 		if point.y < Battlefield.FIELD_TOP + pad:
 			return false
-		if point.y > Battlefield.WALL_TOP - Battlefield.TILE - pad:
+		if point.y > FortressArt.wall_front_y_span(point.x - pad, point.x + pad) - Battlefield.TILE - pad:
 			return false
 	for other: Plank in planks:
 		if _distance_between(plank, other) < thickness:

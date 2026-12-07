@@ -160,13 +160,14 @@ static func _bake() -> Image:
 		for i: int in int(DECAL_COUNTS[name]):
 			var p: Vector2 = Vector2(rng.randf_range(6, width - 6), rng.randf_range(FortressArt.forest_edge_y(320) - TOP, height - 6))
 			_decal(image, decals, name, p, rng.randf() < 0.5)
-	# 5. 성벽 앞 그늘.
-	for y: int in height:
-		var shade: float = clampf((y + TOP - (Battlefield.WALL_TOP - SHADE_HEIGHT)) / SHADE_HEIGHT, 0.0, 1.0)
-		shade = shade * shade * SHADE_MAX
-		if shade <= 0.0:
-			continue
-		for x: int in width:
+	# 5. 성벽 앞 그늘: 성벽 앞면(보루 앞이면 보루 앞면, FortressArt.wall_front_y)에서 위로 SHADE_HEIGHT.
+	for x: int in width:
+		var front: float = FortressArt.wall_front_y(x + 0.5)
+		for y: int in height:
+			var shade: float = clampf((y + TOP - (front - SHADE_HEIGHT)) / SHADE_HEIGHT, 0.0, 1.0)
+			shade = shade * shade * SHADE_MAX
+			if shade <= 0.0:
+				continue
 			image.set_pixel(x, y, image.get_pixel(x, y).lerp(SHADE_COLOR, shade))
 	return image
 

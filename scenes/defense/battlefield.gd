@@ -28,6 +28,8 @@ const WALL_FEET_Y: float = WALL_BOTTOM - 12
 const FIELD_FEET_Y: float = WALL_TOP - 2
 ## 전장에서 영웅이 걸어갈 수 있는 가장 위쪽 발 높이.
 const FIELD_FEET_MIN_Y: float = FIELD_TOP + 16
+## 전장 영웅이 보루 앞을 지날 때 재는 몸 반 너비 (보루 돌 위에 서지 않게). [임시]
+const FIELD_HERO_HALF_WIDTH: float = 8.0
 ## 사다리: 성벽 양쪽 끝(모서리 탑 바로 안쪽). 성벽 앞 전장에서 성벽 위 통로까지 걸쳐 있다.
 ## (처음 14, 626이었는데 사각형 성채의 모서리 탑 자리를 비우려고 안쪽으로 옮겼다. 탐색 맵에서 사다리 칸은 그대로다.)
 const LADDER_X: Array[float] = [52.0, 588.0]
@@ -168,7 +170,7 @@ func _update_shake(delta: float) -> void:
 
 
 func add_blood(feet: Vector2, count: int = 1) -> void:
-	if feet.y >= WALL_TOP - 2 or FortressArt.is_in_forest(feet):
+	if feet.y >= FortressArt.wall_front_y(feet.x) - 2 or FortressArt.is_in_forest(feet):
 		return
 	for k: int in count:
 		var offset: Vector2 = Vector2.ZERO if k == 0 else Vector2(randf_range(-12.0, 12.0), randf_range(-4.0, 4.0))
@@ -190,7 +192,7 @@ func add_blood(feet: Vector2, count: int = 1) -> void:
 
 
 func add_stuck_arrow(point: Vector2, direction: Vector2) -> void:
-	if point.y < FIELD_TOP or point.y >= WALL_TOP - 2 or FortressArt.is_in_forest(point):
+	if point.y < FIELD_TOP or point.y >= FortressArt.wall_front_y(point.x) - 2 or FortressArt.is_in_forest(point):
 		return
 	if _arrow_pos.size() >= ARROW_MAX:
 		_arrow_pos.pop_front()
@@ -397,6 +399,22 @@ func order_hero_ladder(i: int, k: int) -> bool:
 	return true
 
 
+## x에 선 전장 영웅의 가장 아래 발 높이: 성벽 바로 앞, 보루 앞이면 보루 앞면 바로 앞 (FortressArt.wall_front_y_span).
+static func field_feet_max_y(x: float) -> float:
+	return FortressArt.wall_front_y_span(x - FIELD_HERO_HALF_WIDTH, x + FIELD_HERO_HALF_WIDTH) - 2.0
+
+
+## 전장 영웅이 next로 걸어갈 때 보루 속으로 들어가지 않게 맞춘다 (보루 옆에서 보루 쪽으로 가면 먼저 위로 비켜 간다).
+func _clamp_field_feet(i: int, next: Vector2) -> Vector2:
+	var max_y: float = field_feet_max_y(next.x)
+	if next.y <= max_y:
+		return next
+	var prev: Vector2 = _hero_pos[i]
+	if prev.y > max_y + 0.5:
+		return Vector2(prev.x, maxf(max_y, prev.y - absf(next.x - prev.x) - absf(next.y - prev.y)))
+	return Vector2(next.x, max_y)
+
+
 ## 전장에 내려가 있는 영웅을 그 위치로 걸어가게 한다. 받았으면 true.
 func order_hero_walk(i: int, point: Vector2) -> bool:
 	if not _hero_alive[i] or not is_hero_in_field(i):
@@ -404,7 +422,7 @@ func order_hero_walk(i: int, point: Vector2) -> bool:
 	_hero_mode[i] = HeroMode.FIELD
 	_hero_field_goal[i] = Vector2(
 		clampf(point.x, HERO_EDGE_MARGIN, SCREEN_WIDTH - HERO_EDGE_MARGIN),
-		clampf(point.y, FIELD_FEET_MIN_Y, FIELD_FEET_Y))
+		clampf(point.y, FIELD_FEET_MIN_Y, field_feet_max_y(point.x)))
 	return true
 
 
@@ -450,7 +468,7 @@ func _process(delta: float) -> void:
 				_update_climb(i, delta, true)
 			HeroMode.FIELD:
 				if not is_nan(_hero_field_goal[i].x):
-					_hero_pos[i] = _hero_pos[i].move_toward(_hero_field_goal[i], _run_speed * delta)
+					_hero_pos[i] = _clamp_field_feet(i, _hero_pos[i].move_toward(_hero_field_goal[i], _run_speed * delta))
 					if _hero_pos[i].is_equal_approx(_hero_field_goal[i]):
 						_hero_field_goal[i] = Vector2(NAN, NAN)
 			HeroMode.FIELD_TO_LADDER:
