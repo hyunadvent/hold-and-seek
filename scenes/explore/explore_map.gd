@@ -183,6 +183,9 @@ var _art_rock: bool = false
 var _art_ruin: bool = false
 var _art_wall_ruin: bool = false
 var _art_magic: bool = false
+var _art_water: bool = false
+## 칸 범위 강 칸의 층 비트 (물 층 그림이 없으면 0: 예전처럼 _draw_water).
+var _water_bit: int = 0
 ## 붉은 강 흐름 그림의 _tile_textures 번호 (없으면 -1).
 var _flow_texture: int = -1
 ## 더하기 섞기로 그리는 빛 ([그릴 자리, 그림 자리]). ExploreMap의 _draw가 모으고, 자식 _glow_layer가 그 위에 그린다.
@@ -398,6 +401,8 @@ func _trail_at(time: float) -> Vector2:
 func _draw() -> void:
 	if _map == null:
 		return
+	if _layer_table.is_empty():
+		_build_layer_table()
 	# 칠하는 층 (docs/art/explore_map.md 4장): ① 칸 바닥(맨 아래 숲 풀밭, 메르카나의 숲 칸은 숲 그림) →
 	# ② 이중 격자 땅(수도 → 헬그림 땅, 그 위에 지형 땅: ExploreTiles.SURFACES 순서) → ③ 숲 호숫가 →
 	# ④ 성채 → ⑤ 칸 물체(나무, 바위, 건물 …. 위 줄부터 그려 아래 줄이 앞) → 맵 물건 → ⑥ 안개(번지는 가장자리).
@@ -415,7 +420,9 @@ func _draw() -> void:
 				continue
 			var rect: Rect2 = Rect2(Vector2(cell * size), Vector2(size, size))
 			if _map.is_water(cell):
-				_draw_water(rect, x, y)
+				# 칸 범위 강: 물 층 그림이 있으면 이중 격자 땅(_draw_surfaces)이 그린다
+				if not _art_water:
+					_draw_water(rect, x, y)
 				continue
 			# 메르카나의 숲 칸은 숲 그림으로 칠한다 (다른 칸 땅은 _draw_surfaces).
 			if _forest_handled(cell):
@@ -492,10 +499,12 @@ func _forest_handled(cell: Vector2i) -> bool:
 
 ## 칸이 깔리는 지형 층들 (ExploreTiles.LAYERS 순서 번호의 비트. 지역 땅 층은 빼고, 숲 그림 칸·칸 범위 강은 0).
 func _layer_bits(cell: Vector2i) -> int:
-	if _forest_handled(cell) or _map.is_water(cell):
-		return 0
 	if _layer_table.is_empty():
 		_build_layer_table()
+	if _map.is_water(cell):
+		return _water_bit
+	if _forest_handled(cell):
+		return 0
 	return _layer_table[_map.terrain_at(cell) * 2 + (1 if _display_region(cell) == 0 else 0)]
 
 
@@ -532,6 +541,10 @@ func _build_layer_table() -> void:
 	_art_ruin = ExploreTiles.has_art(ExploreTiles.order_of("ruin"))
 	_art_wall_ruin = ExploreTiles.has_art(ExploreTiles.order_of("wall_ruin"))
 	_art_magic = ExploreTiles.has_art(ExploreTiles.order_of("magic"))
+	# 칸 범위 강(맵 데이터 water)도 물 층으로 그린다 (그림이 있을 때)
+	var water_order: int = ExploreTiles.order_of("water")
+	_art_water = ExploreTiles.has_art(water_order)
+	_water_bit = (1 << water_order) if _art_water else 0
 
 
 ## 땅 그리기 (docs/art/explore_map.md 4장, assets/tiles/explore/README.md "그리는 순서"):
@@ -599,7 +612,7 @@ func _build_surface_chunk(chunk: Vector2i) -> Array:
 			var cell: Vector2i = start + Vector2i(i, j)
 			var clamped: Vector2i = Vector2i(clampi(cell.x, 0, _map.width - 1), clampi(cell.y, 0, _map.height - 1))
 			var index: int = j * span + i
-			if _map.is_water(clamped) or _forest_handled(clamped):
+			if (_map.is_water(clamped) and not _art_water) or _forest_handled(clamped):
 				regions[index] = -1
 			else:
 				regions[index] = _display_region(clamped)
