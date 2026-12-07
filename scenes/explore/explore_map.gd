@@ -186,6 +186,9 @@ var _person_alpha: float = 1.0
 var _leaving: Array[Array] = []
 ## 연출 중에는 카메라가 일행 대신 이 곳을 본다 (NAN이면 일행).
 var _camera_focus: Vector2 = Vector2(NAN, NAN)
+## 맵 에디터(scenes/tools/map_editor.gd)에서 그릴 때: 안개 없이 모든 칸과 맵 물건을 그리고, 일행·옆 칸 테두리는 그리지 않으며,
+## 카메라는 에디터가 움직인다.
+var editor_mode: bool = false
 ## 일행 한 명씩 지난 화면의 발 위치와 걷는 중인지 (스프라이트를 걷는 그림으로 그린다).
 var _walker_prev: Array[Vector2] = []
 var _walker_walking: Array[bool] = []
@@ -317,8 +320,14 @@ func _process(delta: float) -> void:
 	for leaving: Array in _leaving:
 		leaving[3] = float(leaving[3]) - delta
 	_leaving = _leaving.filter(func(leaving: Array) -> bool: return float(leaving[3]) > 0.0)
-	_camera.position = (_hero_feet + _view_offset if is_nan(_camera_focus.x) else _camera_focus).round()
+	if not editor_mode:
+		_camera.position = (_hero_feet + _view_offset if is_nan(_camera_focus.x) else _camera_focus).round()
 	queue_redraw()
+
+
+## 그 칸이 보이는지 (맵 에디터에서는 모든 칸이 보인다).
+func _revealed(cell: Vector2i) -> bool:
+	return editor_mode or GameState.is_revealed(cell)
 
 
 ## 뒤의 영웅들이 설 곳: 주인공이 FOLLOW_DELAY x (순서)초 전에 있던 곳에서, 바라보는 방향의 반대쪽으로
@@ -371,7 +380,7 @@ func _draw() -> void:
 	for y: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
 			var cell: Vector2i = Vector2i(x, y)
-			if not _map.has_cell(cell) or not GameState.is_revealed(cell):
+			if not _map.has_cell(cell) or not _revealed(cell):
 				continue
 			var rect: Rect2 = Rect2(Vector2(cell * size), Vector2(size, size))
 			if _map.is_water(cell):
@@ -393,25 +402,27 @@ func _draw() -> void:
 	for y: int in range(first.y, last.y + 2):
 		for x: int in range(first.x - 1, last.x + 2):
 			var cell: Vector2i = Vector2i(x, y)
-			if _map.has_cell(cell) and GameState.is_revealed(cell) and _map.region_at(cell) == REGION_FOREST 					and not _in_rects(place_rects, cell_center(cell)):
+			if _map.has_cell(cell) and _revealed(cell) and _map.region_at(cell) == REGION_FOREST 					and not _in_rects(place_rects, cell_center(cell)):
 				_draw_forest_props(cell)
 	_draw_dropoff_marks()
 	# 디펜스에서 몬스터가 떨어뜨린 아이템 (밝혀진 칸에만 보인다).
-	for cell: Vector2i in GameState.run.dropped_cells:
-		if GameState.is_revealed(cell):
+	for cell: Vector2i in ([] if editor_mode else GameState.run.dropped_cells):
+		if _revealed(cell):
 			ItemDropLayer.draw_item_bag(self, cell_center(cell) + Vector2(0, 7), _time, 1.6)
 	for entity: ExploreEntity in _map.entities:
-		if GameState.entity_at(entity.cell) != entity:
+		if not editor_mode and GameState.entity_at(entity.cell) != entity:
 			continue  # 합류해서 사라진 영웅
 		_draw_entity(entity)
 	# 안개는 맨 위에 덮는다 (디펜스 장소도 밝혀진 칸만 보인다).
 	for y: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
 			var cell: Vector2i = Vector2i(x, y)
-			if _map.has_cell(cell) and not GameState.is_revealed(cell):
+			if _map.has_cell(cell) and not _revealed(cell):
 				var rect: Rect2 = Rect2(Vector2(cell * size), Vector2(size, size))
 				draw_rect(rect, COLOR_FOG)
 				draw_rect(rect.grow(-size * 0.35), COLOR_FOG_EDGE)
+	if editor_mode:
+		return
 	if is_nan(_camera_focus.x) and show_steps:
 		_draw_steps()
 	_draw_party()
@@ -633,7 +644,7 @@ func _draw_lake_shores(first: Vector2i, last: Vector2i) -> void:
 	for y: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
 			var cell: Vector2i = Vector2i(x, y)
-			if not _is_forest_lake(cell) or not GameState.is_revealed(cell):
+			if not _is_forest_lake(cell) or not _revealed(cell):
 				continue
 			var open: bool = true
 			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -977,7 +988,7 @@ func _draw_steps() -> void:
 		if GameState.entity_toward(direction) != null:
 			# 영웅·NPC 칸은 테두리 대신 머리 위 말풍선 표시로 보인다.
 			continue
-		if _map.is_blocked(cell) and GameState.is_revealed(cell):
+		if _map.is_blocked(cell) and _revealed(cell):
 			continue  # 강·바위 등은 보이는 그대로 막혀 있다
 		var color: Color = COLOR_STEP_FREE
 		if not GameState.can_enter(cell):
@@ -1105,7 +1116,7 @@ func _draw_dropoff_marks() -> void:
 	var dropoffs: Array[Vector2i] = _map.retreat_dropoffs
 	for i: int in dropoffs.size():
 		var cell: Vector2i = dropoffs[i]
-		if not GameState.is_revealed(cell):
+		if not _revealed(cell):
 			continue
 		var center: Vector2 = cell_center(cell)
 		match i:

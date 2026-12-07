@@ -229,7 +229,14 @@ func _load_terrain() -> void:
 	_terrain.fill(Terrain.GROUND)
 	if terrain_image == null:
 		return
-	var image: Image = terrain_image.get_image()
+	# 맵 에디터가 저장한 PNG를 다시 가져오기(import) 전에도 바로 쓰도록, 원본 PNG가 있으면 그것을 읽는다 (내보낸 게임에는 없어 그림을 쓴다).
+	var image: Image = null
+	if FileAccess.file_exists(terrain_image.resource_path):
+		image = Image.new()
+		if image.load_png_from_buffer(FileAccess.get_file_as_bytes(terrain_image.resource_path)) != OK:
+			image = null
+	if image == null:
+		image = terrain_image.get_image()
 	if image == null or image.get_width() != width or image.get_height() != height:
 		push_error("지형 그림 크기가 맵(%dx%d)과 다릅니다" % [width, height])
 		return
@@ -240,6 +247,23 @@ func _load_terrain() -> void:
 		for x: int in width:
 			var key: int = image.get_pixel(x, y).to_rgba32() | 0xff
 			_terrain[y * width + x] = codes.get(key, Terrain.GROUND)
+
+
+## 칸의 지형을 바꾼다 (맵 에디터). 바꾸기 전 지형을 돌려준다.
+func set_terrain(cell: Vector2i, terrain: int) -> int:
+	var old: int = terrain_at(cell)
+	if has_cell(cell) and _terrain.size() == width * height:
+		_terrain[cell_index(cell)] = terrain
+	return old
+
+
+## 지금 지형으로 지형 그림(한 칸 = 1px, TERRAIN_COLORS)을 만든다 (맵 에디터가 저장한다).
+func terrain_to_image() -> Image:
+	var image: Image = Image.create(width, height, false, Image.FORMAT_RGBA8)
+	for y: int in height:
+		for x: int in width:
+			image.set_pixel(x, y, TERRAIN_COLORS[terrain_at(Vector2i(x, y))])
+	return image
 
 
 ## 후퇴 길의 칸들 (첫 점 다음 칸부터 마지막 점까지 한 칸씩).

@@ -88,6 +88,7 @@
 scenes/defense/      디펜스 씬
 scenes/explore/      탐색 씬 (나중에)
 scenes/ui/           HUD, 스킬바, 팝업
+scenes/tools/        개발용 도구 씬 (맵 에디터)
 scripts/             씬에 붙지 않는 공용 스크립트
 scripts/autoload/    전역 싱글턴 (GameState 등)
 data/                영웅, 몬스터, 스킬, 아이템 수치
@@ -413,11 +414,24 @@ godot --headless --path . --quit-after 120
     동굴과 마법 건물은 아직 그림뿐이고 들어갈 수 없다 ([임시]: 들어가는 기능은 나중에 정한다).
     이어진 무너진 건물·마법 건물 칸은 한 채로 보이게 바깥 둘레에만 벽을 그린다.
   - 지형 편집: 지형은 `data/explore/prologue_terrain.png` (맵과 같은 220x450px, 한 칸 = 1px)의 색으로 정한다.
-    색표는 `ExploreMapData.TERRAIN_COLORS` (정확히 그 색이어야 한다. 없는 색은 땅). 그림판 같은 도구로 칸을 칠해 고친다.
-    처음 그림은 `node tools/explore_map/build.js [미리보기 파일]`이 만든다 (다시 돌리면 손으로 고친 것을 덮어쓴다).
+    색표는 `ExploreMapData.TERRAIN_COLORS` (정확히 그 색이어야 한다. 없는 색은 땅). 맵 에디터(아래)나 그림판 같은 도구로 칸을 칠해 고친다.
+    처음 그림은 `node tools/explore_map/build.js [미리보기 파일]`이 만든다 (다시 돌리면 맵 에디터나 손으로 고친 것을 덮어쓴다).
     이 도구는 맵 데이터의 위치(영웅, 근원지, 팻말, 숨은 무리, 아이템, 성채, 후퇴 길) 둘레를 지나갈 수 있게 비우고,
     최후의 성채에서 걸어서 닿지 않는 빈 곳은 바위로 메운다. 붉은 강이 끊겨 다리 없이 헬그림에 갈 수 있으면 멈춘다.
     미리보기 파일을 주면 전체 맵을 3배로 그린 그림을 만든다.
+  - 맵 에디터 (사용자 요청, 1차): `godot --path . res://scenes/tools/map_editor.tscn` (`scenes/tools/map_editor.gd`). 탐색 맵 그림(ExploreMap의 `editor_mode`:
+    안개 없이 모든 칸과 맵 물건을 그리고 일행은 그리지 않는다) 위에 겹쳐 보기(`map_editor_overlay.gd`)를 얹는다.
+    - 칠하기(P): 왼쪽 판에서 지형과 붓 크기(1, 3, 5, 9칸)를 고르고 왼쪽 버튼으로 칠한다. 끌면 이어서 칠한다.
+    - 옮기기(M): 맵 물건을 끌어 옮긴다. 영웅·근원지·팻말, 숨은 무리 범위, 놓인 아이템, 후퇴 길 점, 영웅이 사라지는 칸,
+      튜토리얼 시작 칸, 성벽으로 가는 길·후퇴 길에 멈추는 칸, 첫 성채 뒤쪽 사다리 아래 칸. 성채 자리(`first_wall`, `last_wall`)는 1차에서 옮기지 않는다.
+    - 겹쳐 보기: 막힌 칸(빨강), 지역 경계, 칸 격자(10칸마다 진하게), 맵 물건·후퇴 길 표시. 아래 줄에 가리킨 칸, 지형, 지역, 물건.
+    - 휠 확대, 오른쪽(가운데) 끌기·방향키·WASD 이동, Ctrl+Z 되돌리기, Ctrl+S 저장, Esc 고르기 취소.
+    - 저장: 지형은 `prologue_terrain.png`에 쓰고, 맵 파일 `prologue_map.tres`는 옮길 수 있는 물건의 칸 줄만 고쳐 쓴다
+      (ResourceSaver는 파일 전체를 다시 써서 쓰지 않는다. 물건은 sub_resource 이름 `Entity_*`, `Encounter_*`로 찾는다. 줄 끝 문자는 원래대로).
+      저장한 PNG는 다시 가져오기(import) 전에도 게임이 원본 파일을 바로 읽는다 (`ExploreMapData._load_terrain`).
+    - 저장 뒤 검사(`map_editor_check.gd`): 후퇴 길에 막힌 칸, 후퇴 길 첫·끝 점, 사라지는 칸·멈추는 칸이 후퇴 길 위인지,
+      튜토리얼 시작 칸에서 첫 성채·멈추는 칸·안뜰까지 걸어서 닿는지, 영웅·근원지·팻말 옆 칸과 놓인 아이템·숨은 무리에 걸어서 닿는지
+      (튜토리얼 시작 칸이나 최후의 성채에서). 합류하는 영웅(멀린) 칸은 지나가는 것으로 본다.
   - 메르카나의 숲 타일 그림 (사용자 제공): 원본 `tools/explore_map/source/mercana_forest.webp` (2000x1493).
     받은 그림은 도트 한 점이 약 12.5px로 커져 있고 압축으로 색이 번졌으며, 투명한 곳이 회색 바둑판 그림으로 칠해져 있어서
     `tools/explore_map/import_forest_tiles.gd`(Godot `--headless -s`로 실행)가 도트 크기(160x119점)로 줄이고 바둑판을 지워
