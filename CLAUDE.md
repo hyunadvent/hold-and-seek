@@ -80,8 +80,8 @@
       클레어 메이스: 둔기 타격(impacts/blunt-hit, 돌리지 않고 반지름 절반 앞에).
     - 원거리 기본 공격 (사용자 요청): 같은 `BasicAttackData.vfx`에 투사체 그림(되풀이)을 넣으면 점·선 대신 그 그림이
       날아가는 쪽으로 돌아 가며 날아간다 (`HeroProjectile`). pivot = 투사체 자리, 크기 = `hero_scale`배.
-      [임시] 멀린 마나 볼: 파랗게(ice 색) 칠한 플라스마 탄(projectiles/plasma-shot, 0.4배).
-      찰스 활 공격: 화살(projectiles/arrow, 0.5배).
+      [임시] 멀린 마나 볼: 파랗게(ice 색) 칠한 플라스마 탄(projectiles/plasma-shot, 0.6배).
+      찰스 활 공격: 화살(projectiles/arrow, 0.75배). (점검에서 0.4배·0.5배는 디펜스 화면에서 점·흰 줄로만 보여 키웠다.)
   - 예외 (사용자 요청): 스킬 아이콘은 사용자가 넣은 `assets/Free - Raven Fantasy Icons`(묶음 원본, 커밋 안 함)에서
     16x16 개별 파일을 골라 `assets/icons/skills/`에 복사해 쓴다. SkillData `icon`에 넣으면 스킬바·장비 스킬·스크롤 버튼에 보인다.
     지금 ([임시] 고르기는 내가 했다, 괄호는 묶음 번호 faN):
@@ -141,7 +141,7 @@ godot --headless --path . --quit-after 120
   죽을 때 쓰러짐 그림(`death_front`, 옆으로 가다 죽으면 `death_left`/`death_right`)이 있으면 그 자리에서 다 보여 준 뒤 지운다 (사용자 요청: 그냥 사라지지 않고 부서지며 없어진다).
   쓰러지는 동안은 몬스터 목록에서 빠져 노려지지도, 맞지도, 길을 막지도 않는다. 쓰러짐 그림이 없으면 바로 지운다 (`Monster.play_death`, 디펜스만 켠다).
   몬스터는 발 높이 순서로 그린다 (사용자 요청: 뒤 몬스터가 앞 몬스터를 가렸다): 디펜스의 몬스터 층(`MonsterLayer`, y 정렬)에 두고, 몬스터 투사체·보스 스킬 그림은 그 위 전장에 붙인다 (`Monster.effect_layer`).
-  발 기준점 `sprite_origin`, 크기 `sprite_scale`. 지금은 튜토리얼 몬스터(`tutorial_monster_a.tres`, 첫 디펜스와 근원지 동상, 보스전에 더해지는 남은 근원 몬스터)만 블러드 몬스터 그림이다 ([임시] 크기 0.8).
+  발 기준점 `sprite_origin`, 크기 `sprite_scale`. 지금은 튜토리얼 몬스터(`tutorial_monster_a.tres`, 첫 디펜스와 근원지 동상, 보스전에 더해지는 남은 근원 몬스터)만 블러드 몬스터 그림이다 (크기 1배. 0.8배였다가 1배로 바꿨다).
   보스전(`test_defense.tres`)의 근접 몬스터 300은 데몬 그림이다 (사용자 요청, `demon_melee.tres`: 수치는 튜토리얼 몬스터와 같다, [임시] 이름 "데몬", 크기 0.6).
   원거리 몬스터(보스전 `test_ranged_monster.tres`, 스테이지 2 `stage_ranged_monster.tres`)는 오크 궁수 그림이다 (사용자가 고름, 도트 작업 세션, 크기 1.0).
   - 몬스터 크기는 그림 자체 크기를 따른다 (사용자 확정, 2026-12-07): 같은 화면의 다른 그림과 다른 배율로 코드에서 키우지 않는다.
@@ -339,6 +339,10 @@ godot --headless --path . --quit-after 120
   얼굴 자리(스킬바, 대화 상자)는 `HeroData.portrait`. 그림은 `assets/characters/<영웅>/`, 만드는 도구는 `tools/<영웅>_sprite/`
   (지금 크리스, 멀린. 둘 다 사용자 초안을 바탕으로 다시 그렸다. SpriteFrames는 `tools/chris_sprite/tres.js`로 함께 만든다).
   - 디펜스: 성벽 위 2배(몸 약 36px), 성벽 앞은 크기 배율을 곱해 1배. 서 있으면 뒷모습(몬스터 쪽), 걸으면 걷는 쪽, 사다리는 오르기.
+    제자리에서 좌우로 조금씩 움직일 때는 옆으로 돌지 않고 뒷모습 그대로 옆걸음한다 (쫓기·돌아오기·사다리로·전장 이동만 걷는 쪽을 본다).
+    기본 공격과 스킬을 쓸 때는 겨눈 쪽을 0.5초 동안 본다 ([임시] `Battlefield.HERO_AIM_HOLD`, `HeroSquad.play_action`의 aim): 원거리는 노린 몬스터,
+    근접은 친 쪽, 위치·방향 스킬은 조준한 곳, 영웅 스킬은 고른 영웅, 즉시 스킬은 몬스터가 오는 쪽. 원거리 기본 공격이 나가는 점도 그 방향 그림의 점이다.
+    (점검에서 고친 것: 제자리 움직임 때 옆·앞모습으로 돌아서서 몬스터를 등진 채 공격하는 일이 잦았다.)
   - 탐색 전투: 2배(성벽 위와 같다), 오른쪽을 본다. 탐색 맵: 1배 x 일행 크기 배율, 바라보는 방향.
   - 기본 공격·스킬·쓰러짐 때 그 동작을 한 번 보여 준다 (`HeroSquad.play_action`).
   - 원거리 기본 공격은 그림에 정한 곳에서 나간다 (`HeroData.attack_points`, 방향별, 쏘는 칸에서 잰 값). 멀린은 지팡이 끝 보석.
