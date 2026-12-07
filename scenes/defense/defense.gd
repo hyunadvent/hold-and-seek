@@ -513,6 +513,7 @@ func _process(delta: float) -> void:
 		return
 	_elapsed += delta
 	_hud.set_time(_elapsed)
+	_step_selected_hero(delta)
 	_spawn_timer += delta
 	if _spawned < _spawn_order.size() and _spawn_timer >= config.spawn_interval:
 		_spawn_timer -= config.spawn_interval
@@ -611,7 +612,7 @@ func _handle_move_input(event: InputEvent) -> void:
 		return
 	if ladder >= 0:
 		_battlefield.order_hero_ladder(_move_selected, ladder)
-		_set_move_selected(-1)
+		# 사다리를 타도 고르기는 그대로 둔다 (내려간 뒤 방향키로 옮기거나 Tab으로 다시 오르게).
 		return
 	if hero >= 0:
 		# 다른 영웅을 누르면 그 영웅으로 바꾸고, 같은 영웅을 누르면 취소한다.
@@ -620,6 +621,16 @@ func _handle_move_input(event: InputEvent) -> void:
 	if _battlefield.is_hero_in_field(_move_selected) and point.y < FortressArt.wall_front_y(point.x):
 		_battlefield.order_hero_walk(_move_selected, point)
 	_set_move_selected(-1)
+
+
+## 고른 영웅이 성벽 앞에 있으면 누르고 있는 방향키 쪽으로 걷는다.
+func _step_selected_hero(delta: float) -> void:
+	if _move_selected < 0 or _caster.is_aiming():
+		return
+	var dir: Vector2 = Vector2(
+		float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)),
+		float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
+	_battlefield.step_hero_field(_move_selected, dir, delta)
 
 
 func _set_move_selected(hero_index: int) -> void:
@@ -644,6 +655,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if key.keycode == KEY_ESCAPE:
 			_caster.cancel_aim()
 			_set_move_selected(-1)
+			return
+		# Tab: 고른 영웅이 가까운 사다리로 가서 타고 내려가거나 올라온다.
+		if key.keycode == KEY_TAB:
+			if _move_selected >= 0 and not _caster.is_aiming():
+				_battlefield.order_hero_ladder(_move_selected, _battlefield.nearest_ladder(_move_selected))
+			get_viewport().set_input_as_handled()
 			return
 		if key.keycode == KEY_Q:
 			_use_scroll()

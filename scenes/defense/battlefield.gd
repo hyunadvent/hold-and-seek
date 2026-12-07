@@ -437,6 +437,28 @@ func order_hero_walk(i: int, point: Vector2) -> bool:
 	return true
 
 
+## 전장에 내려가 있는 영웅을 dir 쪽으로 이번 프레임만큼 걸린다 (방향키). 가던 곳(클릭, 사다리로)은 취소한다. 받았으면 true.
+func step_hero_field(i: int, dir: Vector2, delta: float) -> bool:
+	if not _hero_alive[i] or not is_hero_in_field(i) or dir == Vector2.ZERO:
+		return false
+	_hero_mode[i] = HeroMode.FIELD
+	_hero_field_goal[i] = Vector2(NAN, NAN)
+	var next: Vector2 = _hero_pos[i] + dir.normalized() * _run_speed * delta
+	next.x = clampf(next.x, HERO_EDGE_MARGIN, SCREEN_WIDTH - HERO_EDGE_MARGIN)
+	next.y = maxf(next.y, FIELD_FEET_MIN_Y)
+	_hero_pos[i] = _clamp_field_feet(i, next)
+	return true
+
+
+## i번째 영웅에게 가장 가까운 사다리 번호 (Tab).
+func nearest_ladder(i: int) -> int:
+	var best: int = 0
+	for k: int in LADDER_X.size():
+		if absf(LADDER_X[k] - _hero_pos[i].x) < absf(LADDER_X[best] - _hero_pos[i].x):
+			best = k
+	return best
+
+
 ## 성벽 위에서 영웅을 x 위치로 걸어가게 한다 (근접 영웅이 성벽에 붙은 몬스터에게 갈 때).
 ## speed는 px/초. 성벽 위(WALL)에 있을 때만 받는다.
 func set_hero_chase(i: int, x: float, speed: float) -> void:
