@@ -27,7 +27,9 @@ func apply(context: SkillContext) -> void:
 			var top: Vector2 = monster.get_center() - Vector2(0.0, monster.get_radius())
 			if hit_vfx != null:
 				# 맞은 자리는 피해를 주기 전에 잰다 (죽으면 사라진다).
-				context.fx.add_vfx_at(center, hit_vfx.hero_scale, hit_vfx, 0.0, from.distance_to(closest) / speed)
+				# 날아가는 그림은 꼬리 길이만큼 앞에서 시작하므로 (SkillCaster.add_vfx_travel) 그만큼 먼저 닿는다.
+				var ahead: float = SkillCaster.travel_tail_px(vfx) if vfx != null else 0.0
+				context.fx.add_vfx_at(center, hit_vfx.hero_scale, hit_vfx, 0.0, maxf(from.distance_to(closest) - ahead, 0.0) / speed)
 			context.fx.add_damage_number(top, monster.take_damage((damage + context.damage_bonus) * context.damage_multiplier, element, false))
 	if vfx != null:
 		# 영웅 자리에서 그 방향으로 날아가는 그림 (피해는 쏘는 순간 들어간다).

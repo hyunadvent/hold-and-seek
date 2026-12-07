@@ -260,10 +260,17 @@ func add_vfx_on_hero(hero_index: int, vfx: SkillVfx) -> void:
 
 ## 날아가는 이펙트 그림 (직선 스킬): from에서 to까지 vfx.travel_speed로 간다. 그림은 오른쪽을 보고 있다.
 func add_vfx_travel(from: Vector2, to: Vector2, vfx: SkillVfx) -> void:
-	var sprite: VfxSprite = add_vfx_at(from, vfx.hero_scale, vfx, from.angle_to_point(to))
+	# 그림의 꼬리(pivot 뒤쪽)가 쏘는 영웅 몸 뒤로 삐져나오지 않게, 꼬리 끝이 쏘는 점에 오도록 그만큼 앞에서 시작한다.
+	var start: Vector2 = from + from.direction_to(to) * minf(travel_tail_px(vfx), from.distance_to(to))
+	var sprite: VfxSprite = add_vfx_at(start, vfx.hero_scale, vfx, from.angle_to_point(to))
 	var speed: float = maxf(vfx.travel_speed, 1.0)
 	sprite.velocity = from.direction_to(to) * speed
-	sprite.set_end_time(from.distance_to(to) / speed)
+	sprite.set_end_time(start.distance_to(to) / speed)
+
+
+## 날아가는 그림의 앞끝(pivot)에서 꼬리 끝까지의 길이(화면 px). 그림은 오른쪽을 보고, 꼬리는 pivot 왼쪽이다.
+static func travel_tail_px(vfx: SkillVfx) -> float:
+	return vfx.pivot.x * vfx.hero_scale
 
 
 ## 직선 스킬이 지나간 자리에 남는 띠 (SkillTrail): from에서 direction 쪽으로 length(px), 너비 width(px), 앞끝 속도 speed(px/초).
