@@ -246,7 +246,7 @@ func add_vfx(point: Vector2, radius: float, vfx: SkillVfx) -> void:
 	add_ground_vfx_at(point, radius / vfx.blast_radius, vfx)
 
 
-## 바닥에 깔리는 이펙트 그림 (폭발, 함성 고리): 세로를 ground_squash배로 누른다.
+## 바닥에 깔리는 이펙트 그림 (폭발): 세로를 ground_squash배로 누른다.
 func add_ground_vfx_at(point: Vector2, size: float, vfx: SkillVfx, delay: float = 0.0) -> VfxSprite:
 	var sprite: VfxSprite = add_vfx_at(point, size, vfx, 0.0, delay)
 	sprite.scale.y *= ground_squash
@@ -293,8 +293,9 @@ func add_trail(from: Vector2, direction: Vector2, length: float, width: float, s
 	add_child(trail)
 
 
-func add_ring_flash(point: Vector2, radius: float, color: Color) -> void:
-	_flashes.append({"kind": "ring", "point": point, "radius": radius, "color": color,
+## ground: 바닥 타원(ground_squash)으로 그린다. false면 정원.
+func add_ring_flash(point: Vector2, radius: float, color: Color, ground: bool = true) -> void:
+	_flashes.append({"kind": "ring", "point": point, "radius": radius, "color": color, "squash": ground_squash if ground else 1.0,
 			"time": FLASH_TIME, "duration": FLASH_TIME})
 
 
@@ -461,7 +462,7 @@ func _draw_flash(flash: Dictionary) -> void:
 			_draw_ground_disc(flash["point"], radius * (0.6 + 0.4 * t), Color(color, alpha * 0.35))
 			_draw_ground_ring(flash["point"], radius, 0.0, TAU, Color(color, alpha))
 		"ring":
-			_draw_ground_ring(flash["point"], float(flash["radius"]) * (0.3 + 0.7 * t), 0.0, TAU, Color(color, alpha))
+			_draw_ground_ring(flash["point"], float(flash["radius"]) * (0.3 + 0.7 * t), 0.0, TAU, Color(color, alpha), float(flash["squash"]))
 		"line":
 			draw_line(flash["from"], flash["to"], Color(color, alpha), float(flash["width"]))
 		"rect":
@@ -534,15 +535,17 @@ func _draw_ground_disc(center: Vector2, radius: float, color: Color) -> void:
 
 
 ## 바닥의 원 테두리(from~to 각도)를 세로 ground_squash배 타원으로 그린다.
-func _draw_ground_ring(center: Vector2, radius: float, from: float, to: float, color: Color) -> void:
-	draw_polyline(_ground_ellipse(center, radius, from, to, 48), color, 1.0)
+func _draw_ground_ring(center: Vector2, radius: float, from: float, to: float, color: Color, squash: float = -1.0) -> void:
+	draw_polyline(_ground_ellipse(center, radius, from, to, 48, squash), color, 1.0)
 
 
-func _ground_ellipse(center: Vector2, radius: float, from: float, to: float, steps: int) -> PackedVector2Array:
+## squash가 0보다 작으면 ground_squash.
+func _ground_ellipse(center: Vector2, radius: float, from: float, to: float, steps: int, squash: float = -1.0) -> PackedVector2Array:
+	var s: float = ground_squash if squash < 0.0 else squash
 	var points: PackedVector2Array = []
 	for i: int in steps + 1:
 		var a: float = lerpf(from, to, float(i) / float(steps))
-		points.append(center + Vector2(cos(a) * radius, sin(a) * radius * ground_squash))
+		points.append(center + Vector2(cos(a) * radius, sin(a) * radius * s))
 	return points
 
 
