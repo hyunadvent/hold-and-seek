@@ -6,8 +6,8 @@ extends Control
 ## 돌아가는 중에 또 돌릴 일이 생기면 차례를 기다렸다가 이어서 돌린다.
 ## 그림은 모두 코드로 그린다 (UiStyle 색). 크기는 640x360 기준 px. [임시]
 
-## 멈춘 결과를 알린다 (이때 효과가 들어간다).
-signal landed(outcome: RouletteData.Outcome)
+## 멈춘 결과를 알린다 (이때 효과가 들어간다). result: RouletteData.pick()의 값 (스크롤 번호, 꽝은 RouletteData.NOTHING).
+signal landed(result: int)
 
 ## 릴이 한 칸 넘어가는 시간(초), 스페이스 뒤 멈출 때까지 걸리는 시간, 결과를 보여 주는 시간.
 const TICK_TIME: float = 0.07
@@ -37,12 +37,12 @@ const LEVER_RETURN_TIME: float = 0.35
 const FLASH_TIME: float = 0.6
 
 ## 차례를 기다리는 결과들 (미리 뽑아 둔다).
-var _queue: Array[RouletteData.Outcome] = []
+var _queue: Array[int] = []
 ## 도는 중인지 (스페이스를 누를 때까지 돈다). 멈추는 중(_stopping)에도 true.
 var _spinning: bool = false
 var _stopping: bool = false
 var _show_left: float = 0.0
-var _current: RouletteData.Outcome = RouletteData.Outcome.NOTHING
+var _current: int = RouletteData.NOTHING
 ## 릴 위치(칸 단위, 계속 커진다). 창 가운데 칸 = roundi(_reel).
 var _reel: float = 0.0
 var _stop_from: float = 0.0
@@ -56,7 +56,8 @@ var _strip_text: String = ""
 var _strip_color: Color = UiStyle.PARCHMENT_DIM
 var _result_color: Color = COLOR_RESULT
 var _window: Control
-var _outcomes: Array = RouletteData.NAMES.keys()
+## 릴 칸 이름들 (RouletteData.get_reel_names: 스크롤들 다음에 꽝).
+var _names: Array[String] = [RouletteData.NOTHING_NAME]
 
 
 func _ready() -> void:
@@ -75,9 +76,20 @@ func _ready() -> void:
 	hide()
 
 
-## 결과 하나를 돌린다 (결과는 미리 정해서 넘긴다).
-func spin(outcome: RouletteData.Outcome) -> void:
-	_queue.append(outcome)
+## 릴 칸 이름들을 정한다 (RouletteData.get_reel_names). 스크롤 번호 i는 i번째 칸, 꽝은 마지막 칸.
+func set_names(names: Array[String]) -> void:
+	if not names.is_empty():
+		_names = names
+
+
+## pick() 결과가 놓인 릴 칸 번호.
+func _reel_index(result: int) -> int:
+	return _names.size() - 1 if result < 0 else mini(result, _names.size() - 1)
+
+
+## 결과 하나를 돌린다 (결과는 RouletteData.pick()으로 미리 정해서 넘긴다).
+func spin(result: int) -> void:
+	_queue.append(result)
 	if not _spinning and _show_left <= 0.0:
 		_start_next()
 
@@ -104,8 +116,8 @@ func stop() -> void:
 	_stop_t = 0.0
 	_stop_from = _reel
 	# 결과 칸이 창 가운데에 오는, STOP_MIN_ITEMS칸 이상 앞의 위치.
-	var n: int = _outcomes.size()
-	var target_index: int = _outcomes.find(_current)
+	var n: int = _names.size()
+	var target_index: int = _reel_index(_current)
 	var to: int = ceili(_reel + STOP_MIN_ITEMS)
 	while posmod(to, n) != target_index:
 		to += 1
@@ -165,10 +177,10 @@ func _land() -> void:
 	_reel = _stop_to
 	_show_left = SHOW_TIME
 	_flash_left = FLASH_TIME
-	var nothing: bool = _current == RouletteData.Outcome.NOTHING
+	var nothing: bool = _current == RouletteData.NOTHING
 	_result_color = COLOR_NOTHING if nothing else COLOR_RESULT
 	_strip_color = _result_color
-	_strip_text = String(RouletteData.NAMES[_current])
+	_strip_text = _names[_reel_index(_current)]
 	# 효과를 넣는 쪽이 set_result_text로 안내 줄을 더 자세히 바꿀 수 있다 (스크롤 이름 등).
 	landed.emit(_current)
 
@@ -226,13 +238,12 @@ func _draw_reel() -> void:
 	var font: Font = get_theme_default_font()
 	var w: float = _window.size.x
 	var center_y: float = _window.size.y * 0.5
-	var n: int = _outcomes.size()
+	var n: int = _names.size()
 	var base: int = floori(_reel)
 	for k: int in range(base - 2, base + 3):
 		# 릴 위치가 커질수록 칸이 아래로 내려간다.
 		var y: float = roundf(center_y + (_reel - float(k)) * ITEM_HEIGHT)
-		var outcome: RouletteData.Outcome = _outcomes[posmod(k, n)]
-		var text: String = String(RouletteData.NAMES[outcome])
+		var text: String = _names[posmod(k, n)]
 		var landed_here: bool = not _spinning and _show_left > 0.0 and k == roundi(_reel)
 		var color: Color = _result_color if landed_here else UiStyle.PARCHMENT
 		var baseline: float = roundf(y + (font.get_ascent(REEL_FONT_SIZE) - font.get_descent(REEL_FONT_SIZE)) * 0.5)

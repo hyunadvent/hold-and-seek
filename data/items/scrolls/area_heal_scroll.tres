@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/skill_data.gd" id="1_skill"]
+[ext_resource type="Script" path="res://scripts/skill_effect.gd" id="2_effect"]
+[ext_resource type="Script" path="res://scripts/effects/heal_effect.gd" id="3_heal"]
+[ext_resource type="Resource" path="res://data/vfx/heal.tres" id="4_vfx"]
+[ext_resource type="Texture2D" path="res://assets/icons/skills/area_heal.png" id="20_icon"]
+
+[sub_resource type="Resource" id="heal_all"]
+script = ExtResource("3_heal")
+max_hp_ratio = 0.5
+target = 3
+vfx = ExtResource("4_vfx")
+
+[resource]
+script = ExtResource("1_skill")
+display_name = "광역 힐링"
+icon = ExtResource("20_icon")
+description = "한 번 쓰면 사라지는 스크롤. 누르는 즉시 살아 있는 영웅 모두의 체력을 최대 체력의 50%만큼 회복한다."
+targeting = 1
+cooldown = 0.0
+effects = Array[ExtResource("2_effect")]([SubResource("heal_all")])

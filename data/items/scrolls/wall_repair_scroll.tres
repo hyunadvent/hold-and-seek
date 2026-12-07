@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/skill_data.gd" id="1_skill"]
+[ext_resource type="Script" path="res://scripts/skill_effect.gd" id="2_effect"]
+[ext_resource type="Script" path="res://scripts/effects/wall_repair_effect.gd" id="3_repair"]
+[ext_resource type="Texture2D" path="res://assets/icons/skills/wall_repair.png" id="20_icon"]
+
+[sub_resource type="Resource" id="repair"]
+script = ExtResource("3_repair")
+amount = 300
+
+[resource]
+script = ExtResource("1_skill")
+display_name = "성채 수리"
+icon = ExtResource("20_icon")
+description = "한 번 쓰면 사라지는 스크롤. 누르는 즉시 성벽 내구도를 300 되살린다 (최대 내구도까지)."
+targeting = 1
+cooldown = 0.0
+effects = Array[ExtResource("2_effect")]([SubResource("repair")])

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/skill_data.gd" id="1_skill"]
+[ext_resource type="Script" path="res://scripts/skill_effect.gd" id="2_effect"]
+[ext_resource type="Script" path="res://scripts/effects/push_back_effect.gd" id="3_push"]
+[ext_resource type="Texture2D" path="res://assets/icons/skills/rewind.png" id="20_icon"]
+
+[sub_resource type="Resource" id="push"]
+script = ExtResource("3_push")
+
+[resource]
+script = ExtResource("1_skill")
+display_name = "시간 되감기"
+icon = ExtResource("20_icon")
+description = "한 번 쓰면 사라지는 스크롤. 누르는 즉시 전장의 몬스터를 모두 처음 나오는 자리(숲 맨 위)로 되돌린다."
+targeting = 1
+cooldown = 0.0
+effects = Array[ExtResource("2_effect")]([SubResource("push")])

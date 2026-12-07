@@ -887,6 +887,10 @@ func _build_roulette() -> void:
 	_roulette = RoulettePanel.new()
 	add_child(_roulette)
 	_roulette.landed.connect(_on_roulette_landed)
+	if config.roulette != null:
+		_roulette.set_names(config.roulette.get_reel_names())
+	# 스크롤 효과(성채 수리, 몬스터 되돌리기, 전장 흔들림)가 이 화면에 닿게 한다.
+	_caster.field = self
 	# 인스턴트 아이템 칸: 화면 오른쪽에 위에서 아래로 MAX_INSTANT_ITEMS칸.
 	_instant_bar = VBoxContainer.new()
 	_instant_bar.position = Vector2(592, 44)
@@ -911,53 +915,40 @@ func _build_roulette() -> void:
 	_instant_bar.hide()
 
 
-## 룰렛이 멈췄다: 결과의 효과를 넣는다 (웨이브 중일 때만).
-func _on_roulette_landed(outcome: RouletteData.Outcome) -> void:
-	if _phase != Phase.WAVE:
+## 룰렛이 멈췄다: 나온 스크롤을 인스턴트 아이템 칸에 넣는다 (웨이브 중일 때만). 꽝이면 아무것도 없다.
+func _on_roulette_landed(result: int) -> void:
+	if _phase != Phase.WAVE or result == RouletteData.NOTHING:
 		return
 	var roulette: RouletteData = config.roulette
-	match outcome:
-		RouletteData.Outcome.SCROLL:
-			if not roulette.scrolls.is_empty():
-				var scroll: SkillData = roulette.scrolls.pick_random()
-				if _caster.get_scrolls().size() >= _max_instant_items():
-					# 칸이 다 찼으면 새로 얻은 인스턴트 아이템은 버려진다.
-					_roulette.set_result_text("%s — 칸이 가득 차 버려졌습니다" % scroll.display_name)
-				else:
-					_caster.add_scroll(scroll)
-					_roulette.set_result_text("스크롤 — %s" % scroll.display_name)
-				_refresh_scroll_button()
-		RouletteData.Outcome.HEAL_ALL:
-			for i: int in _squad.count():
-				if _squad.is_alive(i):
-					_squad.heal(i, _squad.get_state(i).max_hp)
-					_show_roulette_heal(roulette, i)
-		RouletteData.Outcome.HEAL_RANDOM:
-			var living: Array[int] = []
-			for i: int in _squad.count():
-				if _squad.is_alive(i):
-					living.append(i)
-			if not living.is_empty():
-				var lucky: int = living.pick_random()
-				_squad.heal(lucky, _squad.get_state(lucky).max_hp * roulette.heal_random_rate)
-				_show_roulette_heal(roulette, lucky)
-				_roulette.set_result_text("%s 체력 %d%% 회복" % [_squad.get_state(lucky).data.display_name, roundi(roulette.heal_random_rate * 100.0)])
-		RouletteData.Outcome.PUSH_BACK:
-			push_monsters_back()
+	if result < 0 or result >= roulette.scrolls.size():
+		return
+	var scroll: SkillData = roulette.scrolls[result]
+	if _caster.get_scrolls().size() >= _max_instant_items():
+		# 칸이 다 찼으면 새로 얻은 인스턴트 아이템은 버려진다.
+		_roulette.set_result_text("%s — 칸이 가득 차 버려졌습니다" % scroll.display_name)
+	else:
+		_caster.add_scroll(scroll)
+		_roulette.set_result_text("스크롤 획득 — %s" % scroll.display_name)
+	_refresh_scroll_button()
 
 
-## 룰렛으로 회복받은 영웅에게 치유 빛 그림을 붙인다 (영웅을 따라다닌다).
-func _show_roulette_heal(roulette: RouletteData, hero_index: int) -> void:
-	if roulette.heal_vfx != null:
-		_caster.add_vfx_on_hero(hero_index, roulette.heal_vfx)
-
-
-## 전장의 몬스터를 모두 맨 뒤(숲 맨 위, 나오는 자리)로 보낸다. 가로 위치는 그대로다.
+## 전장의 몬스터를 모두 맨 뒤(숲 맨 위, 나오는 자리)로 보낸다. 가로 위치는 그대로다 (시간 되감기 스크롤).
 func push_monsters_back() -> void:
 	for monster: Monster in _monsters:
 		if is_instance_valid(monster):
 			monster.position.y = Battlefield.FOREST_TOP + monster.get_radius() * 2.0
 			monster.queue_redraw()
+
+
+## 성벽 내구도를 amount만큼 되살린다. 최대 내구도를 넘지 않는다 (성채 수리 스크롤).
+func repair_wall(amount: int) -> void:
+	_wall_hp = mini(_wall_hp + amount, config.wall_max_hp)
+	_hud.set_wall_hp(_wall_hp, config.wall_max_hp)
+
+
+## 전장을 흔든다 (메테오 스크롤처럼 큰 스킬).
+func shake_screen(px: int, time: float) -> void:
+	_battlefield.shake(px, time)
 
 
 func _use_scroll(index: int = 0) -> void:

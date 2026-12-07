@@ -1,17 +1,15 @@
-[gd_resource type="Resource" script_class="RouletteData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="RouletteData" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/roulette_data.gd" id="1_roulette"]
 [ext_resource type="Script" path="res://scripts/skill_data.gd" id="2_skill"]
 [ext_resource type="Resource" path="res://data/items/scrolls/meteor_scroll.tres" id="3_meteor"]
-[ext_resource type="Resource" path="res://data/vfx/heal.tres" id="4_heal"]
+[ext_resource type="Resource" path="res://data/items/scrolls/area_heal_scroll.tres" id="4_heal"]
+[ext_resource type="Resource" path="res://data/items/scrolls/wall_repair_scroll.tres" id="5_repair"]
+[ext_resource type="Resource" path="res://data/items/scrolls/rewind_scroll.tres" id="6_rewind"]
 
 [resource]
 script = ExtResource("1_roulette")
 kills_per_spin = 100
 scroll_chance = 20.0
-heal_all_chance = 1.0
-heal_random_chance = 10.0
-push_back_chance = 5.0
-heal_random_rate = 0.5
-heal_vfx = ExtResource("4_heal")
-scrolls = Array[ExtResource("2_skill")]([ExtResource("3_meteor")])
+scrolls = Array[ExtResource("2_skill")]([ExtResource("3_meteor"), ExtResource("4_heal"), ExtResource("5_repair"), ExtResource("6_rewind")])
+max_instant_items = 5

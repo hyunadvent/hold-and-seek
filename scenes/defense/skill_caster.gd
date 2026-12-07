@@ -53,6 +53,8 @@ class Slot:
 
 ## 전투 중일 때만 쿨타임이 돌고 스킬을 쓸 수 있다.
 var active: bool = false
+## 전투 화면 (디펜스가 넣는다). 스킬 효과에 SkillContext.field로 넘긴다. 탐색 전투는 null.
+var field: Object = null
 ## 몬스터가 다가오는 방향 (사각 범위 스킬의 길이 방향). 디펜스는 아래, 탐색 전투는 왼쪽.
 var monster_direction: Vector2 = Vector2.DOWN
 
@@ -329,6 +331,7 @@ func _cast(slot: Slot, point: Vector2, direction: Vector2, target_hero: int) -> 
 	context.damage_multiplier = _squad.get_skill_multiplier(slot.hero_index)
 	context.damage_bonus = _squad.get_skill_damage_bonus(slot.hero_index)
 	context.monster_direction = monster_direction
+	context.field = field
 	slot.skill.cast(context)
 	# 스킬 동작 동안 조준한 쪽을 본다 (방향 스킬은 쏜 쪽, 위치·영웅 스킬은 그곳, 즉시 스킬은 몬스터가 오는 쪽).
 	var aim: Vector2 = direction if slot.skill.targeting == SkillData.Targeting.DIRECTION else point - context.origin

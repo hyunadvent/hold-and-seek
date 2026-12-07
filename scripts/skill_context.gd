@@ -26,3 +26,6 @@ var damage_multiplier: float = 1.0
 var damage_bonus: float = 0.0
 ## 몬스터가 다가오는 방향 (사각 범위의 길이 방향). 디펜스는 아래(위에서 내려옴), 탐색 전투는 왼쪽.
 var monster_direction: Vector2 = Vector2.DOWN
+## 스킬을 쓴 전투 화면 (디펜스). 성채 수리·몬스터 되돌리기처럼 전투 전체에 닿는 효과가 쓴다. 탐색 전투는 null.
+## 이 화면이 가진 함수: repair_wall(amount), push_monsters_back(), shake_screen(px, time).
+var field: Object
