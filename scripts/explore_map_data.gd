@@ -199,10 +199,28 @@ func _build_fortress_blocks() -> void:
 					continue
 				var local: Vector2 = (cell_center(cell) - origin) / place_scale
 				var local_rect: Rect2 = Rect2((Vector2(cell * cell_size) - origin) / place_scale, Vector2.ONE * cell_size / place_scale)
-				if FortressArt.is_wall_point(local) or FortressArt.wall_crosses_rect(local_rect):
+				if FortressArt.is_wall_point(local) or FortressArt.wall_crosses_rect(local_rect) or _bastion_covers(local_rect):
 					_fortress_blocks[cell_index(cell)] = "성벽이 막고 있어 지나갈 수 없습니다"
 				elif FortressArt.BLOCK_CASTLE.has_point(local):
 					_fortress_blocks[cell_index(cell)] = castle_notice
+
+
+## 북쪽 성벽 보루(FortressArt.BASTION_X, 성벽 앞면에서 들판 쪽으로 BASTION_DEPTH만큼 튀어나온 곳)가 칸(디펜스 화면 좌표)을
+## 칸 너비의 BASTION_BLOCK_RATE 이상 가로로 덮는지. 보루는 칸보다 좁아(40 대 51) 칸 가운데만 보면 보루 앞 칸에 사람이 서서
+## 보루 돌에 겹치므로, 보루가 많이 덮는 칸을 막는다 (조금만 걸친 옆 칸은 사람이 칸 가운데에 서면 겹치지 않아 트어 둔다).
+const BASTION_BLOCK_RATE: float = 0.35
+
+
+static func _bastion_covers(rect: Rect2) -> bool:
+	var front: float = Battlefield.WALL_TOP - FortressArt.BASTION_DEPTH
+	if rect.end.y <= front or rect.position.y >= Battlefield.WALL_TOP:
+		return false
+	for cx: int in FortressArt.BASTION_X:
+		var left: float = maxf(rect.position.x, cx - FortressArt.BASTION_WIDTH * 0.5)
+		var right: float = minf(rect.end.x, cx + FortressArt.BASTION_WIDTH * 0.5)
+		if right - left >= rect.size.x * BASTION_BLOCK_RATE:
+			return true
+	return false
 
 
 ## 칸이 어느 지역인지 (맨 위 지역이 0). 지역이 없으면 0.
