@@ -151,6 +151,11 @@ func is_in_field(hero_index: int) -> bool:
 	return _battlefield().is_hero_in_field(hero_index)
 
 
+## 속박되어 있는지.
+func is_rooted(hero_index: int) -> bool:
+	return _battlefield().is_hero_rooted(hero_index)
+
+
 ## 속박 (보스 스킬): 전장의 영웅을 sec초 동안 걷지 못하게 한다.
 func root_hero(hero_index: int, sec: float) -> void:
 	_battlefield().root_hero(hero_index, sec)

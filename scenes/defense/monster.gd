@@ -206,9 +206,13 @@ func _process(delta: float) -> void:
 	# 2순위: 나를 도발한 영웅이 성벽 앞에 내려가 있으면 그 영웅에게 간다.
 	# 보스는 시야로 쫓지 않는다: 성벽을 때리러 가다가, 공격이 닿는 영웅이 있을 때만 그 영웅을 때린다
 	# (성벽에 붙어 있어도). 영웅이 닿는 거리를 벗어나면 다시 성벽으로 간다.
+	# 단, 속박된 영웅이 있으면 그 영웅에게 다가간다.
 	var field_hero: int = -1
 	if _data is BossData:
 		field_hero = _field_hero_in_reach()
+		if field_hero < 0:
+			# 속박된 영웅이 있으면 다가가서 때린다 (사용자 요청: 묶어 두고도 못 때렸다).
+			field_hero = _nearest_rooted_hero()
 	else:
 		field_hero = _squad.find_field_hero_in_sight(get_center(), Units.to_px(_data.sight))
 	if field_hero < 0 and _taunt_hero >= 0 and _squad.is_in_field(_taunt_hero):
@@ -341,7 +345,7 @@ func _pick_ranged_target() -> int:
 func _engage_field_hero(delta: float, hero_index: int) -> void:
 	var body: Rect2 = _squad.get_body_rect(hero_index)
 	var center: Vector2 = get_center()
-	if center.distance_to(body.get_center()) > get_radius() + body.size.x * 0.5 + 1.0:
+	if center.distance_to(body.get_center()) > get_radius() + body.size.x * 0.5 + 1.0 and not _slam_reaches(body):
 		_move(delta, body.get_center())
 		return
 	_attack_timer += delta
@@ -689,6 +693,16 @@ func _update_slam() -> void:
 	_slam_hit(Units.to_px(boss.slam_radius))
 
 
+## 내려치기가 그 몸에 닿는 거리인지 (내려치는 보스가 몸이 닿기 전에 멈춰 내려친다. 반경의 90%, 조금 안쪽까지 다가간다).
+func _slam_reaches(body: Rect2) -> bool:
+	var boss: BossData = _data as BossData
+	if boss == null or boss.slam_radius <= 0.0:
+		return false
+	var feet: Vector2 = position
+	var nearest: Vector2 = Vector2(clampf(feet.x, body.position.x, body.end.x), clampf(feet.y, body.position.y, body.end.y))
+	return feet.distance_to(nearest) <= Units.to_px(boss.slam_radius) * 0.9
+
+
 ## 내려쳤다: 발밑에서 반경 안에 몸이 닿는 영웅 모두(성벽 위 영웅도), 반경 안에 성벽이 있으면 성벽,
 ## 때리던 판이 있으면 그 판에 기본 공격 피해를 준다.
 func _slam_hit(radius: float) -> void:
@@ -799,6 +813,21 @@ func _draw_boss_hp(top: int) -> void:
 	draw_rect(bar, Color(0.1, 0.1, 0.12, 0.9))
 	var ratio: float = clampf(_hp / _data.max_hp, 0.0, 1.0)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), Color("e05050"))
+
+
+## 속박되어 성벽 앞에 서 있는 영웅 중 가장 가까운 영웅. 없으면 -1 (보스가 다가가 때린다).
+func _nearest_rooted_hero() -> int:
+	var center: Vector2 = get_center()
+	var best: int = -1
+	var best_distance: float = INF
+	for i: int in _squad.count():
+		if not _squad.is_alive(i) or not _squad.is_in_field(i) or not _squad.is_rooted(i):
+			continue
+		var distance: float = center.distance_to(_squad.get_body_rect(i).get_center())
+		if distance < best_distance:
+			best = i
+			best_distance = distance
+	return best
 
 
 ## 공격이 닿는, 성벽 앞에 내려간 영웅 중 가장 가까운 영웅. 없으면 -1.
