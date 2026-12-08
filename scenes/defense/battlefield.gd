@@ -97,6 +97,10 @@ var _hero_prev_pos: Array[Vector2] = []
 ## 공격·스킬 때 바라볼 방향(겨눈 쪽)과 그 방향을 지키는 남은 시간(초). 걷기·제자리 움직임보다 먼저다.
 var _hero_aim: Array[Vector2] = []
 var _hero_aim_left: Array[float] = []
+## 속박 (보스 스킬): 남은 시간(초)과 걸린 뒤 흐른 시간. 남은 시간이 있으면 전장에서 걷지 못한다 (공격·스킬은 한다).
+var _hero_root_left: Array[float] = []
+var _hero_root_age: Array[float] = []
+var _root_layer: Node2D
 ## 영웅 상태(공격·스킬·쓰러짐 동작)를 읽어 오는 곳. 디펜스 화면이 정해 준다.
 var squad: HeroSquad
 
@@ -153,6 +157,11 @@ func _ready() -> void:
 	BattleGrade.attach(self)
 	BattleGrade.set_fortress(self, ruined_fortress)
 	add_child(BattleAtmosphere.new())
+	# 속박 사슬 고리는 몬스터에 가려지지 않게 몬스터 층 위에 그린다.
+	_root_layer = Node2D.new()
+	_root_layer.z_index = 1
+	_root_layer.draw.connect(func() -> void: _draw_root_marks(_root_layer))
+	add_child(_root_layer)
 
 
 ## 성벽이 맞았다 (몬스터 기본 공격). 자주 오므로 잠깐 쉬었다가만 흔든다.
@@ -351,7 +360,8 @@ func set_hero_count(count: int) -> void:
 	_hero_count = count
 	for list: Array in [_hero_alive, _hero_mode, _hero_pos, _hero_scale, _hero_climb, _hero_ladder,
 			_hero_field_goal, _hero_offset, _hero_chase_x, _hero_returning, _hero_move_speed,
-			_hero_target, _hero_wait, _hero_breath, _hero_walking, _hero_dir, _hero_prev_pos, _hero_aim, _hero_aim_left]:
+			_hero_target, _hero_wait, _hero_breath, _hero_walking, _hero_dir, _hero_prev_pos, _hero_aim, _hero_aim_left,
+			_hero_root_left, _hero_root_age]:
 		list.clear()
 	for i: int in count:
 		_hero_alive.append(true)
@@ -373,6 +383,8 @@ func set_hero_count(count: int) -> void:
 		_hero_prev_pos.append(_hero_pos[i])
 		_hero_aim.append(Vector2.ZERO)
 		_hero_aim_left.append(0.0)
+		_hero_root_left.append(0.0)
+		_hero_root_age.append(0.0)
 	queue_redraw()
 
 
@@ -471,7 +483,7 @@ func ladder_at_point(point: Vector2) -> int:
 ## 영웅을 사다리 k로 보낸다. 성벽 위면 뛰어가서 내려가고, 전장이면 걸어가서 올라간다.
 ## 오르내리는 중이거나 쓰러진 영웅은 받지 않는다. 받았으면 true.
 func order_hero_ladder(i: int, k: int) -> bool:
-	if not _hero_alive[i] or is_hero_climbing(i):
+	if not _hero_alive[i] or is_hero_climbing(i) or (is_hero_in_field(i) and is_hero_rooted(i)):
 		return false
 	_hero_ladder[i] = k
 	if is_hero_in_field(i):
@@ -512,7 +524,7 @@ func order_hero_walk(i: int, point: Vector2) -> bool:
 
 ## 전장에 내려가 있는 영웅을 dir 쪽으로 이번 프레임만큼 걸린다 (방향키). 가던 곳(클릭, 사다리로)은 취소한다. 받았으면 true.
 func step_hero_field(i: int, dir: Vector2, delta: float) -> bool:
-	if not _hero_alive[i] or not is_hero_in_field(i) or dir == Vector2.ZERO:
+	if not _hero_alive[i] or not is_hero_in_field(i) or dir == Vector2.ZERO or is_hero_rooted(i):
 		return false
 	_hero_mode[i] = HeroMode.FIELD
 	_hero_field_goal[i] = Vector2(NAN, NAN)
@@ -521,6 +533,20 @@ func step_hero_field(i: int, dir: Vector2, delta: float) -> bool:
 	next.y = maxf(next.y, FIELD_FEET_MIN_Y)
 	_hero_pos[i] = _clamp_field_feet(i, next)
 	return true
+
+
+## 속박 (보스 스킬): 전장의 영웅을 sec초 동안 걷지 못하게 한다 (클릭·방향키·사다리로 가기 모두). 공격과 스킬은 그대로 쓴다.
+## 이미 걸려 있으면 남은 시간을 더 긴 쪽으로 맞춘다.
+func root_hero(i: int, sec: float) -> void:
+	if i < 0 or i >= _hero_count or not _hero_alive[i] or not is_hero_in_field(i):
+		return
+	if _hero_root_left[i] <= 0.0:
+		_hero_root_age[i] = 0.0
+	_hero_root_left[i] = maxf(_hero_root_left[i], sec)
+
+
+func is_hero_rooted(i: int) -> bool:
+	return i >= 0 and i < _hero_count and _hero_root_left[i] > 0.0
 
 
 ## i번째 영웅에게 가장 가까운 사다리 번호 (Tab).
@@ -573,19 +599,22 @@ func _process(delta: float) -> void:
 			HeroMode.DESCEND:
 				_update_climb(i, delta, true)
 			HeroMode.FIELD:
-				if not is_nan(_hero_field_goal[i].x):
+				if not is_nan(_hero_field_goal[i].x) and not is_hero_rooted(i):
 					_hero_pos[i] = _clamp_field_feet(i, _hero_pos[i].move_toward(_hero_field_goal[i], _run_speed * FIELD_SPEED_RATE * delta))
 					if _hero_pos[i].is_equal_approx(_hero_field_goal[i]):
 						_hero_field_goal[i] = Vector2(NAN, NAN)
 			HeroMode.FIELD_TO_LADDER:
 				var goal: Vector2 = Vector2(LADDER_X[_hero_ladder[i]], FIELD_FEET_Y)
-				_hero_pos[i] = _hero_pos[i].move_toward(goal, _run_speed * FIELD_SPEED_RATE * delta)
+				if not is_hero_rooted(i):
+					_hero_pos[i] = _hero_pos[i].move_toward(goal, _run_speed * FIELD_SPEED_RATE * delta)
 				if _hero_pos[i].is_equal_approx(goal):
 					_hero_mode[i] = HeroMode.ASCEND
 					_hero_climb[i] = 0.0
 			HeroMode.ASCEND:
 				_update_climb(i, delta, false)
 		_hero_aim_left[i] = maxf(_hero_aim_left[i] - delta, 0.0)
+		_hero_root_left[i] = maxf(_hero_root_left[i] - delta, 0.0)
+		_hero_root_age[i] += delta
 		_update_facing(i)
 	queue_redraw()
 
@@ -714,11 +743,39 @@ func _draw_heroes() -> void:
 		var body: Color = _hero_colors[i] if i < _hero_colors.size() else COLOR_HERO_SLOT
 		draw_rect(Rect2(-10, -20 + breath, 20, 20 - breath), body)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _root_layer != null:
+		_root_layer.queue_redraw()
 	if _move_selected >= 0 and _move_selected < _hero_count and _hero_alive[_move_selected]:
 		var body: Rect2 = get_hero_body_rect(_move_selected)
 		var pulse: float = 0.55 + 0.45 * sin(_time * TAU * 2.0)
 		draw_rect(body.grow(2.0), Color(COLOR_MOVE_SELECT, pulse), false, 1.0)
 		draw_rect(body.grow(3.0), Color(COLOR_MOVE_SELECT, pulse * 0.4), false, 1.0)
+
+
+## 속박된 영웅 발밑의 사슬 고리 [임시] 모양·색: 바닥 타원을 따라 사슬 고리 12개. 걸리는 순간 흰빛, 끝나기 전 0.5초에 옅어진다.
+const ROOT_LINKS: int = 12
+const ROOT_COLOR: Color = Color("b07cff")
+const ROOT_DARK: Color = Color("2a1240")
+const ROOT_FLASH_TIME: float = 0.15
+
+
+func _draw_root_marks(canvas: CanvasItem) -> void:
+	for i: int in _hero_count:
+		if not is_hero_rooted(i) or not _hero_alive[i]:
+			continue
+		var feet: Vector2 = _hero_pos[i].round()
+		var alpha: float = clampf(_hero_root_left[i] / 0.5, 0.0, 1.0) * (0.75 + 0.25 * sin(_hero_root_age[i] * 8.0))
+		var color: Color = Color.WHITE if _hero_root_age[i] < ROOT_FLASH_TIME else ROOT_COLOR
+		var rx: float = 10.0 * _hero_scale[i] / _field_scale
+		var ry: float = rx * GROUND_SQUASH
+		for k: int in ROOT_LINKS:
+			var a: float = TAU * float(k) / float(ROOT_LINKS) + _hero_root_age[i] * 0.6
+			var p: Vector2 = (feet + Vector2(cos(a) * rx, sin(a) * ry - 1.0)).round()
+			# 고리 하나: 가로로 긴 것과 세로로 긴 것을 번갈아 (사슬처럼).
+			var size: Vector2 = Vector2(3, 2) if k % 2 == 0 else Vector2(2, 3)
+			var rect: Rect2 = Rect2(p - (size * 0.5).floor(), size)
+			canvas.draw_rect(rect.grow(1.0), Color(ROOT_DARK, alpha * 0.8))
+			canvas.draw_rect(rect, Color(color, alpha))
 
 
 ## 영웅 스프라이트: 공격·스킬·쓰러짐 동작 중이면 그 동작, 아니면 오르기 / 걷기 / 서 있기.

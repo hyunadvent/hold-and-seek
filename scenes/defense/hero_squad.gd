@@ -151,6 +151,11 @@ func is_in_field(hero_index: int) -> bool:
 	return _battlefield().is_hero_in_field(hero_index)
 
 
+## 속박 (보스 스킬): 전장의 영웅을 sec초 동안 걷지 못하게 한다.
+func root_hero(hero_index: int, sec: float) -> void:
+	_battlefield().root_hero(hero_index, sec)
+
+
 ## 몬스터 시야 안에 들어온, 전장에 내려가 있는 살아 있는 영웅 중 가장 가까운 영웅. 없으면 -1.
 func find_field_hero_in_sight(point: Vector2, sight_px: float) -> int:
 	var best: int = -1

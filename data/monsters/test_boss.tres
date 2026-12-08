@@ -40,3 +40,5 @@ sprite_frames = ExtResource("5_frames")
 sprite_origin = Vector2(100, 114)
 sprite_scale = 1.0
 slam_radius = 15.5
+root_duration = 5.0
+root_cooldown = 15.0

@@ -13,3 +13,9 @@ extends MonsterData
 @export var slam_radius: float = 0.0
 ## 내려치는 칸 (slam 그림의 몇째 칸, 0부터).
 @export var slam_hit_frame: int = 4
+
+## 속박 (사용자 요청: 모든 보스. 성벽 앞에서 치고 빠지는 영웅을 보스가 못 때렸다):
+## 시야(sight) 안에 성벽 앞 영웅이 있으면 그 영웅 모두를 root_duration초 동안 걷지 못하게 한다 (공격·스킬은 쓴다).
+## 쓰고 나면 root_cooldown초 동안 다시 쓰지 못한다. root_duration이 0이면 쓰지 않는다.
+@export var root_duration: float = 5.0
+@export var root_cooldown: float = 15.0

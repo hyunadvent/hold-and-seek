@@ -96,6 +96,10 @@ var _taunt_hero: int = -1
 var _taunt_age: float = 0.0
 ## 보스 스킬 쿨타임 (보스만).
 var _skill_timer: float = 0.0
+## 속박 (BossData.root_duration): 다시 쓸 수 있을 때까지 남은 시간(초), 쓴 순간 보이는 사슬 줄(영웅 발 위치, 남은 시간).
+var _root_cooldown_left: float = 0.0
+var _root_lines: Array[Vector2] = []
+var _root_line_left: float = 0.0
 ## 성벽(또는 성벽 위 영웅)을 공격하는 자리에 와 있는지. 근접은 성벽에 붙었을 때, 원거리는 사거리에서 멈춰 쏠 때.
 var _at_wall: bool = false
 
@@ -189,6 +193,7 @@ func _process(delta: float) -> void:
 	_update_sprite_anim(delta)
 	_update_slam()
 	_update_boss_skill(delta)
+	_update_boss_root(delta)
 	if _taunt_hero >= 0:
 		_taunt_age += delta
 		queue_redraw()
@@ -734,10 +739,61 @@ func _update_boss_skill(delta: float) -> void:
 	boss.skill.cast(context)
 
 
+## 속박: 시야 안에 성벽 앞 영웅이 있으면 그 영웅 모두를 묶는다 (BossData.root_duration초, 쿨타임 root_cooldown초).
+func _update_boss_root(delta: float) -> void:
+	var boss: BossData = _data as BossData
+	if boss == null or boss.root_duration <= 0.0:
+		return
+	if _root_line_left > 0.0:
+		_root_line_left -= delta
+		queue_redraw()
+	_root_cooldown_left -= delta
+	if _root_cooldown_left > 0.0:
+		return
+	var sight: float = Units.to_px(boss.sight)
+	var center: Vector2 = get_center()
+	_root_lines.clear()
+	for i: int in _squad.count():
+		if not _squad.is_alive(i) or not _squad.is_in_field(i):
+			continue
+		if center.distance_to(_squad.get_body_rect(i).get_center()) > sight:
+			continue
+		_squad.root_hero(i, boss.root_duration)
+		var body: Rect2 = _squad.get_body_rect(i)
+		_root_lines.append(Vector2(body.get_center().x, body.end.y))
+	if _root_lines.is_empty():
+		return
+	_root_cooldown_left = boss.root_cooldown
+	_root_line_left = ROOT_LINE_TIME
+	queue_redraw()
+
+
+## 속박을 쓴 순간 보스에서 묶인 영웅 발밑으로 뻗는 보랏빛 사슬 줄 [임시].
+const ROOT_LINE_TIME: float = 0.35
+const ROOT_LINE_COLOR: Color = Color("b07cff")
+
+
+func _draw_root_lines() -> void:
+	if _root_line_left <= 0.0:
+		return
+	var alpha: float = clampf(_root_line_left / ROOT_LINE_TIME, 0.0, 1.0)
+	var from: Vector2 = get_center() - position
+	for target: Vector2 in _root_lines:
+		var to: Vector2 = target - position
+		# 고리를 띄엄띄엄 찍어 사슬처럼 보이게 한다.
+		var length: float = from.distance_to(to)
+		var steps: int = maxi(int(length / 4.0), 1)
+		for k: int in steps + 1:
+			var p: Vector2 = from.lerp(to, float(k) / float(steps)).round()
+			draw_rect(Rect2(p - Vector2(1, 1), Vector2(3, 3)), Color("2a1240", alpha * 0.8))
+			draw_rect(Rect2(p - Vector2(0, 0), Vector2(2, 2) if k % 2 == 0 else Vector2(1, 1)), Color(ROOT_LINE_COLOR, alpha))
+
+
 ## 보스는 체력 막대를 몸 위에 보인다.
 func _draw_boss_hp(top: int) -> void:
 	if not (_data is BossData):
 		return
+	_draw_root_lines()
 	var width: float = _data.size + 8.0
 	var bar: Rect2 = Rect2(-width * 0.5, top - 5.0, width, 2.0)
 	draw_rect(bar, Color(0.1, 0.1, 0.12, 0.9))
