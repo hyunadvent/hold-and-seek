@@ -720,8 +720,9 @@ func _slam_hit(radius: float) -> void:
 	# 성벽 앞면 (보루가 반경 안에 걸치면 보루 앞면). 몬스터가 성벽에 붙어 서는 곳과 같다.
 	# 내려치기는 바닥의 원이라 세로로는 반경 x GROUND_SQUASH까지만 닿는다 (사용자 요청: 어그로로 성벽에서 떨어진 보스가
 	# 내려쳐도 성벽이 맞았다. 충격파가 성벽에 닿을 때만 맞는다).
+	# 그래도 떨어져서 때리는 것 같다고 해서(사용자 요청) 그 거리의 SLAM_WALL_REACH_RATE배까지만 본다.
 	var wall_gap: float = _stop_y + FortressArt.wall_front_y_span(feet.x - radius, feet.x + radius) - Battlefield.WALL_TOP - feet.y
-	if wall_gap <= radius * Battlefield.GROUND_SQUASH:
+	if wall_gap <= radius * Battlefield.GROUND_SQUASH * SLAM_WALL_REACH_RATE:
 		attacked.emit(_data.attack_damage)
 	if _slam_plank != null:
 		_obstacles.damage_plank(_slam_plank, _data.attack_damage)
@@ -858,6 +859,8 @@ func _field_hero_in_reach() -> int:
 ## 근접 공격이 그 영웅에게 닿는 거리 (몸 가운데끼리). 보통은 몸이 닿는 거리.
 ## 보스는 근접 영웅의 기본 공격보다 BOSS_REACH_MARGIN만큼 더 멀리서 때린다 (사용자 요청: 근접 영웅이 보스를 칠 수 있으면 보스도 그 영웅을 칠 수 있다).
 const BOSS_REACH_MARGIN: float = 4.0
+## [임시] 내려치기가 성벽에 닿는 세로 거리 = 바닥 타원 세로 반경(약 31px) x 이 값 (약 15px).
+const SLAM_WALL_REACH_RATE: float = 0.5
 
 
 func _melee_reach_to_hero(body: Rect2) -> float:
