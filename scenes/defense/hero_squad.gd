@@ -439,6 +439,19 @@ func _update_ranged_chase(i: int) -> void:
 	_battlefield().set_hero_chase(i, center.x + side * dx, Units.to_px(state.data.move_speed))
 
 
+## 근접 영웅 기본 공격이 닿는 가장 긴 거리(px, 몸 가운데부터. 반원은 반지름, 직사각형은 길이). 근접 영웅이 없으면 0.
+## 보스는 이보다 멀리서 때린다 (Monster._melee_reach_to_hero).
+func get_max_melee_reach_px() -> float:
+	var best: float = 0.0
+	for state: HeroState in _heroes:
+		var attack: BasicAttackData = state.data.basic_attack
+		if attack == null or attack.kind != BasicAttackData.Kind.MELEE:
+			continue
+		var reach: float = Units.to_px(attack.rect_length) if attack.is_rect() else Units.to_px(attack.area) * 0.5
+		best = maxf(best, reach)
+	return best
+
+
 func _update_attacks(delta: float) -> void:
 	_update_melee_chase()
 	for i: int in _heroes.size():

@@ -345,7 +345,7 @@ func _pick_ranged_target() -> int:
 func _engage_field_hero(delta: float, hero_index: int) -> void:
 	var body: Rect2 = _squad.get_body_rect(hero_index)
 	var center: Vector2 = get_center()
-	if center.distance_to(body.get_center()) > get_radius() + body.size.x * 0.5 + 1.0 and not _slam_reaches(body):
+	if center.distance_to(body.get_center()) > _melee_reach_to_hero(body) and not _slam_reaches(body):
 		_move(delta, body.get_center())
 		return
 	_attack_timer += delta
@@ -713,7 +713,9 @@ func _slam_hit(radius: float) -> void:
 			continue
 		var body: Rect2 = _squad.get_body_rect(i)
 		var nearest: Vector2 = Vector2(clampf(feet.x, body.position.x, body.end.x), clampf(feet.y, body.position.y, body.end.y))
-		if feet.distance_to(nearest) <= radius:
+		# 성벽 앞 영웅은 보스의 근접 공격 거리 안이어도 맞는다 (근접 영웅이 보스를 치는 거리보다 길다).
+		var in_reach: bool = _squad.is_in_field(i) and get_center().distance_to(body.get_center()) <= _melee_reach_to_hero(body)
+		if feet.distance_to(nearest) <= radius or in_reach:
 			attacked_hero.emit(i, _data.attack_damage)
 	# 성벽 앞면 (보루가 반경 안에 걸치면 보루 앞면). 몬스터가 성벽에 붙어 서는 곳과 같다.
 	if _stop_y + FortressArt.wall_front_y_span(feet.x - radius, feet.x + radius) - Battlefield.WALL_TOP - feet.y <= radius:
@@ -840,7 +842,7 @@ func _field_hero_in_reach() -> int:
 		if not _squad.is_alive(i) or not _squad.is_in_field(i):
 			continue
 		var body: Rect2 = _squad.get_body_rect(i)
-		var reach: float = get_radius() + body.size.x * 0.5 + 1.0
+		var reach: float = _melee_reach_to_hero(body)
 		if _data.attack_kind == MonsterData.AttackKind.RANGED:
 			reach = Units.to_px(_data.attack_range)
 		var distance: float = center.distance_to(body.get_center())
@@ -848,6 +850,18 @@ func _field_hero_in_reach() -> int:
 			best = i
 			best_distance = distance
 	return best
+
+
+## 근접 공격이 그 영웅에게 닿는 거리 (몸 가운데끼리). 보통은 몸이 닿는 거리.
+## 보스는 근접 영웅의 기본 공격보다 BOSS_REACH_MARGIN만큼 더 멀리서 때린다 (사용자 요청: 근접 영웅이 보스를 칠 수 있으면 보스도 그 영웅을 칠 수 있다).
+const BOSS_REACH_MARGIN: float = 4.0
+
+
+func _melee_reach_to_hero(body: Rect2) -> float:
+	var reach: float = get_radius() + body.size.x * 0.5 + 1.0
+	if _data is BossData:
+		reach = maxf(reach, _squad.get_max_melee_reach_px() + get_radius() + BOSS_REACH_MARGIN)
+	return reach
 
 
 ## 판을 부수는 몬스터인지: 근접-지상 보스.
