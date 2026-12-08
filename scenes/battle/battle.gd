@@ -55,7 +55,25 @@ func _ready() -> void:
 	_caster.damage_dealt.connect(_numbers.add_monster_damage)
 	_squad.hero_number.connect(_numbers.add_hero_number)
 	_squad.hero_died.connect(func(_i: int) -> void: _check_end())
+	# 아래 스킬바의 영웅 묶음을 누르면 그 영웅을 고른다 (디펜스와 같다. 같은 영웅이면 취소).
+	_skill_bar.hero_clicked.connect(func(hero_index: int) -> void:
+		if not ended and not _caster.is_aiming():
+			_squad.set_selected(-1 if hero_index == _squad.selected else hero_index))
 	start()
+
+
+## 고른 영웅을 누르고 있는 방향키(또는 WASD) 쪽으로 걷게 한다 (디펜스와 같다. 조준 중에는 하지 않는다).
+func _process(delta: float) -> void:
+	if ended or _squad.selected < 0 or _caster.is_aiming():
+		return
+	var dir: Vector2 = Vector2(
+		float(_held(KEY_RIGHT, KEY_D)) - float(_held(KEY_LEFT, KEY_A)),
+		float(_held(KEY_DOWN, KEY_S)) - float(_held(KEY_UP, KEY_W)))
+	_squad.step_selected(dir, delta)
+
+
+func _held(arrow: Key, letter: Key) -> bool:
+	return Input.is_physical_key_pressed(arrow) or Input.is_physical_key_pressed(letter)
 
 
 ## 배경: 탐색에서 온 전투면 마주친 칸(GameState.run.battle_cell)으로 고르고, 따로 실행한 시험이면 실행 인자
@@ -178,6 +196,7 @@ func _finish(victory: bool) -> void:
 	ended = true
 	won = victory
 	_squad.fighting = false
+	_squad.set_selected(-1)
 	_caster.cancel_aim()
 	_caster.active = false
 	_caster.state_changed.emit()
@@ -211,7 +230,10 @@ func _on_result_pressed() -> void:
 # --- 입력 (디펜스와 같다) ------------------------------------------------
 
 func _gui_input(event: InputEvent) -> void:
-	if ended or not _caster.is_aiming():
+	if ended:
+		return
+	if not _caster.is_aiming():
+		_handle_move_input(event)
 		return
 	if event is InputEventMouseMotion:
 		_caster.update_aim((event as InputEventMouseMotion).position)
@@ -225,12 +247,36 @@ func _gui_input(event: InputEvent) -> void:
 			_caster.cancel_aim()
 
 
+## 영웅 고르기와 옮기기 (스킬을 조준하고 있지 않을 때, 디펜스와 같다):
+##  - 영웅을 눌러 고른다. 같은 영웅을 다시 누르면 취소, 다른 영웅을 누르면 그 영웅으로 바꾼다.
+##  - 고른 뒤 들판을 누르면 그리로 걸어간다 (고르기는 그대로).
+##  - 오른쪽 클릭이나 Esc로 고르기를 푼다. 풀면 그 영웅은 다시 스스로 움직인다.
+func _handle_move_input(event: InputEvent) -> void:
+	var button: InputEventMouseButton = event as InputEventMouseButton
+	if button == null or not button.pressed:
+		return
+	if button.button_index == MOUSE_BUTTON_RIGHT:
+		_squad.set_selected(-1)
+		return
+	if button.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var hero: int = _squad.hero_at_point(button.position)
+	if hero >= 0:
+		_squad.set_selected(-1 if hero == _squad.selected else hero)
+		return
+	_squad.order_walk(button.position)
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
 	if key == null or not key.pressed or key.echo or ended:
 		return
 	if key.keycode == KEY_ESCAPE:
-		_caster.cancel_aim()
+		# 조준 중이면 조준만 취소하고, 아니면 영웅 고르기를 푼다 (디펜스와 같다).
+		if _caster.is_aiming():
+			_caster.cancel_aim()
+		else:
+			_squad.set_selected(-1)
 		return
 	if key.keycode == KEY_F9:
 		# 색 보정 켜고 끄기 (디펜스와 같다)

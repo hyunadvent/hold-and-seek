@@ -18,6 +18,16 @@ const COLOR_EYE: Color = Color("f6e27a")
 ## 스프라이트 1픽셀을 화면 몇 픽셀로 그리는지. 디펜스 성벽 위와 같은 2배 (몸 약 36px, 1배는 너무 작아 보였다).
 const SPRITE_SCALE: float = 2.0
 const COLOR_DOWN: Color = Color(0.3, 0.3, 0.32, 0.8)
+## 고른 영웅 둘레의 깜빡이는 테두리 색 (디펜스 Battlefield.COLOR_MOVE_SELECT와 같다).
+const COLOR_SELECT: Color = Color(0.45, 0.9, 1.0)
+## 고른 영웅을 직접 옮기는 속도: 전투가 시작될 때 걷던 속도(move_speed_px)의 이 배수 (사용자 요청: 2배).
+const MANUAL_SPEED_RATE: float = 2.0
+
+## 고른 영웅 (디펜스와 같은 방식, 없으면 -1). 고른 동안에는 스스로 걷지 않고, 클릭한 곳이나 방향키 쪽으로만 걷는다.
+## 그 자리에서 닿는 몬스터는 그대로 친다. 고르기를 풀면 다시 스스로 움직인다 (사용자 결정).
+var selected: int = -1
+## 고른 영웅이 클릭으로 걸어가는 곳 (없으면 NAN).
+var _manual_goal: Vector2 = Vector2(NAN, NAN)
 
 ## 영웅의 발 위치 (몸의 아래쪽 가운데).
 var _feet: Array[Vector2] = []
@@ -36,6 +46,8 @@ var _walking: Array[bool] = []
 
 func setup_battle(heroes: Array[HeroData], monsters: Array[Monster], starts: Array[Vector2]) -> void:
 	setup(heroes, monsters)
+	selected = -1
+	_manual_goal = Vector2(NAN, NAN)
 	_feet = starts.duplicate()
 	_prev_feet = _feet.duplicate()
 	_walking.clear()
@@ -101,11 +113,24 @@ func _process(delta: float) -> void:
 		flash[2] -= delta
 	_side_flashes = _side_flashes.filter(func(flash: Array) -> bool: return flash[2] > 0.0)
 	_update_walking()
+	if selected >= 0 and not is_alive(selected):
+		set_selected(-1)
 	if not fighting:
 		return
+	_step_manual_goal(delta)
 	for i: int in _heroes.size():
 		var state: HeroState = _heroes[i]
 		if not state.alive or state.data.basic_attack == null:
+			continue
+		if i == selected:
+			# 고른 영웅: 다가가지 않고 그 자리에서 닿는 몬스터만 친다.
+			state.attack_timer -= delta
+			if state.attack_timer <= 0.0:
+				if _attack(i, state.data.basic_attack):
+					state.attack_timer = get_basic_cooldown(i)
+					play_action(i, HeroSprite.ATTACK)
+				else:
+					state.attack_timer = 0.0
 			continue
 		var attack: BasicAttackData = state.data.basic_attack
 		var target: Monster = _closest_monster(i)
@@ -134,6 +159,54 @@ func _process(delta: float) -> void:
 			else:
 				state.attack_timer = 0.0
 	_separate()
+
+
+## 고르기 테두리와 누르는 자리: 그림 크기에 맞춘 사각형 (디펜스 성벽 위 영웅과 같은 20x32). 몸 판정(BODY_SIZE)보다 크다.
+func get_select_rect(hero_index: int) -> Rect2:
+	var feet: Vector2 = _feet[hero_index].round()
+	return Rect2(feet.x - 10.0, feet.y - 32.0, 20.0, 32.0)
+
+
+## 누른 점에 있는 살아 있는 영웅 (그림 크기 사각형으로 잰다). 없으면 -1.
+func hero_at_point(point: Vector2) -> int:
+	for i: int in _heroes.size():
+		if _heroes[i].alive and get_select_rect(i).grow(2.0).has_point(point):
+			return i
+	return -1
+
+
+## 영웅을 고른다 (-1이면 고르기를 푼다). 클릭으로 가던 곳은 지운다.
+func set_selected(hero_index: int) -> void:
+	if hero_index >= 0 and not is_alive(hero_index):
+		hero_index = -1
+	selected = hero_index
+	_manual_goal = Vector2(NAN, NAN)
+
+
+## 고른 영웅을 point로 걷게 한다 (들판 안으로 맞춘다).
+func order_walk(point: Vector2) -> void:
+	if selected < 0:
+		return
+	_manual_goal = point.clamp(bounds.position, bounds.end)
+
+
+## 고른 영웅을 dir 쪽으로 이번 프레임만큼 걷게 한다 (방향키·WASD). 클릭으로 가던 곳은 지운다.
+func step_selected(dir: Vector2, delta: float) -> void:
+	if selected < 0 or dir == Vector2.ZERO or not fighting:
+		return
+	_manual_goal = Vector2(NAN, NAN)
+	_feet[selected] = (_feet[selected] + dir.normalized() * move_speed_px * MANUAL_SPEED_RATE * delta).clamp(bounds.position, bounds.end)
+
+
+func _step_manual_goal(delta: float) -> void:
+	if selected < 0 or is_nan(_manual_goal.x):
+		return
+	var step: float = move_speed_px * MANUAL_SPEED_RATE * delta
+	if _feet[selected].distance_to(_manual_goal) <= step:
+		_feet[selected] = _manual_goal
+		_manual_goal = Vector2(NAN, NAN)
+	else:
+		_feet[selected] += _feet[selected].direction_to(_manual_goal) * step
 
 
 ## 살아 있는 근접 영웅 중 가장 앞(오른쪽)에 선 영웅의 x. 근접 영웅이 없으면 끝없이 앞.
@@ -270,6 +343,12 @@ func _draw() -> void:
 		draw_rect(Rect2(body.end.x - 6.0, body.position.y + 6.0, 2.0, 2.0), COLOR_EYE)
 		draw_rect(Rect2(body.end.x - 3.0, body.position.y + 6.0, 2.0, 2.0), COLOR_EYE)
 	super._draw()
+	# 고른 영웅: 몸 둘레가 깜빡인다 (디펜스와 같다).
+	if selected >= 0 and is_alive(selected):
+		var picked: Rect2 = get_select_rect(selected)
+		var pulse: float = 0.55 + 0.45 * sin(_time * TAU * 2.0)
+		draw_rect(picked.grow(2.0), Color(COLOR_SELECT, pulse), false, 1.0)
+		draw_rect(picked.grow(3.0), Color(COLOR_SELECT, pulse * 0.4), false, 1.0)
 	# 근접 공격 연출: 앞쪽 반원.
 	for flash: Array in _side_flashes:
 		var alpha: float = float(flash[2]) / MELEE_FLASH_TIME
