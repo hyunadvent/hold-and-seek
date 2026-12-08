@@ -718,7 +718,10 @@ func _slam_hit(radius: float) -> void:
 		if feet.distance_to(nearest) <= radius or in_reach:
 			attacked_hero.emit(i, _data.attack_damage)
 	# 성벽 앞면 (보루가 반경 안에 걸치면 보루 앞면). 몬스터가 성벽에 붙어 서는 곳과 같다.
-	if _stop_y + FortressArt.wall_front_y_span(feet.x - radius, feet.x + radius) - Battlefield.WALL_TOP - feet.y <= radius:
+	# 내려치기는 바닥의 원이라 세로로는 반경 x GROUND_SQUASH까지만 닿는다 (사용자 요청: 어그로로 성벽에서 떨어진 보스가
+	# 내려쳐도 성벽이 맞았다. 충격파가 성벽에 닿을 때만 맞는다).
+	var wall_gap: float = _stop_y + FortressArt.wall_front_y_span(feet.x - radius, feet.x + radius) - Battlefield.WALL_TOP - feet.y
+	if wall_gap <= radius * Battlefield.GROUND_SQUASH:
 		attacked.emit(_data.attack_damage)
 	if _slam_plank != null:
 		_obstacles.damage_plank(_slam_plank, _data.attack_damage)

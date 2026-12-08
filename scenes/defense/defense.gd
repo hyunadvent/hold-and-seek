@@ -560,7 +560,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if _phase == Phase.WAVE:
 		if _caster.is_aiming():
-			_set_move_selected(-1)
+			# 스킬을 조준·사용해도 고른 영웅은 그대로 둔다 (사용자 요청).
 			_handle_aim_input(event)
 		else:
 			_handle_move_input(event)
@@ -630,7 +630,7 @@ func _handle_move_input(event: InputEvent) -> void:
 		return
 	if _battlefield.is_hero_in_field(_move_selected) and point.y < FortressArt.wall_front_y(point.x):
 		_battlefield.order_hero_walk(_move_selected, point)
-	_set_move_selected(-1)
+	# 고르기는 그 영웅을 다시 누르거나 다른 영웅을 누를 때만 바뀐다 (오른쪽 클릭·Esc는 취소).
 
 
 ## 고른 영웅이 성벽 앞에 있으면 누르고 있는 방향키(또는 WASD) 쪽으로 걷는다.
@@ -668,8 +668,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if _phase == Phase.WAVE:
 		if key.keycode == KEY_ESCAPE:
-			_caster.cancel_aim()
-			_set_move_selected(-1)
+			# 조준 중이면 조준만 취소하고, 아니면 영웅 고르기를 취소한다.
+			if _caster.is_aiming():
+				_caster.cancel_aim()
+			else:
+				_set_move_selected(-1)
 			return
 		# Tab: 고른 영웅이 가까운 사다리로 가서 타고 내려가거나 올라온다.
 		if key.keycode == KEY_TAB:
@@ -692,7 +695,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		# 숫자키 1~5: 그 번호 영웅의 스킬 조준을 시작한다 (스킬바 버튼을 누른 것과 같다).
 		var hero_index: int = _get_hero_hotkey_index(key.keycode)
 		if hero_index >= 0 and hero_index < config.heroes.size():
-			_set_move_selected(-1)
 			_caster.key_hero(hero_index)
 			# 마우스를 움직이기 전에도 지금 마우스 위치에 조준 원이 보이게 한다.
 			_caster.update_aim(get_local_mouse_position())
@@ -1027,7 +1029,6 @@ func add_scorch(center: Vector2, radius: float, squash: float = 1.0) -> void:
 func _use_scroll(index: int = 0) -> void:
 	if _phase != Phase.WAVE:
 		return
-	_set_move_selected(-1)
 	_caster.request_scroll(index)
 	_caster.update_aim(get_local_mouse_position())
 
