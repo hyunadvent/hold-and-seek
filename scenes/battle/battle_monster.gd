@@ -66,6 +66,10 @@ func _process(delta: float) -> void:
 			var front_x: float = body.end.x + _body_radius()
 			var reach_y: float = body.size.y * 0.5 + _body_radius() * 0.5
 			in_reach = center.x >= body.end.x and center.x <= front_x + 2.0 and absf(center.y - hero_center.y) <= reach_y
+			# 보스는 근접 영웅의 기본 공격보다 멀리서 때린다 (사용자 요청: 근접 영웅이 보스를 칠 수 있으면 보스도 그 영웅을 칠 수 있다).
+			if _data is BossData and not in_reach:
+				var hero_front: Vector2 = _squad.get_front_point(target)
+				in_reach = hero_front.distance_to(center) <= _squad.get_max_melee_reach_px() + get_radius() + BOSS_REACH_MARGIN
 			goal = Vector2(front_x, clampf(center.y, hero_center.y - reach_y, hero_center.y + reach_y))
 		if not in_reach:
 			position += _approach_direction(center, goal) * _move_speed * delta

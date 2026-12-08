@@ -136,6 +136,10 @@ func _ready() -> void:
 		push_warning("타임어택 웨이브는 아직 만들지 않았다. 모든 몬스터 없애기로 진행한다.")
 	_place_archers()
 	_battlefield.set_movement_rules(Units.to_px(config.hero_rules.run_speed), config.hero_rules.climb_time, config.hero_rules.field_scale)
+	# 아래 스킬바의 영웅 묶음을 누르면 그 영웅을 고른다 (전장에서 영웅을 누른 것과 같다. 같은 영웅이면 취소).
+	_skill_bar.hero_clicked.connect(func(hero_index: int) -> void:
+		if _phase == Phase.WAVE and not _caster.is_aiming():
+			_set_move_selected(-1 if hero_index == _move_selected else hero_index))
 	_squad.hero_died.connect(func(hero_index: int) -> void:
 		if _squad.get_state(hero_index).data.is_protagonist:
 			_end_wave(false, "주인공이 쓰러졌습니다")

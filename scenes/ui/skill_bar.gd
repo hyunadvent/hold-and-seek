@@ -8,12 +8,15 @@ extends Panel
 @onready var _groups: Array[HeroSkillGroup] = [
 	$Row/Hero1, $Row/Hero2, $Row/Hero3, $Row/Hero4, $Row/Hero5
 ]
+## 영웅 묶음을 눌렀다 (조준 중이 아닐 때). hero_index는 영웅 번호.
+signal hero_clicked(hero_index: int)
 ## 빈 자리 아래를 비워 두는 칸 (묶음 하나만큼의 너비).
 var _spacers: Array[Control] = []
 
 
 func _ready() -> void:
 	for group: HeroSkillGroup in _groups:
+		group.hero_clicked.connect(func(hero_index: int) -> void: hero_clicked.emit(hero_index))
 		var spacer: Control = Control.new()
 		spacer.custom_minimum_size = Vector2(group.custom_minimum_size.x, 0.0)
 		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE

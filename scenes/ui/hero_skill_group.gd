@@ -8,6 +8,9 @@ extends HBoxContainer
 ## 단계: "Lv1 기본" / "Lv10 특수" / "Lv20 진화" (색으로도 구분한다).
 ## 체력: 묶음 아래쪽에 체력 막대와 "420/600" 숫자 (디펜스와 탐색 전투 모두). 보호막은 막대 끝에 흰색.
 ## 얼굴 자리: 치유처럼 영웅을 고르는 스킬을 조준 중이면 눌러서 이 영웅에게 쓴다 (디펜스와 탐색 전투 모두).
+## 조준 중이 아니면 얼굴 자리나 묶음 빈 곳을 왼쪽 클릭해 hero_clicked를 낸다 (디펜스: 그 영웅을 고른다, 영웅 옮기기).
+
+signal hero_clicked(hero_index: int)
 
 const COLOR_AIMING: Color = Color(1.0, 0.9, 0.4)
 const COLOR_PORTRAIT_SELECTED: Color = Color(1.6, 1.45, 0.7)
@@ -101,6 +104,9 @@ func setup(hero_index: int, hero: HeroData, caster: SkillCaster, _rules: HeroRul
 		_portrait.gui_input.connect(_on_portrait_input)
 		_portrait.mouse_entered.connect(func() -> void: _portrait_hovered = true)
 		_portrait.mouse_exited.connect(func() -> void: _portrait_hovered = false)
+		# 묶음의 빈 곳을 눌러도 고른다 (버튼·자동 켜기는 자기 일을 한다).
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		gui_input.connect(_on_group_input)
 	_auto_toggle.tooltip_text = "켜면 이 영웅은 쿨타임마다 스킬을 알아서 씁니다"
 	_auto_toggle.toggled.connect(func(on: bool) -> void: _caster.set_auto(_hero_index, on))
 	# 쿨타임 막: 버튼 위에 겹쳐 그리고, 클릭은 막지 않는다.
@@ -146,13 +152,26 @@ func _process(_delta: float) -> void:
 ## 오른쪽 클릭은 전장처럼 조준을 취소한다.
 func _on_portrait_input(event: InputEvent) -> void:
 	var button: InputEventMouseButton = event as InputEventMouseButton
-	if button == null or not button.pressed or _caster == null or not _caster.is_aiming():
+	if button == null or not button.pressed or _caster == null:
+		return
+	if not _caster.is_aiming():
+		if button.button_index == MOUSE_BUTTON_LEFT:
+			hero_clicked.emit(_hero_index)
+			accept_event()
 		return
 	if button.button_index == MOUSE_BUTTON_LEFT:
 		if _caster.confirm_aim_hero(_hero_index):
 			accept_event()
 	elif button.button_index == MOUSE_BUTTON_RIGHT:
 		_caster.cancel_aim()
+		accept_event()
+
+
+func _on_group_input(event: InputEvent) -> void:
+	var button: InputEventMouseButton = event as InputEventMouseButton
+	if button != null and button.pressed and button.button_index == MOUSE_BUTTON_LEFT \
+			and _caster != null and not _caster.is_aiming():
+		hero_clicked.emit(_hero_index)
 		accept_event()
 
 
