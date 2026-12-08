@@ -23,8 +23,9 @@ const COLOR_BODY: Color = Color("a0703a")
 ## 마우스를 올린 판(누르면 다시 집어 든다).
 const COLOR_BODY_HOVER: Color = Color("e0b070")
 const COLOR_EDGE: Color = Color("5c3a17")
-const COLOR_GHOST_OK: Color = Color(1.0, 1.0, 1.0, 0.5)
-const COLOR_GHOST_BLOCKED: Color = Color(0.9, 0.2, 0.2, 0.5)
+## 놓을 자리 미리보기: 실제 방책 그림을 반투명하게 (사용자 요청: 사각형 대신 장애물 모양 그대로). 못 놓는 자리는 붉게.
+const COLOR_GHOST_OK: Color = Color(1.0, 1.0, 1.0, 0.55)
+const COLOR_GHOST_BLOCKED: Color = Color(1.6, 0.35, 0.3, 0.55)
 
 
 ## 판 하나. a와 b는 양 끝점(640x360 좌표).
@@ -232,7 +233,7 @@ func _draw() -> void:
 	if _ghost_visible and hovered == null and get_remaining() > 0:
 		var ghost: Plank = _make_plank(_ghost_center)
 		var color: Color = COLOR_GHOST_OK if _can_place(ghost) else COLOR_GHOST_BLOCKED
-		_draw_plank_shape(ghost.a, ghost.b, thickness, color)
+		_draw_barricade(ghost.a, ghost.b, BARRICADE_WHOLE, color)
 
 
 ## 나무 말뚝 방책 (사용자 요청 "실제 전장", docs/art/defense_battlefield.md 4-1의 4번 그림): 도트 작업 세션의 barricade.png.
