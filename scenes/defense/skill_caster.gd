@@ -60,6 +60,14 @@ var monster_direction: Vector2 = Vector2.DOWN
 ## 바닥의 원이 화면에서 보이는 세로 비율 (비스듬히 내려다보는 화면). 원형 스킬의 범위·사거리 판정, 조준 원, 원 연출, 바닥 이펙트 그림이
 ## 모두 이 비율의 타원이다. 디펜스가 정한다 (Battlefield.GROUND_SQUASH). 탐색 전투는 1 (정원).
 var ground_squash: float = 1.0
+## 바닥 이펙트 그림(폭발 그림, 원 연출, 흩어지는 작은 폭발, 그을음)만의 세로 비율. 0보다 작으면 ground_squash를 따른다.
+## 탐색 전투는 판정·조준 원은 정원으로 두고 이펙트 그림만 디펜스와 같은 타원으로 그린다 (사용자 요청).
+var effect_squash: float = -1.0
+
+
+## 바닥 이펙트 그림의 세로 비율 (effect_squash, 없으면 ground_squash).
+func get_effect_squash() -> float:
+	return ground_squash if effect_squash < 0.0 else effect_squash
 
 var _slots: Array[Slot] = []
 var _monsters: Array[Monster] = []
@@ -249,7 +257,7 @@ func add_vfx(point: Vector2, radius: float, vfx: SkillVfx) -> void:
 ## 바닥에 깔리는 이펙트 그림 (폭발, 함성 고리): 세로를 ground_squash배로 누른다.
 func add_ground_vfx_at(point: Vector2, size: float, vfx: SkillVfx, delay: float = 0.0) -> VfxSprite:
 	var sprite: VfxSprite = add_vfx_at(point, size, vfx, 0.0, delay)
-	sprite.scale.y *= ground_squash
+	sprite.scale.y *= get_effect_squash()
 	return sprite
 
 
@@ -295,7 +303,7 @@ func add_trail(from: Vector2, direction: Vector2, length: float, width: float, s
 
 ## ground: 바닥 타원(ground_squash)으로 그린다. false면 정원.
 func add_ring_flash(point: Vector2, radius: float, color: Color, ground: bool = true) -> void:
-	_flashes.append({"kind": "ring", "point": point, "radius": radius, "color": color, "squash": ground_squash if ground else 1.0,
+	_flashes.append({"kind": "ring", "point": point, "radius": radius, "color": color, "squash": get_effect_squash() if ground else 1.0,
 			"time": FLASH_TIME, "duration": FLASH_TIME})
 
 

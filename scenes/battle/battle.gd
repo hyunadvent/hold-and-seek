@@ -114,6 +114,8 @@ func start() -> void:
 				var state: HeroSquad.HeroState = _squad.get_state(i)
 				state.hp = clampf(float(GameState.run.hero_hp[_heroes[i]]), 1.0, state.max_hp)
 	_caster.monster_direction = Vector2.LEFT
+	# 범위·조준 원은 정원 그대로, 스킬 이펙트 그림만 디펜스와 같은 바닥 타원 (사용자 요청).
+	_caster.effect_squash = Battlefield.GROUND_SQUASH
 	_caster.setup(_heroes, monsters, rules, _squad)
 	_skill_bar.setup(_heroes, _caster, rules)
 
