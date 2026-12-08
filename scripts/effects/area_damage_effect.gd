@@ -61,14 +61,14 @@ func _add_big_fx(context: SkillContext, radius: float) -> void:
 	if ring_color.a > 0.0:
 		context.fx.add_ring_flash(context.point, radius * ring_scale, ring_color)
 	if scorch and context.field != null and context.field.has_method("add_scorch"):
-		context.field.add_scorch(context.point, radius, context.fx.get_effect_squash())
+		context.field.add_scorch(context.point, radius, context.fx.ground_squash)
 	if shake_px > 0 and context.field != null and context.field.has_method("shake_screen"):
 		context.field.shake_screen(shake_px, shake_time)
 	if extra_vfx != null:
 		for i: int in extra_count:
 			# 둘레 쪽에 고르게 흩어 놓는다 (각도는 고르게, 거리는 반지름의 45~85%).
 			var angle: float = TAU * (float(i) + randf() * 0.6) / float(extra_count)
-			var offset: Vector2 = Vector2.from_angle(angle) * radius * randf_range(0.45, 0.85) * Vector2(1.0, context.fx.get_effect_squash())
+			var offset: Vector2 = Vector2.from_angle(angle) * radius * randf_range(0.45, 0.85) * Vector2(1.0, context.fx.ground_squash)
 			var size: float = radius * extra_size / extra_vfx.blast_radius
 			context.fx.add_ground_vfx_at(context.point + offset, size, extra_vfx,
 					extra_delay * float(i + 1) / float(extra_count))
