@@ -49,6 +49,12 @@ func setup(heroes: Array[HeroData], caster: SkillCaster, rules: HeroRules, slots
 			_spacers[slot].show()
 
 
+## 전장에서 고른 영웅(hero_index, 없으면 -1)의 묶음을 표시한다.
+func set_picked(hero_index: int) -> void:
+	for group: HeroSkillGroup in _groups:
+		group.picked = group.visible and group.get_hero_index() == hero_index and hero_index >= 0
+
+
 ## 오른쪽 끝 width px를 비워 둔다 (디펜스의 인스턴트 아이템 칸 자리). 영웅 묶음들은 그 절반만큼 왼쪽으로 간다.
 func reserve_right(width: float) -> void:
 	_row.offset_right = -width

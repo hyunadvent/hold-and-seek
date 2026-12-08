@@ -62,10 +62,13 @@ func _process(delta: float) -> void:
 		if _data.attack_kind == MonsterData.AttackKind.RANGED:
 			in_reach = center.distance_to(hero_center) <= Units.to_px(_data.attack_range)
 		else:
-			# 근접은 영웅 앞(오른쪽)에 서야 친다 (사방에서 둘러싸지 않는다). 위아래로는 영웅 키만큼 비껴 서도 된다.
-			var front_x: float = body.end.x + _body_radius()
+			# 근접은 영웅 앞(영웅이 바라보는 쪽)에 서야 친다 (사방에서 둘러싸지 않는다). 위아래로는 영웅 키만큼 비껴 서도 된다.
+			var facing: float = (_squad as BattleSquad).get_facing(target) if _squad is BattleSquad else 1.0
+			var edge_x: float = body.end.x if facing > 0.0 else body.position.x
+			var front_x: float = edge_x + _body_radius() * facing
 			var reach_y: float = body.size.y * 0.5 + _body_radius() * 0.5
-			in_reach = center.x >= body.end.x and center.x <= front_x + 2.0 and absf(center.y - hero_center.y) <= reach_y
+			var ahead: float = (center.x - edge_x) * facing
+			in_reach = ahead >= 0.0 and ahead <= _body_radius() + 2.0 and absf(center.y - hero_center.y) <= reach_y
 			# 보스는 근접 영웅의 기본 공격보다 멀리서 때린다 (사용자 요청: 근접 영웅이 보스를 칠 수 있으면 보스도 그 영웅을 칠 수 있다).
 			if _data is BossData and not in_reach:
 				var hero_front: Vector2 = _squad.get_front_point(target)

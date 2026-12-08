@@ -653,6 +653,7 @@ func _set_move_selected(hero_index: int) -> void:
 		hero_index = -1
 	_move_selected = hero_index
 	_battlefield.set_move_selected(hero_index)
+	_skill_bar.set_picked(hero_index)
 
 
 ## 배치 단계: Q/E로도 판의 각도를 돌린다. 웨이브: Esc로 조준이나 영웅 고르기를 취소한다.

@@ -28,6 +28,14 @@ const MANUAL_SPEED_RATE: float = 2.0
 var selected: int = -1
 ## 고른 영웅이 클릭으로 걸어가는 곳 (없으면 NAN).
 var _manual_goal: Vector2 = Vector2(NAN, NAN)
+## 고른 영웅이 이번 화면에 걸었는지 (걸었으면 걷는 쪽을 보고, 아니면 몬스터 쪽을 본다).
+var _selected_moved: bool = false
+## 방향키로 걸었는지 (battle.gd의 _process가 squad보다 먼저 또는 나중에 돌아도 한 화면 늦게 반영된다).
+var _key_moved: bool = false
+## 영웅마다 바라보는 쪽 (1 오른쪽, -1 왼쪽).
+var _facing: Array[float] = []
+## 몬스터와 가로 차이가 이보다 작으면 돌아서지 않는다 (px).
+const FACING_DEADZONE: float = 4.0
 
 ## 영웅의 발 위치 (몸의 아래쪽 가운데).
 var _feet: Array[Vector2] = []
@@ -37,7 +45,7 @@ var bounds: Rect2 = Rect2(0, 0, 640, 300)
 var fighting: bool = false
 ## 탐색 전투의 이동 속도(px/초). 영웅 모두 같고, 몬스터의 기본 속도와도 같다 (BattleData.base_move_speed).
 var move_speed_px: float = 54.0
-## 근접 공격 연출 (오른쪽 반원): [중심, 반지름, 남은 시간]
+## 근접 공격 연출 (바라보는 쪽 반원): [중심, 반지름, 남은 시간, 바라보는 쪽 1·-1]
 var _side_flashes: Array[Array] = []
 ## 지난 화면의 발 위치 (걷는 중인지 알아내는 데 쓴다)와, 영웅마다 걷는 중인지.
 var _prev_feet: Array[Vector2] = []
@@ -52,6 +60,10 @@ func setup_battle(heroes: Array[HeroData], monsters: Array[Monster], starts: Arr
 	_prev_feet = _feet.duplicate()
 	_walking.clear()
 	_walking.resize(_feet.size())
+	_facing.clear()
+	for i: int in _feet.size():
+		_facing.append(1.0)
+	_selected_moved = false
 	for state: HeroState in _heroes:
 		state.attack_timer = state.data.basic_attack.cooldown * randf() if state.data.basic_attack != null else 0.0
 
@@ -61,10 +73,46 @@ func get_body_rect(hero_index: int) -> Rect2:
 	return Rect2(feet - Vector2(BODY_SIZE.x * 0.5, BODY_SIZE.y), BODY_SIZE)
 
 
-## 영웅의 앞쪽 가운데 (오른쪽, 몬스터 쪽). 기본 공격과 스킬이 여기서 나간다.
+## 영웅의 앞쪽 가운데 (바라보는 쪽). 기본 공격과 스킬이 여기서 나간다.
 func get_front_point(hero_index: int) -> Vector2:
 	var body: Rect2 = get_body_rect(hero_index)
-	return Vector2(body.end.x, body.get_center().y)
+	return Vector2(body.end.x if get_facing(hero_index) > 0.0 else body.position.x, body.get_center().y)
+
+
+## 영웅이 바라보는 쪽: 1 오른쪽, -1 왼쪽 (사용자 요청: 뒤쪽 몬스터를 보고 그쪽으로 간다).
+##  - 스스로 움직이는 영웅: 가장 가까운 몬스터 쪽을 본다.
+##  - 고른 영웅: 걸으면 걷는 쪽, 서 있으면 가장 가까운 몬스터 쪽.
+func get_facing(hero_index: int) -> float:
+	return _facing[hero_index] if hero_index < _facing.size() else 1.0
+
+
+## 그림 방향 이름 (HeroSprite): "right" 또는 "left".
+func facing_name(hero_index: int) -> String:
+	return "right" if get_facing(hero_index) > 0.0 else "left"
+
+
+## 가장 가까운 몬스터 쪽으로 돌아선다 (가로 차이가 FACING_DEADZONE보다 클 때만, 겹칠 때 떨리지 않게).
+func _face_closest(hero_index: int) -> void:
+	var center: Vector2 = get_body_rect(hero_index).get_center()
+	var best: Monster = null
+	var best_distance: float = INF
+	for monster: Monster in _monsters:
+		var distance: float = center.distance_to(monster.get_center())
+		if distance < best_distance:
+			best = monster
+			best_distance = distance
+	if best == null:
+		return
+	var dx: float = best.get_center().x - center.x
+	if absf(dx) > FACING_DEADZONE:
+		_facing[hero_index] = signf(dx)
+
+
+## 고른 영웅이 dx만큼 걸었으면 그쪽을 본다.
+func _face_move(dx: float) -> void:
+	if absf(dx) > 0.01:
+		_facing[selected] = signf(dx)
+		_selected_moved = true
 
 
 func get_feet(hero_index: int) -> Vector2:
@@ -120,7 +168,11 @@ func _process(delta: float) -> void:
 	_step_manual_goal(delta)
 	for i: int in _heroes.size():
 		var state: HeroState = _heroes[i]
-		if not state.alive or state.data.basic_attack == null:
+		if not state.alive:
+			continue
+		if i != selected or not _selected_moved:
+			_face_closest(i)
+		if state.data.basic_attack == null:
 			continue
 		if i == selected:
 			# 고른 영웅: 다가가지 않고 그 자리에서 닿는 몬스터만 친다.
@@ -142,13 +194,16 @@ func _process(delta: float) -> void:
 		# 직사각형 근접은 몬스터가 직사각형 안에 들어올 때까지 다가간다 (폭이 좁아 거리만으로는 안 맞을 수 있다).
 		var too_far: bool = front.distance_to(center) > reach * (RANGED_STOP if attack.kind == BasicAttackData.Kind.RANGED else 0.95)
 		if attack.is_rect():
-			too_far = not attack.rect_hits(front, Vector2.RIGHT, center, target.get_radius())
+			too_far = not attack.rect_hits(front, Vector2(_facing[i], 0.0), center, target.get_radius())
 		if too_far:
 			var speed: float = move_speed_px
 			if attack.kind == BasicAttackData.Kind.RANGED:
-				# 원거리는 줄을 지키며 앞으로만 가고, 근접 영웅보다 앞서지 않는다 (뒤에서 쏜다).
+				# 원거리는 줄을 지키며 바라보는 쪽으로만 가고, 오른쪽으로 갈 때는 근접 영웅보다 앞서지 않는다 (뒤에서 쏜다).
 				var step: float = minf(speed * delta, maxf(front.distance_to(center) - reach * RANGED_STOP, 0.0))
-				_feet[i].x = minf(_feet[i].x + step, maxf(_feet[i].x, _melee_front_x() - RANGED_BEHIND))
+				if _facing[i] > 0.0:
+					_feet[i].x = minf(_feet[i].x + step, maxf(_feet[i].x, _melee_front_x() - RANGED_BEHIND))
+				else:
+					_feet[i].x -= step
 			else:
 				_feet[i] += front.direction_to(center) * speed * delta
 		state.attack_timer -= delta
@@ -195,18 +250,26 @@ func step_selected(dir: Vector2, delta: float) -> void:
 	if selected < 0 or dir == Vector2.ZERO or not fighting:
 		return
 	_manual_goal = Vector2(NAN, NAN)
+	var before: float = _feet[selected].x
 	_feet[selected] = (_feet[selected] + dir.normalized() * move_speed_px * MANUAL_SPEED_RATE * delta).clamp(bounds.position, bounds.end)
+	_face_move(_feet[selected].x - before)
+	_key_moved = true
 
 
 func _step_manual_goal(delta: float) -> void:
+	# 고른 영웅이 걷는 중인지는 이 화면의 클릭 이동과 지난 화면의 방향키 이동으로 정한다.
+	_selected_moved = _key_moved
+	_key_moved = false
 	if selected < 0 or is_nan(_manual_goal.x):
 		return
+	var before: float = _feet[selected].x
 	var step: float = move_speed_px * MANUAL_SPEED_RATE * delta
 	if _feet[selected].distance_to(_manual_goal) <= step:
 		_feet[selected] = _manual_goal
 		_manual_goal = Vector2(NAN, NAN)
 	else:
 		_feet[selected] += _feet[selected].direction_to(_manual_goal) * step
+	_face_move(_feet[selected].x - before)
 
 
 ## 살아 있는 근접 영웅 중 가장 앞(오른쪽)에 선 영웅의 x. 근접 영웅이 없으면 끝없이 앞.
@@ -244,7 +307,7 @@ func _attack(hero_index: int, attack: BasicAttackData) -> bool:
 	var damage: float = get_basic_damage(hero_index) * get_attack_multiplier(hero_index)
 	if attack.is_rect():
 		# 바라보는 방향(오른쪽, 몬스터 쪽)으로 뻗은 직사각형 안의 몬스터를 모두 친다.
-		return _rect_attack(front, Vector2.RIGHT, attack, damage)
+		return _rect_attack(front, Vector2(_facing[hero_index], 0.0), attack, damage)
 	if attack.kind == BasicAttackData.Kind.MELEE:
 		# 앞쪽 범위(지름 = area) 안의 몬스터를 모두 친다.
 		var reach: float = _reach(attack)
@@ -253,8 +316,8 @@ func _attack(hero_index: int, attack: BasicAttackData) -> bool:
 			if front.distance_to(monster.get_center()) <= reach + monster.get_radius():
 				monster.take_damage(damage, attack.element, false)
 				hit = true
-		if hit and not show_melee_vfx(attack, front, Vector2.RIGHT, reach):
-			_side_flashes.append([front, reach, MELEE_FLASH_TIME])
+		if hit and not show_melee_vfx(attack, front, Vector2(_facing[hero_index], 0.0), reach):
+			_side_flashes.append([front, reach, MELEE_FLASH_TIME, _facing[hero_index]])
 		return hit
 	# 원거리: 사거리 안에서 가장 가까운 몬스터 (이미 죽게 된 몬스터는 건너뛴다).
 	var reach_px: float = _reach(attack)
@@ -271,7 +334,7 @@ func _attack(hero_index: int, attack: BasicAttackData) -> bool:
 		return false
 	var projectile: HeroProjectile = HeroProjectile.new()
 	# 그림에 정해진 곳(멀린의 지팡이 끝 등)이 있으면 거기서 나간다. 탐색 전투에서는 오른쪽을 본다.
-	projectile.position = HeroSprite.attack_point(_heroes[hero_index].data, "right", _feet[hero_index], SPRITE_SCALE, front)
+	projectile.position = HeroSprite.attack_point(_heroes[hero_index].data, facing_name(hero_index), _feet[hero_index], SPRITE_SCALE, front)
 	projectile.setup(target, damage, attack, _monsters)
 	get_parent().add_child(projectile)
 	return true
@@ -310,14 +373,14 @@ func draw_shadows(canvas: CanvasItem) -> void:
 		var frames: SpriteFrames = _heroes[i].data.sprite_frames
 		if frames != null:
 			var frame: Array = _current_frame(i)
-			HeroSprite.draw(canvas, frames, frame[0], "right", frame[1], _feet[i], SPRITE_SCALE)
+			HeroSprite.draw(canvas, frames, frame[0], facing_name(i), frame[1], _feet[i], SPRITE_SCALE)
 
 
 ## 영웅이 지금 그리는 동작과 그 동작의 시간: [동작, 시간]. 하던 동작이 끝났으면 걷기나 서기로 돌아간다.
 func _current_frame(hero_index: int) -> Array:
 	var state: HeroState = _heroes[hero_index]
 	var action: StringName = state.action
-	if action == &"" or (state.alive and HeroSprite.is_finished(state.data.sprite_frames, action, "right", state.action_time)):
+	if action == &"" or (state.alive and HeroSprite.is_finished(state.data.sprite_frames, action, facing_name(hero_index), state.action_time)):
 		action = HeroSprite.WALK if hero_index < _walking.size() and _walking[hero_index] else HeroSprite.IDLE
 		state.action = &""
 	var time: float = state.action_time if state.action != &"" else _time
@@ -334,7 +397,7 @@ func _draw() -> void:
 		var frames: SpriteFrames = _heroes[i].data.sprite_frames
 		if frames != null:
 			var frame: Array = _current_frame(i)
-			HeroSprite.draw(self, frames, frame[0], "right", frame[1], _feet[i], SPRITE_SCALE)
+			HeroSprite.draw(self, frames, frame[0], facing_name(i), frame[1], _feet[i], SPRITE_SCALE)
 			continue
 		if not _heroes[i].alive:
 			draw_rect(Rect2(body.position.x - 5.0, body.end.y - 6.0, BODY_SIZE.y, 6.0), COLOR_DOWN)
@@ -352,4 +415,5 @@ func _draw() -> void:
 	# 근접 공격 연출: 앞쪽 반원.
 	for flash: Array in _side_flashes:
 		var alpha: float = float(flash[2]) / MELEE_FLASH_TIME
-		draw_arc(flash[0], flash[1], -PI * 0.5, PI * 0.5, 16, Color(1.0, 1.0, 1.0, alpha * 0.8), 1.0)
+		var start: float = -PI * 0.5 if float(flash[3]) > 0.0 else PI * 0.5
+		draw_arc(flash[0], flash[1], start, start + PI, 16, Color(1.0, 1.0, 1.0, alpha * 0.8), 1.0)

@@ -58,12 +58,19 @@ var _key_label: Label
 var _item_button: Button
 ## 마우스가 얼굴 자리 위에 있는지 (치유 대상 고르기 강조).
 var _portrait_hovered: bool = false
+## 이 영웅이 전장에서 골라져 있는지 (영웅 옮기기). 묶음 둘레가 전장의 고르기 테두리처럼 깜빡인다 (SkillBar.set_picked).
+var picked: bool = false
+const COLOR_PICKED: Color = Color(0.45, 0.9, 1.0)
 
 @onready var _portrait: Panel = $Portrait
 @onready var _portrait_text: Label = $Portrait/Text
 @onready var _button: Button = $Skill/Button
 @onready var _stage_label: Label = $Skill/Row/Stage
 @onready var _auto_toggle: Button = $Skill/Row/AutoToggle
+
+
+func get_hero_index() -> int:
+	return _hero_index
 
 
 func setup(hero_index: int, hero: HeroData, caster: SkillCaster, _rules: HeroRules) -> void:
@@ -184,8 +191,12 @@ func _draw() -> void:
 	if state == null or state.max_hp <= 0.0:
 		return
 	# 바탕 카드 (얼굴·버튼·체력 막대를 한 판에 담는다).
-	UiStyle.draw_card(self, Rect2(1.0, -CARD_TOP, size.x - 2.0,
-			CARD_TOP + size.y + HP_BAR_GAP + HP_BAR_HEIGHT + CARD_BOTTOM))
+	var card: Rect2 = Rect2(1.0, -CARD_TOP, size.x - 2.0, CARD_TOP + size.y + HP_BAR_GAP + HP_BAR_HEIGHT + CARD_BOTTOM)
+	UiStyle.draw_card(self, card)
+	if picked:
+		var pulse: float = 0.7 + 0.3 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 2.0)
+		draw_rect(card, Color(COLOR_PICKED, pulse), false, 1.0)
+		draw_rect(card.grow(-1.0), Color(COLOR_PICKED, pulse * 0.6), false, 1.0)
 	var left: float = _portrait.position.x
 	var right: float = $Skill.position.x + $Skill.size.x
 	var bar: Rect2 = Rect2(left, size.y + HP_BAR_GAP, right - left, HP_BAR_HEIGHT)

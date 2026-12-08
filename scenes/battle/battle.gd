@@ -64,6 +64,7 @@ func _ready() -> void:
 
 ## 고른 영웅을 누르고 있는 방향키(또는 WASD) 쪽으로 걷게 한다 (디펜스와 같다. 조준 중에는 하지 않는다).
 func _process(delta: float) -> void:
+	_skill_bar.set_picked(_squad.selected)
 	if ended or _squad.selected < 0 or _caster.is_aiming():
 		return
 	var dir: Vector2 = Vector2(
