@@ -12,8 +12,9 @@ extends Node2D
 ## F10 또는 실행 인자 `-- --lighting=off`로 끄고 켠다 (같은 장면 비교용). 판정과는 상관없다.
 ## 전장(Battlefield)이 들어올 때 자식으로 붙인다. 탐색 맵은 이 노드가 없어 그대로다.
 
-## 어둡게 깔 색 (해 질 녘, 살짝 남보라). 1이면 그대로.
-const AMBIENT: Color = Color(0.66, 0.64, 0.72)
+## 어둡게 깔 색은 스테이지마다 정한다 (DefenseConfig.ambient, 디펜스가 set_ambient로 넣는다). 흰색이면 조명 전 밝기 그대로.
+## 시험용 해 질 녘 색 (`-- --ambient=dusk`, 처음 시험한 값).
+const DUSK_AMBIENT: Color = Color(0.66, 0.64, 0.72)
 ## 유닛 보정 비율: 어두워진 만큼의 이 비율을 유닛에 되돌린다 (1이면 원래 밝기).
 const UNIT_FILL_RATE: float = 0.92
 ## 유닛만 받는 빛 가림 칸 (CanvasItem.light_mask 2번 비트).
@@ -31,6 +32,7 @@ const LIGHT_BANDS: int = 6
 const LIGHT_TEXTURE_SIZE: int = 128
 
 var enabled: bool = true
+var ambient: Color = Color.WHITE
 var _time: float = 0.0
 var _modulate: CanvasModulate
 var _fill: PointLight2D
@@ -47,7 +49,6 @@ func _ready() -> void:
 	enabled = not OS.get_cmdline_user_args().has("--lighting=off")
 	_texture = _make_light_texture()
 	_modulate = CanvasModulate.new()
-	_modulate.color = AMBIENT
 	add_child(_modulate)
 	# DirectionalLight2D는 range_item_cull_mask를 따르지 않아(4.7.2에서 땅까지 밝혔다) 화면을 덮는 고른 PointLight2D를 쓴다.
 	_fill = PointLight2D.new()
@@ -56,12 +57,13 @@ func _ready() -> void:
 	_fill.texture = ImageTexture.create_from_image(white)
 	_fill.texture_scale = 400.0
 	_fill.position = Vector2(Battlefield.SCREEN_WIDTH * 0.5, 180)
-	_fill.color = Color(1.0 - AMBIENT.r, 1.0 - AMBIENT.g, 1.0 - AMBIENT.b) * UNIT_FILL_RATE
 	_fill.energy = 1.0
 	_fill.blend_mode = Light2D.BLEND_MODE_ADD
 	_fill.range_item_cull_mask = UNIT_MASK
 	add_child(_fill)
 	_build_fires()
+	if OS.get_cmdline_user_args().has("--ambient=dusk"):
+		ambient = DUSK_AMBIENT
 	var field: Node = get_parent()
 	if field != null:
 		_mark_units(field)
@@ -126,13 +128,24 @@ func set_enabled(value: bool) -> void:
 	_apply()
 
 
+## 스테이지의 어두운 정도를 넣는다 (시험 인자 `--ambient=dusk`가 있으면 그것이 먼저다).
+func set_ambient(color: Color) -> void:
+	if OS.get_cmdline_user_args().has("--ambient=dusk"):
+		return
+	ambient = color
+	_apply()
+
+
 func toggle() -> void:
 	set_enabled(not enabled)
 
 
 func _apply() -> void:
-	_modulate.visible = enabled
-	_fill.enabled = enabled
+	_modulate.color = ambient
+	_fill.color = Color(1.0 - ambient.r, 1.0 - ambient.g, 1.0 - ambient.b) * UNIT_FILL_RATE
+	var dark: bool = ambient != Color.WHITE
+	_modulate.visible = enabled and dark
+	_fill.enabled = enabled and dark
 	var ruined: bool = _ruined()
 	_last_ruined = ruined
 	for fire: Array in _fires:

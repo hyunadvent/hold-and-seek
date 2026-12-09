@@ -100,6 +100,8 @@ var _hero_aim_left: Array[float] = []
 ## 속박 (보스 스킬): 남은 시간(초)과 걸린 뒤 흐른 시간. 남은 시간이 있으면 전장에서 걷지 못한다 (공격·스킬은 한다).
 var _hero_root_left: Array[float] = []
 var _hero_root_age: Array[float] = []
+## 2D 조명 시험 (BattleLighting).
+var lighting: BattleLighting
 ## 영웅을 그리는 층 (전장 첫 자식).
 var _hero_layer: Node2D
 var _root_layer: Node2D
@@ -160,7 +162,8 @@ func _ready() -> void:
 	BattleGrade.set_fortress(self, ruined_fortress)
 	add_child(BattleAtmosphere.new())
 	# 2D 조명 시험 (F10, `-- --lighting=off`). [임시]
-	add_child(BattleLighting.new())
+	lighting = BattleLighting.new()
+	add_child(lighting)
 	_hero_layer = Node2D.new()
 	_hero_layer.name = "HeroLayer"
 	_hero_layer.draw.connect(func() -> void: _draw_heroes(_hero_layer))

@@ -279,7 +279,7 @@
 
 픽셀을 지키며 빛과 깊이를 더해 보는 첫 시험이다 (`scenes/defense/battle_lighting.gd`, 전장의 자식). F10이나 `-- --lighting=off`로 끄고 켠다. 판정·수치는 바꾸지 않았다.
 
-- 어둡게 깔기: `CanvasModulate` `(0.66, 0.64, 0.72)` (해 질 녘, 살짝 남보라). 땅·숲·성벽이 어두워진다.
+- 어둡게 깔기: `CanvasModulate`. 어두운 정도는 스테이지마다 정한다 (사용자 결정, `DefenseConfig.ambient`). 지금은 모든 스테이지가 흰색(조명 전 밝기 그대로, 불빛·스킬 빛만 더해진다). 처음 시험한 해 질 녘 `(0.66, 0.64, 0.72)`은 `-- --ambient=dusk`로 본다. 흰색이면 아래 유닛 보정도 꺼진다.
 - 유닛 보정: 몬스터·영웅·투사체·스킬 그림·조준 표시·떨어진 아이템은 빛 가림 2번 칸(`light_mask` 2)을 받고, 그 칸만 비추는 화면 전체 고른 빛(`PointLight2D`, 색 = 어두워진 만큼 x 0.92)이 밝기를 되돌린다. 그래서 유닛은 원래 밝기의 약 95%, 땅은 66%라 유닛이 먼저 보인다.
   - 영웅은 원래 전장(땅과 같은 노드)이 그렸으므로 따로 밝히려고 자식 층 `HeroLayer`로 옮겼다 (그리는 순서는 전과 같다).
   - `DirectionalLight2D`는 4.7.2에서 `range_item_cull_mask`를 따르지 않고 땅까지 밝혀 쓰지 않았다.
@@ -302,4 +302,4 @@
 - 겹치는 것: 횃불 빛 번짐 그림(성채 sheet (100,0))은 남겼고, 그 둘레에 더하던 옅은 둥근 빛(`BattleAtmosphere` 반지름 18)은 조명을 켜면 그리지 않는다 (빛이 대신한다). 색 보정 셰이더(`BattleGrade`)는 그 뒤에 그대로 걸린다.
 - 탐색 맵은 이 노드가 없어 그대로다 (`draw_wall`은 바꾸지 않았다).
 - 성능 (640x360 창, 수직 동기 끔, 보스전 웨이브 몬스터 약 100~150마리, 3초씩 세 번): 프레임 11.6~12.8ms(켬) / 11.9~13.6ms(끔). 차이는 몬스터 수 변화 안이고, 두 뷰포트 GPU 그리기 시간이 0.06~0.08ms에서 0.10~0.14ms로 늘었다. 프레임 시간은 대부분 게임 스크립트다.
-- 비교 캡처 (왼쪽 켬, 오른쪽 끔): `docs/art/lighting_test/compare_{last,ruined}_{wave,meteor,explosion}.png`.
+- 비교 캡처 (왼쪽 켬, 오른쪽 끔): 해 질 녘 `docs/art/lighting_test/compare_{last,ruined}_{wave,meteor,explosion}.png`, 조명 전 밝기 `docs/art/lighting_test/bright/` (같은 이름).

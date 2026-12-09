@@ -81,3 +81,6 @@ func build_spawn_order() -> Array[MonsterData]:
 @export var last_monster_drop: ItemData
 ## 처치 수에 따라 돌리는 아이템 룰렛 (없으면 돌리지 않는다).
 @export var roulette: RouletteData
+## 2D 조명의 어두운 정도 (BattleLighting, 전장 전체에 곱한다). 흰색이면 조명 전과 같은 밝기이고 불빛·스킬 빛만 더해진다.
+## 스테이지마다 정한다 (사용자 결정). [임시] 지금은 모두 흰색. 시험용 해 질 녘은 `-- --ambient=dusk` (0.66, 0.64, 0.72).
+@export var ambient: Color = Color.WHITE

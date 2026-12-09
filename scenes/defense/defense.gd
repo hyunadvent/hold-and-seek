@@ -122,6 +122,8 @@ func _ready() -> void:
 				config.monsters.append(pair[0])
 				config.monster_counts.append(int(pair[1]))
 				_reinforcement_sources.append(str(pair[2]))
+	# 스테이지의 어두운 정도 (2D 조명, [임시] 지금은 모두 흰색 = 조명 전 밝기).
+	_battlefield.lighting.set_ambient(config.ambient)
 	_wall_hp = config.wall_max_hp
 	_spawn_order = config.build_spawn_order()
 	_hud.set_wall_hp(_wall_hp, config.wall_max_hp)
