@@ -42,6 +42,11 @@ func _process(delta: float) -> void:
 		if not _squad.is_climbing(_hero):
 			_squad.damage_hero(_hero, _damage, true)
 		_fire_left = FIRE_TIME
+		# 레이저 빛 [임시]: 맞은 영웅 자리와 줄기 가운데가 붉게 번쩍인다.
+		var lights: BattleLighting = BattleLighting.of(self)
+		if lights != null:
+			lights.flash(to_global(_to), COLOR_FIRE, 1.1, 40.0, 0.1)
+			lights.flash(to_global((_from + _to) * 0.5), COLOR_FIRE, 0.6, 56.0, 0.1)
 	queue_redraw()
 
 

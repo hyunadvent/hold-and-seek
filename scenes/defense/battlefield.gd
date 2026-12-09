@@ -552,9 +552,23 @@ func step_hero_field(i: int, dir: Vector2, delta: float) -> bool:
 func root_hero(i: int, sec: float) -> void:
 	if i < 0 or i >= _hero_count or not _hero_alive[i] or not is_hero_in_field(i):
 		return
+	var fresh: bool = _hero_root_left[i] <= 0.0
 	if _hero_root_left[i] <= 0.0:
 		_hero_root_age[i] = 0.0
 	_hero_root_left[i] = maxf(_hero_root_left[i], sec)
+	if fresh:
+		_light_root(i, sec)
+
+
+## 속박 사슬 빛 [임시]: 걸리는 순간 보랏빛 번쩍임, 묶인 동안 발밑에 약한 보랏빛 (끝나기 전 0.5초에 옅어진다).
+func _light_root(i: int, sec: float) -> void:
+	var lights: BattleLighting = BattleLighting.of(self)
+	if lights == null:
+		return
+	var feet: Callable = func() -> Vector2: return to_global(_hero_pos[i])
+	lights.flash(feet.call(), ROOT_COLOR, 0.9, 34.0, 0.12)
+	lights.add_light(feet.call(), ROOT_COLOR, 0.35, 22.0, sec, 0.0, 1.0, 0.0, self, feet,
+		func() -> float: return clampf(_hero_root_left[i] / 0.5, 0.0, 1.0) if _hero_alive[i] else 0.0)
 
 
 func is_hero_rooted(i: int) -> bool:

@@ -1,15 +1,17 @@
 class_name BattleLighting
 extends Node2D
-## 디펜스 2D 조명 시험 (상위 세션 요청, 사용자 승인: 픽셀을 지키며 빛과 깊이를 더해 본다). 값은 모두 [임시].
+## 디펜스 2D 조명 (상위 세션 요청, 사용자 승인: 픽셀을 지키며 빛과 깊이를 더한다. 시험에서 정식 기본으로 바꿨다, 사용자 "조명은 다 켜도 될 것 같습니다"). 값은 모두 [임시].
 ##  - 어둡게 깔기: CanvasModulate로 전장 전체(땅, 성벽, 숲)를 해 질 녘처럼 조금 어둡게 한다.
 ##  - 유닛 보정: 몬스터·영웅·투사체·스킬 그림·조준 표시는 바닥보다 먼저 보여야 하므로, 그것들만 받는 고른 빛
 ##    (화면을 덮는 고른 PointLight2D, 빛 가림 2번 칸)으로 어두워진 만큼 되돌린다. 그래서 유닛은 거의 원래 밝기이고 땅만 어두워진다.
 ##  - 불빛: 켜진 횃불(따뜻한 빛, 흔들림), 최후의 성채 보루 화로(더 크고 밝다). 꺼진 횃불은 빛이 없다.
-##  - 스킬 빛: SkillVfx.light_energy가 있는 스킬 그림(메테오, 익스플로젼, 광휘의 빛, 빛이여!, 진격하라!, 보호막)이 나오는 동안 짧게 비춘다.
+##  - 스킬·공격 빛: SkillVfx.light_energy가 있는 그림(스킬, 기본 공격 투사체·타격, 맞은 자리)이 나오는 동안 비춘다.
+##  - 그림이 아닌 빛나는 것(크리스 깃발 광선, 보스 레이저·내려치기 충격파·속박 사슬)은 그 코드가 add_light로 단다 (BattleLighting.of로 찾는다).
+##  - 동시에 켜지는 움직이는 빛은 MAX_LIGHTS개까지. 넘치면 가장 약한 빛보다 셀 때만 그것을 끄고 단다 (기본 공격이 많아도 메테오는 빠지지 않는다).
 ##  - 그림자는 넣지 않았다: 횃불이 보루 앞 끝에 꽂혀 있어 보루가 빛 뒤에 있고(들판 쪽은 막을 것이 없다), 위에서 내려다본 2D에서
 ##    LightOccluder2D는 높이 없이 땅을 따라 끝까지 그림자를 늘여 성벽이 바닥에 긴 띠를 드리운다. 시험에서 보루 사각형으로 막아 봤으나
 ##    화로 빛이 같은 곳을 비춰 보이지 않았다.
-## F10 또는 실행 인자 `-- --lighting=off`로 끄고 켠다 (같은 장면 비교용). 판정과는 상관없다.
+## 기본으로 켜져 있다. F10 또는 실행 인자 `-- --lighting=off`로 끄고 켠다 (같은 장면 비교용). 판정과는 상관없다.
 ## 전장(Battlefield)이 들어올 때 자식으로 붙인다. 탐색 맵은 이 노드가 없어 그대로다.
 
 ## 어둡게 깔 색은 스테이지마다 정한다 (DefenseConfig.ambient, 디펜스가 set_ambient로 넣는다). 흰색이면 조명 전 밝기 그대로.
@@ -30,6 +32,10 @@ const BRAZIER_RADIUS: float = 92.0
 ## 빛 그림: 가운데에서 밖으로 계단처럼 옅어진다 (픽셀 그림과 맞게 부드러운 번짐 대신 띠). 띠 수.
 const LIGHT_BANDS: int = 6
 const LIGHT_TEXTURE_SIZE: int = 128
+## 동시에 켜지는 움직이는 빛(스킬·공격·번쩍임)의 수 상한. 횃불·화로·배경 빛은 따로다.
+const MAX_LIGHTS: int = 40
+## 찾기용 무리 이름 (BattleLighting.of).
+const GROUP: StringName = &"battle_lighting"
 
 var enabled: bool = true
 var ambient: Color = Color.WHITE
@@ -38,14 +44,16 @@ var _modulate: CanvasModulate
 var _fill: PointLight2D
 ## [PointLight2D, 기본 세기, 흔들림 씨앗]
 var _fires: Array = []
-## 스킬 그림 빛: [VfxSprite, PointLight2D, 나온 뒤 흐른 시간]
-var _skill_lights: Array = []
+## 움직이는 빛: {light, base(세기), vfx(SkillVfx 또는 null), sprite(VfxSprite), owner(Node, 사라지면 끈다), pos(Callable 또는 null),
+## at(Vector2), age, life(초, 0이면 owner가 있는 동안), peak, start, decay, rate(Callable 또는 null)}
+var _lights: Array[Dictionary] = []
 var _texture: GradientTexture2D
 ## 마지막으로 불을 켜고 끈 때의 낡은 성채 여부 (디펜스가 전장이 들어온 뒤 정한다).
 var _last_ruined: bool = false
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	enabled = not OS.get_cmdline_user_args().has("--lighting=off")
 	_texture = _make_light_texture()
 	_modulate = CanvasModulate.new()
@@ -153,8 +161,8 @@ func _apply() -> void:
 		var t: int = fire[3]
 		var lit: bool = FortressArt.is_torch_lit(t, ruined) if t >= 0 else not ruined
 		light.enabled = enabled and lit
-	for entry: Array in _skill_lights:
-		(entry[1] as PointLight2D).enabled = enabled
+	for entry: Dictionary in _lights:
+		(entry["light"] as PointLight2D).enabled = enabled
 
 
 ## 유닛(몬스터, 영웅, 투사체, 스킬 그림, 조준·표식)은 바닥보다 먼저 보여야 해서 유닛 보정 빛을 받게 한다.
@@ -194,9 +202,12 @@ func _on_node_added(node: Node) -> void:
 	var sprite: VfxSprite = node as VfxSprite
 	if sprite != null and sprite.vfx != null and sprite.vfx.light_energy > 0.0:
 		var vfx: SkillVfx = sprite.vfx
-		var light: PointLight2D = _new_light(sprite.global_position, vfx.light_color, 0.0, vfx.light_radius)
-		light.enabled = enabled
-		_skill_lights.append([sprite, light, 0.0])
+		var entry: Dictionary = _make_entry(sprite.global_position, vfx.light_color, vfx.light_energy, vfx.light_radius)
+		if entry.is_empty():
+			return
+		entry["vfx"] = vfx
+		entry["sprite"] = sprite
+		entry["owner"] = sprite
 
 
 func _process(delta: float) -> void:
@@ -209,21 +220,102 @@ func _process(delta: float) -> void:
 		# 흔들림: 두 사인을 겹쳐 0.8~1.0배로. 화로는 조금 느리게.
 		var flicker: float = 0.9 + 0.1 * sin(_time * 9.0 + phase) * sin(_time * 5.3 + phase * 2.0)
 		light.energy = float(fire[1]) * flicker
-	for i: int in range(_skill_lights.size() - 1, -1, -1):
-		var entry: Array = _skill_lights[i]
-		var sprite: VfxSprite = entry[0]
-		var light: PointLight2D = entry[1]
-		if not is_instance_valid(sprite) or sprite.is_queued_for_deletion():
+	_update_lights(delta)
+
+
+## 이 노드가 있는 전장의 조명 (없으면 null: 조명이 없는 화면이거나 아직 붙지 않았다).
+static func of(node: Node) -> BattleLighting:
+	if node == null or not node.is_inside_tree():
+		return null
+	return node.get_tree().get_first_node_in_group(GROUP) as BattleLighting
+
+
+## 빛 하나를 단다. 자리는 전역 좌표 at, 또는 follow(전역 좌표를 돌려주는 Callable)를 매 화면 따른다.
+## 세기: 나온 순간 start배 → peak초에 energy → decay초마다 1/e (decay 0이면 그대로). rate(0~1을 돌려주는 Callable)가 있으면 곱한다.
+## life초가 지나거나(0이면 끝없음) owner_node가 사라지면 꺼진다. 상한이 차서 달지 못하면 아무것도 하지 않는다.
+func add_light(at: Vector2, color: Color, energy: float, radius: float, life: float, peak: float = 0.0, start: float = 1.0,
+		decay: float = 0.0, owner_node: Node = null, follow: Callable = Callable(), rate: Callable = Callable()) -> void:
+	var entry: Dictionary = _make_entry(at, color, energy, radius)
+	if entry.is_empty():
+		return
+	entry["life"] = life
+	entry["peak"] = peak
+	entry["start"] = start
+	entry["decay"] = decay
+	entry["owner"] = owner_node
+	if follow.is_valid():
+		entry["pos"] = follow
+	if rate.is_valid():
+		entry["rate"] = rate
+
+
+## 짧은 번쩍임 (at에서 바로 가장 밝고 decay초마다 줄어든다, 약 decay x 4초에 꺼진다).
+func flash(at: Vector2, color: Color, energy: float, radius: float, decay: float = 0.15) -> void:
+	add_light(at, color, energy, radius, decay * 4.0, 0.0, 1.0, decay)
+
+
+## 빛 자리를 만든다. 상한이 찼으면 가장 약한 빛보다 셀 때만 그것을 끄고 자리를 낸다 (못 내면 빈 사전).
+func _make_entry(at: Vector2, color: Color, energy: float, radius: float) -> Dictionary:
+	if _lights.size() >= MAX_LIGHTS:
+		var weakest: int = -1
+		for i: int in _lights.size():
+			if weakest < 0 or float(_lights[i]["base"]) < float(_lights[weakest]["base"]):
+				weakest = i
+		if weakest < 0 or float(_lights[weakest]["base"]) >= energy:
+			return {}
+		(_lights[weakest]["light"] as PointLight2D).queue_free()
+		_lights.remove_at(weakest)
+	var light: PointLight2D = _new_light(to_local(at), color, 0.0, radius)
+	light.enabled = enabled
+	var entry: Dictionary = {"light": light, "base": energy, "vfx": null, "sprite": null, "owner": null, "pos": null,
+		"at": at, "age": 0.0, "life": 0.0, "peak": 0.0, "start": 1.0, "decay": 0.0, "rate": null}
+	_lights.append(entry)
+	return entry
+
+
+func _update_lights(delta: float) -> void:
+	for i: int in range(_lights.size() - 1, -1, -1):
+		var entry: Dictionary = _lights[i]
+		var light: PointLight2D = entry["light"]
+		# 사라진 노드를 타입 있는 변수에 넣으면 오류가 나서 Variant로 본다.
+		# 사라진 노드는 null과 같다고 나와서 null 비교 대신 종류로 가른다.
+		var owner_ref: Variant = entry["owner"]
+		var gone: bool = typeof(owner_ref) == TYPE_OBJECT and (not is_instance_valid(owner_ref) or (owner_ref as Node).is_queued_for_deletion())
+		var age: float = float(entry["age"]) + delta
+		entry["age"] = age
+		if not gone and float(entry["life"]) > 0.0 and age >= float(entry["life"]):
+			gone = true
+		if gone:
 			light.queue_free()
-			_skill_lights.remove_at(i)
+			_lights.remove_at(i)
 			continue
-		if not sprite.visible:
-			light.energy = 0.0
+		var vfx: SkillVfx = entry["vfx"]
+		if vfx != null:
+			var sprite: VfxSprite = entry["sprite"]
+			if not sprite.visible:
+				# 늦게 시작하는 그림은 나올 때부터 센다.
+				entry["age"] = 0.0
+				light.energy = 0.0
+				continue
+			light.position = to_local(sprite.global_position)
+			light.energy = _skill_energy(vfx, age) * sprite.modulate.a
 			continue
-		var age: float = float(entry[2]) + delta
-		entry[2] = age
-		light.position = sprite.global_position
-		light.energy = _skill_energy(sprite.vfx, age) * sprite.modulate.a
+		var follow: Variant = entry["pos"]
+		if follow != null:
+			light.position = to_local((follow as Callable).call())
+		var energy: float = float(entry["base"]) * _curve(age, float(entry["peak"]), float(entry["start"]), float(entry["decay"]))
+		var rate: Variant = entry["rate"]
+		if rate != null:
+			energy *= float((rate as Callable).call())
+		light.energy = energy
+
+
+static func _curve(age: float, peak: float, start: float, decay: float) -> float:
+	if age < peak:
+		return lerpf(start, 1.0, age / peak)
+	if decay > 0.0:
+		return exp(-(age - peak) / decay)
+	return 1.0
 
 
 ## 스킬 빛 세기: 나온 순간 light_start_rate에서 light_peak_time까지 가장 밝게 오르고, 그 뒤 light_decay초마다 1/e로 줄어든다.

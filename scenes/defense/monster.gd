@@ -708,6 +708,10 @@ func _slam_reaches(body: Rect2) -> bool:
 func _slam_hit(radius: float) -> void:
 	var feet: Vector2 = position
 	_shake_battlefield(true)
+	# 충격파 빛 [임시]: 발밑에서 옅은 흙빛이 번쩍인다.
+	var lights: BattleLighting = BattleLighting.of(self)
+	if lights != null:
+		lights.flash(get_parent().to_global(feet), SLAM_LIGHT_COLOR, 0.9, radius * 1.2, 0.12)
 	for i: int in _squad.count():
 		if not _squad.is_alive(i):
 			continue
@@ -861,6 +865,8 @@ func _field_hero_in_reach() -> int:
 const BOSS_REACH_MARGIN: float = 4.0
 ## [임시] 내려치기가 성벽에 닿는 세로 거리 = 바닥 타원 세로 반경(약 31px) x 이 값 (약 15px).
 const SLAM_WALL_REACH_RATE: float = 0.5
+## [임시] 내려치기 충격파 빛 색.
+const SLAM_LIGHT_COLOR: Color = Color("ffe8b0")
 
 
 func _melee_reach_to_hero(body: Rect2) -> float:

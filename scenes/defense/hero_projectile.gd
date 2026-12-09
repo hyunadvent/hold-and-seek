@@ -117,6 +117,12 @@ func _process(delta: float) -> void:
 
 
 func _hit(point: Vector2) -> void:
+	if _beam:
+		# 깃발 광선 빛 [임시]: 맞은 곳과 깃발 끝이 광선 색으로 잠깐 번쩍인다 (자주 나오므로 작고 약하게).
+		var lights: BattleLighting = BattleLighting.of(self)
+		if lights != null:
+			lights.flash(get_parent().to_global(point), _beam_color, 0.6, 24.0, 0.07)
+			lights.flash(global_position, _beam_color, 0.35, 14.0, 0.07)
 	if _splash_radius <= 0.0:
 		# 광선은 미리 잡아 두지 않고 바로 맞힌다.
 		_target.take_damage(_damage, _element, not _beam)
