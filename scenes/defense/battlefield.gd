@@ -100,6 +100,8 @@ var _hero_aim_left: Array[float] = []
 ## 속박 (보스 스킬): 남은 시간(초)과 걸린 뒤 흐른 시간. 남은 시간이 있으면 전장에서 걷지 못한다 (공격·스킬은 한다).
 var _hero_root_left: Array[float] = []
 var _hero_root_age: Array[float] = []
+## 영웅을 그리는 층 (전장 첫 자식).
+var _hero_layer: Node2D
 var _root_layer: Node2D
 ## 영웅 상태(공격·스킬·쓰러짐 동작)를 읽어 오는 곳. 디펜스 화면이 정해 준다.
 var squad: HeroSquad
@@ -157,6 +159,13 @@ func _ready() -> void:
 	BattleGrade.attach(self)
 	BattleGrade.set_fortress(self, ruined_fortress)
 	add_child(BattleAtmosphere.new())
+	# 2D 조명 시험 (F10, `-- --lighting=off`). [임시]
+	add_child(BattleLighting.new())
+	_hero_layer = Node2D.new()
+	_hero_layer.name = "HeroLayer"
+	_hero_layer.draw.connect(func() -> void: _draw_heroes(_hero_layer))
+	add_child(_hero_layer)
+	move_child(_hero_layer, 0)
 	# 속박 사슬 고리는 몬스터에 가려지지 않게 몬스터 층 위에 그린다.
 	_root_layer = Node2D.new()
 	_root_layer.z_index = 1
@@ -704,7 +713,9 @@ func _draw() -> void:
 	_draw_scars()
 	FortressArt.draw_wall(self, _time, ruined_fortress)
 	_draw_ladders()
-	_draw_heroes()
+	# 영웅은 자식 층(_hero_layer)이 그린다 (2D 조명 시험: 땅과 따로 밝기를 맞추려고 빛 가림 칸을 따로 둔다). 그리는 순서는 전과 같다 (전장 바로 위, 다른 자식 아래).
+	if _hero_layer != null:
+		_hero_layer.queue_redraw()
 
 
 func _draw_ladders() -> void:
@@ -714,42 +725,42 @@ func _draw_ladders() -> void:
 		FortressArt.draw_ladder_tips(self, x, WALL_TOP + 2, pulse if _move_selected >= 0 else 0.0, COLOR_MOVE_SELECT)
 
 
-func _draw_heroes() -> void:
+func _draw_heroes(canvas: CanvasItem) -> void:
 	# 영웅 임시 그림: 높이 32px (타일 2칸). 머리 12x12 + 몸 20x20. 크기 배율만큼 줄여 그린다.
 	# 발밑 그림자 (사용자 요청 "실제 전장"): 사다리를 오르내리는 영웅은 그리지 않는다.
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for i: int in _hero_count:
 		if not is_hero_climbing(i):
-			BattleFx.draw_shadow(self, _hero_pos[i].round(), HERO_SHADOW_HALF_WIDTH * _hero_scale[i], 1.0 if _hero_alive[i] else 0.6)
+			BattleFx.draw_shadow(canvas, _hero_pos[i].round(), HERO_SHADOW_HALF_WIDTH * _hero_scale[i], 1.0 if _hero_alive[i] else 0.6)
 	for i: int in _hero_count:
 		var feet: Vector2 = _hero_pos[i].round()
 		var s: float = _hero_scale[i]
 		if i < _hero_frames.size() and _hero_frames[i] != null:
 			# 앞 영웅의 임시 그림이 바꾼 그리기 위치·배율을 되돌리고 그린다.
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			_draw_hero_sprite(i, _hero_frames[i], feet, s)
+			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_draw_hero_sprite(canvas, i, _hero_frames[i], feet, s)
 			continue
-		draw_set_transform(feet, 0.0, Vector2(s, s))
+		canvas.draw_set_transform(feet, 0.0, Vector2(s, s))
 		if not _hero_alive[i]:
 			# 쓰러진 영웅: 회색으로 옆으로 누운 모습.
-			draw_rect(Rect2(-16, -12, 12, 10), COLOR_HERO_DOWN)
-			draw_rect(Rect2(-4, -14, 20, 12), COLOR_HERO_DOWN.darkened(0.2))
+			canvas.draw_rect(Rect2(-16, -12, 12, 10), COLOR_HERO_DOWN)
+			canvas.draw_rect(Rect2(-4, -14, 20, 12), COLOR_HERO_DOWN.darkened(0.2))
 			continue
 		# 숨쉬기: 주기의 절반 동안 머리와 어깨가 1px 내려간다 (성벽 위에서만).
 		var breath: int = 0
 		if _hero_mode[i] == HeroMode.WALL and _hero_breath[i] > HERO_BREATH_PERIOD * 0.5:
 			breath = 1
-		draw_rect(Rect2(-6, -32 + breath, 12, 12), COLOR_HERO_SLOT_HEAD)
+		canvas.draw_rect(Rect2(-6, -32 + breath, 12, 12), COLOR_HERO_SLOT_HEAD)
 		var body: Color = _hero_colors[i] if i < _hero_colors.size() else COLOR_HERO_SLOT
-		draw_rect(Rect2(-10, -20 + breath, 20, 20 - breath), body)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		canvas.draw_rect(Rect2(-10, -20 + breath, 20, 20 - breath), body)
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _root_layer != null:
 		_root_layer.queue_redraw()
 	if _move_selected >= 0 and _move_selected < _hero_count and _hero_alive[_move_selected]:
 		var body: Rect2 = get_hero_body_rect(_move_selected)
 		var pulse: float = 0.55 + 0.45 * sin(_time * TAU * 2.0)
-		draw_rect(body.grow(2.0), Color(COLOR_MOVE_SELECT, pulse), false, 1.0)
-		draw_rect(body.grow(3.0), Color(COLOR_MOVE_SELECT, pulse * 0.4), false, 1.0)
+		canvas.draw_rect(body.grow(2.0), Color(COLOR_MOVE_SELECT, pulse), false, 1.0)
+		canvas.draw_rect(body.grow(3.0), Color(COLOR_MOVE_SELECT, pulse * 0.4), false, 1.0)
 
 
 ## 속박된 영웅 발밑의 사슬 고리 [임시] 모양·색: 바닥 타원을 따라 사슬 고리 12개. 걸리는 순간 흰빛, 끝나기 전 0.5초에 옅어진다.
@@ -779,7 +790,7 @@ func _draw_root_marks(canvas: CanvasItem) -> void:
 
 
 ## 영웅 스프라이트: 공격·스킬·쓰러짐 동작 중이면 그 동작, 아니면 오르기 / 걷기 / 서 있기.
-func _draw_hero_sprite(i: int, frames: SpriteFrames, feet: Vector2, s: float) -> void:
+func _draw_hero_sprite(canvas: CanvasItem, i: int, frames: SpriteFrames, feet: Vector2, s: float) -> void:
 	var dir: String = _hero_dir[i]
 	var action: StringName = &""
 	var time: float = _time
@@ -797,4 +808,4 @@ func _draw_hero_sprite(i: int, frames: SpriteFrames, feet: Vector2, s: float) ->
 			action = HeroSprite.WALK
 		else:
 			action = HeroSprite.IDLE
-	HeroSprite.draw(self, frames, action, dir, time, feet, HERO_SPRITE_SCALE * s)
+	HeroSprite.draw(canvas, frames, action, dir, time, feet, HERO_SPRITE_SCALE * s)

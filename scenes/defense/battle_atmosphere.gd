@@ -77,6 +77,13 @@ static func torch_point(t: int) -> Vector2:
 	return Vector2(FortressArt.TORCH_X[t] + 3, FortressArt.torch_top_y(t) + 2)
 
 
+func _lighting_on() -> bool:
+	for node: Node in get_parent().get_children():
+		if node is BattleLighting:
+			return (node as BattleLighting).enabled
+	return false
+
+
 func _ruined() -> bool:
 	var field: Battlefield = get_parent() as Battlefield
 	return field != null and field.ruined_fortress
@@ -173,5 +180,7 @@ func _draw_glow() -> void:
 		if f < FortressArt.TORCH_X.size():
 			flame = Vector2(FortressArt.TORCH_X[f] + 2, FortressArt.torch_top_y(f) + 1)
 		_glow.draw_texture_rect_region(FortressArt.SHEET, Rect2(flame - GLOW_ANCHOR, GLOW_RECT.size), GLOW_RECT, Color(1, 1, 1, flicker))
-		# 그림 바깥으로 아주 옅게 번지는 둥근 빛 (더하기 섞기).
+		# 그림 바깥으로 아주 옅게 번지는 둥근 빛 (더하기 섞기). 2D 조명을 켜면 그 빛(BattleLighting)이 대신한다.
+		if _lighting_on():
+			continue
 		_glow.draw_circle(flame, GLOW_RADIUS * flicker, Color(GLOW_COLOR, GLOW_COLOR.a * 0.4))

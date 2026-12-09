@@ -31,3 +31,16 @@ func get_end_time() -> float:
 	if loop:
 		return end_time if end_time > 0.0 else full
 	return full if end_time <= 0.0 else minf(end_time, full)
+
+
+## 디펜스 2D 조명 시험 (BattleLighting, [임시]): 이 그림이 나오는 동안 둘레를 비추는 빛. light_energy가 0이면 빛이 없다.
+@export_group("빛")
+@export var light_color: Color = Color(1.0, 0.85, 0.6)
+@export var light_energy: float = 0.0
+## 빛이 닿는 반지름(px, 화면).
+@export var light_radius: float = 64.0
+## 그림이 나온 뒤 가장 밝아지는 시각(초). 그때까지 light_start_rate배에서 오른다.
+@export var light_peak_time: float = 0.1
+@export var light_start_rate: float = 0.3
+## 가장 밝은 뒤 이 시간(초)마다 1/e로 줄어든다. 0이면 줄지 않고 그림과 함께 흐려진다.
+@export var light_decay: float = 0.3
