@@ -39,6 +39,8 @@ var _retry_button: Button
 var _from_explore: bool = false
 ## 싸우는 영웅: 전투 구성에 영웅이 없으면 지금 일행.
 var _heroes: Array[HeroData] = []
+## 2D 조명 (디펜스와 같은 BattleLighting을 이어받는다. F10, `-- --lighting=off`).
+var lighting: ExploreBattleLighting
 
 
 func _ready() -> void:
@@ -48,7 +50,15 @@ func _ready() -> void:
 		battle = from_explore
 		_from_explore = true
 	_heroes = battle.heroes if not battle.heroes.is_empty() else GameState.run.party
-	_field.setup(_choose_backdrop())
+	var backdrop: Dictionary = _choose_backdrop()
+	_field.setup(backdrop)
+	lighting = ExploreBattleLighting.new()
+	lighting.name = "Lighting"
+	lighting.region = _field.region
+	lighting.kind = _field.kind
+	lighting.seed_value = _field.seed_value
+	_field.add_child(lighting)
+	lighting.set_ambient(battle.ambient)
 	_shadow_layer.monsters = monsters
 	_shadow_layer.squad = _squad
 	_build_result_ui()

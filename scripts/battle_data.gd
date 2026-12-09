@@ -15,6 +15,8 @@ extends Resource
 @export var same_element_rate: float = 0.7
 ## 이기면 얻는 아이템 (가방에 들어간다).
 @export var reward_items: Array[ItemData] = []
+## 2D 조명의 바탕 밝기 (ExploreBattleLighting, 전장 전체에 곱한다). 흰색이면 조명 전 밝기 그대로이고 배경 빛·스킬 빛만 더해진다 (디펜스 DefenseConfig.ambient와 같다).
+@export var ambient: Color = Color.WHITE
 
 
 ## 나오는 몬스터를 한 마리씩 펼친 목록.
